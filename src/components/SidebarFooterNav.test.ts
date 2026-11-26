@@ -17,6 +17,11 @@ vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
   useSidebarToolsLayout: () => fixture.toolsLayout,
 }));
 vi.mock("@/lib/web-panel-preferences", () => ({ useWebPanels: () => fixture.panels }));
+vi.mock("@/lib/cloud-files", () => ({ useCloudFilesReady: () => true }));
+vi.mock("@/lib/whilo-mode", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/lib/whilo-mode")>(),
+  useWhiloMode: () => (fixture.advanced ? "dots" : "pets"),
+}));
 vi.mock("./UpdateIndicator", () => ({ UpdateIndicator: () => null }));
 import { SidebarAppsButton, SidebarBottomButtons, SidebarFooterNav } from "./SidebarFooterNav";
 
@@ -63,12 +68,14 @@ describe("sidebar footer places", () => {
     expect(render("comfortable").html).toBe("");
   });
 
-  it.each([false, true])("puts Automations on the avatars-only density ahead of Apps, with Team map (advanced: %s)", (advanced) => {
-    fixture.advanced = advanced;
-    const html = render("icons").html;
-    expect(html).toContain('aria-label="Automations" title="Automations"');
-    expect(html).toContain('aria-label="Team map" title="Team map"');
-    expect(html.indexOf('data-sidebar-nav="automations"')).toBeLessThan(html.indexOf('data-sidebar-nav="apps"'));
+  it("shows Automations ahead of Apps on the avatars-only density in Advanced mode, and hides it in the focused Pets surface", () => {
+    fixture.advanced = false;
+    expect(render("icons").html).not.toContain('data-sidebar-nav="automations"');
+    fixture.advanced = true;
+    const advanced = render("icons").html;
+    expect(advanced).toContain('aria-label="Automations" title="Automations"');
+    expect(advanced).toContain('aria-label="Team map" title="Team map"');
+    expect(advanced.indexOf('data-sidebar-nav="automations"')).toBeLessThan(advanced.indexOf('data-sidebar-nav="apps"'));
   });
 
   it("keeps only Apps on Simple mode's rail: Automations and Team map are in its account menu", () => {
@@ -137,11 +144,11 @@ describe("sidebar footer places", () => {
     expect(render("comfortable").html).not.toContain('data-testid="routines-attention"');
   });
 
-  it("shows Team map as its own row in Advanced mode, with no Tools menu", () => {
+  it("shows Team map as its own row in Advanced mode, with the pin sheet's More button beside the rows", () => {
     fixture.advanced = true;
     const { nodes: tree, html } = render("comfortable");
     expect(html).toContain(">Team map</span>");
-    expect(html).not.toContain("aria-haspopup");
+    expect(html).toMatch(/data-rail-more-button="true"[^>]*aria-haspopup="menu"/);
     const row = tree.find((node) => node.props.id === "team-map")!;
     (row.props.onClick as () => void)();
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "showTeamMap" });
@@ -281,7 +288,10 @@ describe("toolbar tools layout", () => {
 
   it("toolbar applies to Advanced mode's places; Simple mode keeps them in the bottom bar instead", () => {
     fixture.advanced = true;
-    expect(render("comfortable", { toolsLayout: "toolbar" }).html.match(/data-sidebar-nav="/g)).toHaveLength(5);
+    // Advanced mirrors the Dots surface, whose sidebar carries the complete tool set, not just the base places.
+    const html = render("comfortable", { toolsLayout: "toolbar" }).html;
+    const navs = html.match(/data-sidebar-nav="[^"]+"/g) ?? [];
+    expect(navs).toHaveLength(12);
     fixture.advanced = false;
     expect(render("comfortable", { toolsLayout: "toolbar" }).html).toBe("");
   });

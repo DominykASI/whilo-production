@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { setAdvancedMode, useAdvancedMode } from "./interface-mode";
+
 export type WhiloExperienceMode = "pets" | "dots";
 
 const MODE_KEY = "whilo:mode";
@@ -10,8 +12,8 @@ function normalizeMode(value: string | null | undefined): WhiloExperienceMode | 
   return null;
 }
 
-/** Read the persisted experience mode. URL ?mode wins for deep links/launch, then localStorage. */
-export function readWhiloMode(): WhiloExperienceMode {
+/** The mode the user actually chose (URL ?mode or the stored key), or null when nothing has been chosen yet. */
+function explicitWhiloMode(): WhiloExperienceMode | null {
   try {
     const param = normalizeMode(new URLSearchParams(window.location.search).get("mode"));
     if (param) return param;
@@ -20,16 +22,36 @@ export function readWhiloMode(): WhiloExperienceMode {
     const value = normalizeMode(localStorage.getItem(MODE_KEY));
     if (value) return value;
   } catch {}
-  return "pets";
+  return null;
 }
 
 export function writeWhiloMode(mode: WhiloExperienceMode) {
+  applyModeToInterface(mode);
   try {
     localStorage.setItem(MODE_KEY, mode);
   } catch {}
   try {
     window.dispatchEvent(new CustomEvent(WHILO_MODE_EVENT, { detail: { mode } }));
   } catch {}
+}
+
+/**
+ * Dots is the complete Whilo interface and Pets is the focused companion one, which is exactly what the Advanced
+ * interface toggle decides for the sidebar's tools. Keeping them in lockstep means switching to Dots reveals the full
+ * tool set instead of an empty footer, and switching to Pets simplifies the app in one gesture.
+ */
+export function applyModeToInterface(mode: WhiloExperienceMode): void {
+  setAdvancedMode(mode === "dots");
+}
+
+/**
+ * Settles the interface to the persisted mode before first paint, so a launch into `?mode=dots` (or a profile saved in
+ * Dots while Advanced was still off) shows the full sidebar on the very first frame, not after a toggle. Does nothing
+ * when the user never chose a mode, leaving the Advanced default for existing installs untouched.
+ */
+export function settleModeInterface(): void {
+  const mode = explicitWhiloMode();
+  if (mode) applyModeToInterface(mode);
 }
 
 /** Update ?mode in the current URL without reloading (keeps launch/deep-link state in sync). */
@@ -42,16 +64,19 @@ export function syncWhiloModeUrl(mode: WhiloExperienceMode) {
 }
 
 export function useWhiloMode(): WhiloExperienceMode {
-  const [mode, setMode] = useState<WhiloExperienceMode>(readWhiloMode);
+  const advanced = useAdvancedMode();
+  const [chosen, setChosen] = useState<WhiloExperienceMode | null>(explicitWhiloMode);
   useEffect(() => {
     const onMode = (event: Event) => {
       const next = (event as CustomEvent<{ mode?: WhiloExperienceMode }>).detail?.mode;
-      if (next === "dots" || next === "pets") setMode(next);
+      if (next === "dots" || next === "pets") setChosen(next);
     };
     window.addEventListener(WHILO_MODE_EVENT, onMode as EventListener);
     return () => window.removeEventListener(WHILO_MODE_EVENT, onMode as EventListener);
   }, []);
-  return mode;
+  // Without an explicit choice the experience mirrors the Advanced interface, so an existing install (Advanced on, no
+  // stored mode) still sees the full tool set instead of falling back to the focused Pets surface.
+  return chosen ?? (advanced ? "dots" : "pets");
 }
 
 /**

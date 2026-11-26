@@ -1,17 +1,19 @@
-import { BarChart3, CalendarClock, Cloud, FolderOpen, Gauge, Globe, LayoutGrid, Library, ListTodo, Package, Puzzle, Sheet, Sparkles, UsersRound, Workflow, Zap } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { Globe, Puzzle } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
-import { useAppTriggers } from "@/lib/app-triggers";
-import { automationsFrom, hasUnseenProblemRun } from "@/lib/automations";
 import { cn } from "@/lib/cn";
+import { useAutomationsNeedYou } from "@/lib/automations-need-you";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import { useWebPanels } from "@/lib/web-panel-preferences";
+import { RAIL_CATALOG, useRailPins } from "@/lib/rail-pins";
 import { useSidebarToolsLayout, type SidebarDensity } from "@/lib/sidebar-preferences";
+import { useWhiloMode } from "@/lib/whilo-mode";
+import { useWebPanels } from "@/lib/web-panel-preferences";
 import { useStore } from "@/state/store";
-import { useWhiloMode, toolAllowedInMode } from "@/lib/whilo-mode";
 
+import { MENU_STROKE } from "./menu-recipe";
+import { RAIL_ITEM_ICON, RailMoreButton, RailPinSheet, railItemLabel, railItemShown, railItemTour, railSheetAnchor } from "./SidebarRail";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { UpdateIndicator } from "./UpdateIndicator";
 
@@ -86,16 +88,10 @@ export function SidebarAppsButton() {
   );
 }
 
-/** An unseen failed run of an automation the Automations page lists (the same list, so opening it clears the dot), or an app trigger in trouble. */
-export function useAutomationsNeedYou(): boolean {
-  const { state } = useStore();
-  const appTriggers = useAppTriggers();
-  const routinesOnly = typeof window !== "undefined" && window.ogb?.remoteClient?.active === true;
-  const unseenProblem = useMemo(() => hasUnseenProblemRun(automationsFrom({
-    routines: state.routines, webhooks: routinesOnly ? [] : state.webhooks, appTriggers: appTriggers.triggers, runs: state.routineRuns, bots: state.bots,
-  })), [state.routines, state.webhooks, appTriggers.triggers, state.routineRuns, state.bots, routinesOnly]);
-  return unseenProblem || appTriggers.triggers.some((trigger) => trigger.enabled && trigger.problem);
-}
+/** An unseen failed run of an automation the Automations page lists (the same list, so opening it clears the dot), or an
+ * app trigger in trouble. Lives in its own module and is re-exported here, so the rail, the mobile bar and the profile
+ * menu keep sharing the one dot. */
+export { useAutomationsNeedYou };
 
 export function SidebarBottomButtons() {
   return (
@@ -120,34 +116,19 @@ export function SidebarFooterNav({
   const { state, dispatch } = useStore();
   const advanced = useAdvancedMode();
   const whiloMode = useWhiloMode();
-  const showTool = (id: string) => toolAllowedInMode(id, whiloMode);
   const webPanels = useWebPanels();
+  const filesReady = useCloudFilesReady();
+  const pins = useRailPins();
   const iconsOnly = density === "icons";
   const toolsLayout = useSidebarToolsLayout();
   const toolbar = advanced && !iconsOnly && toolsLayout === "toolbar";
   const iconSize = iconsOnly && !rail ? 20 : 18;
   const tone = (active: boolean) => (active ? "text-accent" : "text-ink-secondary");
   const automationsNeedYou = useAutomationsNeedYou();
-  const automationsRow = <NavRow
-    id="automations"
-    label={t("sidebar.nav.automations")}
-    tourId="nav-automations"
-    iconsOnly={iconsOnly || toolbar}
-    active={state.activeView === "routines"}
-    attention={automationsNeedYou}
-    icon={(active) => <Zap size={iconSize} className={tone(active)} />}
-    onClick={() => dispatch({ type: "showRoutines", view: "list" })}
-  />;
-  const filesRow = useCloudFilesReady() && showTool("files") && <NavRow
-    id="files"
-    label={t("sidebar.nav.files")}
-    iconsOnly={iconsOnly}
-    rail={rail}
-    active={state.activeView === "files"}
-    icon={(active) => <FolderOpen size={iconSize} className={tone(active)} />}
-    onClick={() => dispatch({ type: "showFiles" })}
-  />;
-  if (!advanced && !iconsOnly) return null;
+  const [sheet, setSheet] = useState<{ x: number; y: number } | null>(null);
+  const openSheet = (from: HTMLElement) => setSheet(railSheetAnchor(from));
+  const closeSheet = () => setSheet(null);
+
   const appsRow = iconsOnly && <NavRow
     id="apps"
     label={t("sidebar.nav.apps")}
@@ -158,125 +139,44 @@ export function SidebarFooterNav({
     icon={(active) => <Puzzle size={iconSize} className={tone(active)} />}
     onClick={() => dispatch({ type: "togglePlugins", open: true })}
   />;
+  if (!advanced && !iconsOnly) return null;
   if (rail) return <nav data-tour="tools" aria-label={t("sidebar.tools")} className="flex flex-col items-center gap-0.5">{appsRow}</nav>;
+
+  // The rail: the pinned items this mode offers, in the catalog's own order. The person curates it through the "More" sheet
+  // below, so nothing is frozen behind a flag — a hidden item is one they chose to hide, as in OpenBot's own rail.
+  const shown = RAIL_CATALOG.filter((id) => pins.includes(id) && railItemShown(id, whiloMode, filesReady));
+
+  const itemRow = (id: (typeof RAIL_CATALOG)[number]) => (
+    <NavRow
+      key={id}
+      id={id}
+      label={railItemLabel(id)}
+      tourId={railItemTour(id)}
+      iconsOnly={iconsOnly || toolbar}
+      active={
+        id === "automations" ? state.activeView === "routines"
+          : id === "team-map" ? state.activeView === "team-map"
+          : id === "files" ? state.activeView === "files"
+          : state.activeView === id
+      }
+      attention={id === "automations" ? automationsNeedYou : undefined}
+      icon={(active) => {
+        const Icon = RAIL_ITEM_ICON[id];
+        return <Icon size={iconSize} strokeWidth={MENU_STROKE} className={tone(active)} />;
+      }}
+      onClick={
+        id === "automations" ? () => dispatch({ type: "showRoutines", view: "list" })
+          : id === "team-map" ? () => dispatch({ type: "showTeamMap" })
+          : id === "files" ? () => dispatch({ type: "showFiles" })
+          : () => dispatch({ type: "showSurface", surface: id })
+      }
+    />
+  );
 
   const rows = (
     <>
-      {showTool("automations") && automationsRow}
+      {shown.map((id) => itemRow(id))}
       {appsRow}
-      {(advanced || iconsOnly) && showTool("team-map") && (
-        <NavRow
-          id="team-map"
-          label={t("sidebar.nav.teamMap")}
-          tourId="team-tools"
-          iconsOnly={iconsOnly || toolbar}
-          active={state.activeView === "team-map"}
-          icon={(active) => <UsersRound size={iconSize} className={tone(active)} />}
-          onClick={() => dispatch({ type: "showTeamMap" })}
-        />
-      )}
-      {advanced && (
-        <>
-          {showTool("whiteboard") && <NavRow
-            id="whiteboard"
-            label={t("sidebar.nav.whiteboard")}
-            tourId="whilo-whiteboard"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "whiteboard"}
-            icon={(active) => <LayoutGrid size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "whiteboard" })}
-          />}
-          {showTool("workflows") && <NavRow
-            id="workflows"
-            label={t("sidebar.nav.workflows")}
-            tourId="whilo-workflows"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "workflows"}
-            icon={(active) => <Workflow size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "workflows" })}
-          />}
-          {showTool("agenda") && <NavRow
-            id="agenda"
-            label={t("sidebar.nav.agenda")}
-            tourId="whilo-agenda"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "agenda"}
-            icon={(active) => <CalendarClock size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "agenda" })}
-          />}
-          {showTool("tasks") && <NavRow
-            id="tasks"
-            label={t("sidebar.nav.tasks")}
-            tourId="whilo-tasks"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "tasks"}
-            icon={(active) => <ListTodo size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "tasks" })}
-          />}
-          {showTool("usage") && <NavRow
-            id="usage"
-            label={t("sidebar.nav.usage")}
-            tourId="whilo-usage"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "usage"}
-            icon={(active) => <Gauge size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "usage" })}
-          />}
-          {showTool("library") && <NavRow
-            id="library"
-            label={t("sidebar.nav.library")}
-            tourId="whilo-library"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "library"}
-            icon={(active) => <Library size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "library" })}
-          />}
-          {showTool("sheets") && <NavRow
-            id="sheets"
-            label={t("sidebar.nav.sheets")}
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "sheets"}
-            icon={(active) => <Sheet size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "sheets" })}
-          />}
-          {showTool("whilo-data") && <NavRow
-            id="whilo-data"
-            label={t("sidebar.nav.data")}
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "whilo-data"}
-            icon={(active) => <BarChart3 size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "whilo-data" })}
-          />}
-          {showTool("plans") && <NavRow
-            id="plans"
-            label={t("sidebar.nav.plans")}
-            tourId="whilo-plans"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "plans"}
-            icon={(active) => <Sparkles size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "plans" })}
-          />}
-          {showTool("marketplace") && <NavRow
-            id="marketplace"
-            label={t("sidebar.nav.marketplace")}
-            tourId="whilo-marketplace"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "marketplace"}
-            icon={(active) => <Package size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "marketplace" })}
-          />}
-          {showTool("server-cloud") && <NavRow
-            id="server-cloud"
-            label={t("sidebar.nav.serverCloud")}
-            tourId="whilo-server-cloud"
-            iconsOnly={iconsOnly || toolbar}
-            active={state.activeView === "server-cloud"}
-            icon={(active) => <Cloud size={iconSize} className={tone(active)} />}
-            onClick={() => dispatch({ type: "showSurface", surface: "server-cloud" })}
-          />}
-        </>
-      )}
-      {filesRow}
       {advanced && webPanels.map((panel) => (
         <NavRow
           key={panel.id}
@@ -288,6 +188,7 @@ export function SidebarFooterNav({
           onClick={() => dispatch({ type: "showWebPanel", id: panel.id })}
         />
       ))}
+      <RailMoreButton onOpen={openSheet} open={sheet !== null} inline={!iconsOnly && !toolbar} />
     </>
   );
 
@@ -305,6 +206,7 @@ export function SidebarFooterNav({
         dragging={false}
       />
       {!collapsed && <nav aria-label={t("sidebar.tools")} className={toolbar ? "flex flex-row gap-1" : "flex flex-col gap-0.5"}>{rows}</nav>}
+      <RailPinSheet open={sheet !== null} anchor={sheet} onClose={closeSheet} />
     </div>
   );
 }
