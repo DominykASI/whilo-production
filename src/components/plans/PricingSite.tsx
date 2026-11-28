@@ -53,21 +53,7 @@ const TRUST_POINTS = [
 ];
 
 function WhiloMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" aria-hidden="true" className={className}>
-      <defs>
-        <linearGradient id="whilo-mark" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#1f6bf7" />
-          <stop offset="1" stopColor="#37a0ff" />
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="28" height="28" rx="9" fill="url(#whilo-mark)" />
-      <path d="M10 12.5c2.4 0 3.1 5.5 6 5.5s3.6-5.5 6-5.5" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" fill="none" />
-      <circle cx="11.5" cy="10.5" r="1.4" fill="white" />
-      <circle cx="20.5" cy="10.5" r="1.4" fill="white" />
-      <path d="M9 21.2c1.9 1.8 4.3 2.8 7 2.8s5.1-1 7-2.8" stroke="white" strokeOpacity="0.9" strokeWidth="2.2" strokeLinecap="round" fill="none" />
-    </svg>
-  );
+  return <img src="/app-icon.svg" alt="" className={className} />;
 }
 
 function PlanBand({
