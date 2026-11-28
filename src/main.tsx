@@ -10,6 +10,7 @@ import { applySkinChoice, readSkinChoice } from "./lib/skins";
 import { applyChatWidth, readChatWidth } from "./lib/chat-width";
 import { applyFont, readFont } from "./lib/fonts";
 import { settleAdvancedModeDefault } from "./lib/interface-mode";
+import { settleModeInterface } from "./lib/whilo-mode";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage } from "./pair/PairPage";
 import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
@@ -19,6 +20,8 @@ import "./styles.css";
 
 // Before first paint; settleAdvancedModeDefault must run before applySkin writes whilo-skin.
 settleAdvancedModeDefault();
+// A chosen Dots/Pets mode owns the interface breadth, so it wins over the bare Advanced default settled above.
+settleModeInterface();
 applySkinChoice(readSkinChoice());
 applyFont(readFont());
 applyChatWidth(readChatWidth());

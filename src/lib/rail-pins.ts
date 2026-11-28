@@ -14,6 +14,9 @@ export type RailItemId =
   | "plans"
   | "marketplace"
   | "server-cloud"
+  | "missions"
+  | "drive"
+  | "scheduled"
   | "files";
 
 /** The whole catalog, in the order the "More" sheet lists it (and the order a newly pinned item takes on the rail).
@@ -30,6 +33,9 @@ export const RAIL_CATALOG: readonly RailItemId[] = [
   "plans",
   "marketplace",
   "server-cloud",
+  "missions",
+  "drive",
+  "scheduled",
   "files",
 ];
 

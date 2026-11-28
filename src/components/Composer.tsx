@@ -1,7 +1,7 @@
 import { directMessageSent, roomMessageSent } from "@/lib/product-events";
 import { useComposerDictation } from "@/lib/use-composer-dictation";
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
-import { Mic, Paperclip, Square, X } from "lucide-react";
+import { CalendarClock, Mic, Paperclip, Square, X } from "lucide-react";
 import { useStore, visibleMessages, currentTaskBot, type Bot, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
@@ -68,6 +68,8 @@ import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "
 import { CallButton } from "./CallView";
 import { GroupCallButton } from "./GroupCallView";
 import { ApprovalChip, ComposerPlusMenu, GoalToggle, TeachTaskButton } from "./ComposerPlusMenu";
+import { ScheduleSendDialog, type ScheduleTarget } from "./scheduled/ScheduleSendDialog";
+import type { SidebarMenuItem } from "./SidebarPopoverMenu";
 import { PhonePlus } from "./PhonePlus";
 import { useThreadApproval } from "./thread-approval";
 import { useStackedField, useTallPill } from "./composer-wrap";
@@ -93,6 +95,7 @@ import {
 } from "@/lib/composer-commands";
 import { useSlashSkills } from "@/lib/use-slash-skills";
 import { randomUuid } from "@/lib/random-uuid";
+import { slowmodeWaitLabel } from "@/lib/channel-slowmode";
 
 const supportsAgents = (instances: InstanceInfo[], candidate?: Bot) =>
   Boolean(candidate && instances.find((instance) => instance.instanceId === candidate.modelSelection.instanceId)?.capabilities?.agentsMcp);
@@ -121,6 +124,8 @@ export function Composer({
   onConsumeReply?: () => void;
   onRestoreReply?: (message: Message, threadId: string) => void;
   locked?: boolean;
+  /** Channel slow mode: ms before this person may send again. 0 means no hold. */
+  slowmodeWaitMs?: number;
 }) {
   const bot = profile ? currentTaskBot(profile) : undefined;
   const locked = setupLocked || Boolean(bot?.awaitingThreadSnapshot);
@@ -497,6 +502,8 @@ export function Composer({
   };
 
   const hasContent = Boolean(effectiveText.trim()) || attachments.length > 0;
+  const slowmodeActive = slowmodeWaitMs > 0;
+  const slowmodeLabel = slowmodeActive ? slowmodeWaitLabel(slowmodeWaitMs) : "";
   const onCall = useOnCall();
   const media = useLiveMedia();
   const callTarget = group?.id ?? bot?.id;
@@ -510,6 +517,8 @@ export function Composer({
   const followUpFor = (alternate: boolean) => resolveFollowUp({ running: busy && !group && Boolean(bot), alternate, preferred: followUpDefault, canSteer }) ?? undefined;
   const steersNow = group ? canSteer : followUpFor(false) === "steer";
   const sendNames = sendLabels({ simple: !advanced, busy, canSteer: steersNow, name: busyName, sendLabel });
+  const sendLabelResolved = slowmodeActive ? t("composer.slowmode.wait", { time: slowmodeLabel }) : sendNames.label;
+  const sendTitleResolved = slowmodeActive ? t("composer.slowmode.wait", { time: slowmodeLabel }) : sendNames.title;
   const retryFailedSend = (failed: FailedComposerSend) => {
     const failedMode = failed.channelMode ?? "chat";
     if (failed.requestText.includes("<attached-image ") && !imageTargetsSupport(failed.requestText, failedMode)) {
@@ -541,7 +550,7 @@ export function Composer({
     }
   };
   const send = (followUp: FollowUp | undefined = followUpFor(false)) => {
-    if (locked || attachmentPending) return;
+    if (locked || attachmentPending || slowmodeActive) return;
     if (
       attachments.some((attachment) => attachment.kind === "image") &&
       !imageTargetsSupport(effectiveText, effectiveChannelMode)
@@ -672,6 +681,20 @@ export function Composer({
   };
   const goal = !group?.dm ? { on: effectiveChannelMode === "goal", onToggle: toggleGoal, solo: !group } : undefined;
 
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const scheduleTarget: ScheduleTarget | null = group && !group.dm
+    ? { kind: "group", groupId: group.id, threadId, label: group.name }
+    : !group && bot
+      ? { kind: "bot", botId: bot.id, threadId, label: bot.name }
+      : null;
+  const scheduleItem: SidebarMenuItem | null = scheduleTarget ? {
+    key: "schedule-send",
+    label: t("scheduled.sendLater"),
+    icon: <CalendarClock size={16} />,
+    onSelect: () => setScheduleOpen(true),
+  } : null;
+  const scheduleItems = scheduleItem ? [scheduleItem] : undefined;
+
   return (
     <div className={cn("pointer-events-none relative px-5", simpleDock ? "pb-4" : "pb-3")}>
       {speechError && (
@@ -776,6 +799,7 @@ export function Composer({
                 disabled: Boolean(modeBot.busy),
                 onPin: (surface) => dispatch({ type: "updateTask", botId: modeBot.id, threadId: modeBot.threadId, patch: { surface } }),
               } : undefined}
+              extraItems={scheduleItems}
             />
           </div>
         )}
@@ -795,7 +819,7 @@ export function Composer({
           />
           {!locked && !singleRow && (
             <div className={cn("flex items-center gap-1", simpleDock ? "shrink-0" : "flex-wrap")}>
-              {simpleDock && <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />}
+              {simpleDock && <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} extraItems={scheduleItems} />}
               {advanced && <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
@@ -958,9 +982,9 @@ export function Composer({
         {callShown && bot && !group && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} />}
         {callShown && group && !advanced && <GroupCallButton group={group} members={members ?? []} placement="composer" fill={slot.fill} ink={slot.ink} />}
         {hasContent && !locked && (
-          <ComposerSendButton compact={simpleDock} waits={busy && !steersNow} label={sendNames.label} title={sendNames.title} look={slot.button}
-            disabled={attachmentPending} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}
-            menu={followUpFor(false) && { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) }} />
+          <ComposerSendButton compact={simpleDock} waits={busy && !steersNow} label={sendLabelResolved} title={sendTitleResolved} look={slot.button}
+            disabled={attachmentPending || slowmodeActive} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}
+            menu={!slowmodeActive && followUpFor(false) ? { choices: followUpChoices(followUpDefault, canSteer), name: busyName, sendKey: sendLabel, alternateKey: alternateSendLabel(sendKey) } : undefined} />
           )}
           </div>
         </div>
@@ -970,6 +994,13 @@ export function Composer({
       </div>
       <div className="pointer-events-auto">
       {approvalDialogs}
+      {scheduleOpen && scheduleTarget && (
+        <ScheduleSendDialog
+          target={scheduleTarget}
+          initialText={text}
+          onClose={() => setScheduleOpen(false)}
+        />
+      )}
       </div>
     </div>
   );

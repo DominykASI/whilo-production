@@ -23,6 +23,8 @@ import { CompanionSection } from "./CompanionSection";
 import { ServerPairingCard } from "./ServerPairingCard";
 import { PeopleSection } from "./PeopleSection";
 import { ActivitySection } from "./ActivitySection";
+import { AuditPanel } from "./AuditPanel";
+import { VaultSection } from "./vault/VaultSection";
 import { AccessOverview } from "./bot-access/AccessOverview";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { currentPhonePairingTarget, phonePairingSettingsAction } from "@/lib/phone-pairing";
@@ -417,7 +419,7 @@ export function SettingsModal() {
       case "computer":
         return <><BuiltInBrowserRow /><ServerSitesRow /><BrowserProfilesRow /><AdminOnly><LocalComputerSection /></AdminOnly></>;
       case "logins":
-        return <LoginsSettings />;
+        return <><LoginsSettings /><VaultSection /></>;
       case "usage":
         return <AdminOnly note="settings.adminOnly.usage"><UsageSection /></AdminOnly>;
       case "skills":
@@ -425,7 +427,7 @@ export function SettingsModal() {
       case "people":
         return <PeopleSection />;
       case "activity":
-        return <ActivitySection />;
+        return <><ActivitySection /><AuditPanel /></>;
       case "botAccess":
         return <AccessOverview />;
       case "workspaces":

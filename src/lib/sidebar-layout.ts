@@ -4,6 +4,7 @@ import { t } from "./i18n";
 import type { LocaleKey } from "@/locales";
 import type { DefaultBotFields } from "../../shared/default-bot";
 import { hiddenFromSidebar } from "./default-bot";
+import { channelArchived } from "./channel-archive";
 
 export const PINNED_SECTION_ID = "builtin:pinned";
 export const CHANNELS_SECTION_ID = "builtin:channels";
@@ -42,6 +43,8 @@ export type SidebarGroup = {
   id: string;
   section?: string;
   dm?: boolean;
+  /** Epoch ms while the channel is archived; archived channels stay out of every sidebar list. */
+  archivedAt?: number | null;
 };
 
 function unique(values: string[]): string[] {
@@ -149,8 +152,9 @@ export function activeBotsFirst<T>(parts: { pinnedBots: T[]; sectionedBots: T[];
 }
 
 export function partitionSidebarGroups<T extends SidebarGroup>(groups: T[]) {
-  const botChats = groups.filter((group) => Boolean(group.dm));
-  const rooms = groups.filter((group) => !group.dm);
+  const live = groups.filter((group) => !channelArchived(group));
+  const botChats = live.filter((group) => Boolean(group.dm));
+  const rooms = live.filter((group) => !group.dm);
   const sectionedRooms = rooms.filter((group) => Boolean(group.section));
   const unsectionedRooms = rooms.filter((group) => !group.section);
   return { botChats, sectionedRooms, unsectionedRooms };

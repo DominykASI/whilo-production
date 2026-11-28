@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "types": [
+      "vite/client",
+      "node"
+    ],
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "src/*"
+      ]
+    },
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsc-loop.tsbuildinfo"
+  },
+  "include": [
+    "src/novnc.d.ts",
+    "src/types/ogb.d.ts",
+    "src/components/room-panel/ChannelLifecyclePage.tsx",
+    "src/components/room-panel/RoomPanel.tsx",
+    "src/lib/channel-lifecycle.ts",
+    "src/lib/thread-list.ts",
+    "src/state/team-roles.ts"
+  ]
+}

@@ -12,9 +12,11 @@ import { MARKETPLACE_TABS } from "@/lib/marketplace";
 
 describe("mobile nav catalog", () => {
   it("offers every surface the sidebar has, plus the two panel entries", () => {
-    for (const id of ["chat", "workflows", "agenda", "tasks", "usage", "library", "server-cloud", "plans", "marketplace", "files", "apps", "store"]) {
+    for (const id of ["chat", "workflows", "tasks", "usage", "library", "server-cloud", "plans", "marketplace", "files", "apps", "store"]) {
       expect(MOBILE_NAV_CATALOG).toContain(id);
     }
+    expect(MOBILE_NAV_CATALOG).not.toContain("agenda");
+    expect(MOBILE_NAV_CATALOG).not.toContain("whiteboard");
   });
 
   it("keeps the catalog free of duplicates", () => {
@@ -38,14 +40,14 @@ describe("mobile nav catalog", () => {
   });
 
   it("swaps a slot for a catalog item that is not on the bar yet", () => {
-    const next = swapMobileNav(["chat", "workflows", "agenda", "store"], "marketplace", 3);
-    expect(next).toEqual(["chat", "workflows", "agenda", "marketplace"]);
+    const next = swapMobileNav(["chat", "workflows", "automations", "store"], "marketplace", 3);
+    expect(next).toEqual(["chat", "workflows", "automations", "marketplace"]);
     expect(next).toHaveLength(MOBILE_NAV_MAX_ITEMS);
   });
 
   it("reorders without losing a slot", () => {
-    expect(moveMobileNav(["chat", "workflows", "agenda", "store"], "store", 0))
-      .toEqual(["store", "chat", "workflows", "agenda"]);
+    expect(moveMobileNav(["chat", "workflows", "automations", "store"], "store", 0))
+      .toEqual(["store", "chat", "workflows", "automations"]);
   });
 
   it("names every marketplace tab it can place on the bar", () => {

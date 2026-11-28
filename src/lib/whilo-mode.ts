@@ -114,5 +114,5 @@ export function toolAllowedInMode(toolId: string, mode: WhiloExperienceMode): bo
  * and what is waiting on you are the companion essentials, not Dots-only tools. */
 export function viewAllowedInMode(activeView: string, mode: WhiloExperienceMode): boolean {
   if (mode === "dots") return true;
-  return !["whiteboard", "workflows", "agenda", "tasks", "usage", "sheets", "whilo-data", "server-cloud", "routines"].includes(activeView);
+  return !["whiteboard", "workflows", "agenda", "tasks", "usage", "sheets", "whilo-data", "server-cloud", "routines", "missions", "drive", "scheduled"].includes(activeView);
 }

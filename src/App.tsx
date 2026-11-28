@@ -23,7 +23,7 @@ import { cloudTierForPlan } from "@/lib/cloud-plan";
 import {
   ActivityPanel, AgendaPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, DataPage, FilesView, InspectorPanel, KeyboardShortcutsModal, LibraryPage,
   LocalVmWorkspace, MessagesPage, ThreadsPage, PluginsPanel, PlansPage, MarketplacePage, preloadScreens, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, ServerCloudPage, SettingsModal, SheetsPage,
-  TasksPage, TeamMapPage, TriggersPage, UsagePage, WhiteboardPage, WorkflowsPage,
+  TasksPage, TeamMapPage, TriggersPage, UsagePage, WhiteboardPage, WorkflowsPage, MissionsPage, DrivePage, ScheduledMessagesPanel,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { readTopbarSurface, rememberTopbarSurface } from "@/lib/topbar-surface";
@@ -437,6 +437,12 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <MessagesPage />
       ) : state.activeView === "threads" ? (
         <ThreadsPage />
+      ) : state.activeView === "missions" ? (
+        <MissionsPage />
+      ) : state.activeView === "drive" ? (
+        <DrivePage />
+      ) : state.activeView === "scheduled" ? (
+        <ScheduledMessagesPanel />
       ) : state.activeView === "whiteboard" ? (
         <WhiteboardPage />
       ) : state.activeView === "sheets" ? (

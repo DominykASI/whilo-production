@@ -189,6 +189,10 @@ export interface Group extends Pick<WireGroup, "memberContext" | "queue"> {
   channelOverrides?: import("../../shared/channel-override").ChannelOverride[];
   accessMode?: "public" | "private" | "roles";
   audienceRoleIds?: string[];
+  /** How long one person must wait between two of their own messages here, in seconds; `0`/absent is off. */
+  slowmodeSeconds?: number;
+  /** Epoch ms while this channel is archived; absent or null keeps it in the sidebar. */
+  archivedAt?: number | null;
   /** The keys this caller holds here, after the channel's exceptions. Absent = every key is held. */
   callerKeys?: import("../../shared/wire").ChannelCallerKeys;
   setupCompletedAt?: number | null;
@@ -576,7 +580,7 @@ export interface AppState {
   liveCallVersion: number;
   liveCallLookupSeq: number;
   selectedId: string;
-  activeView: "chat" | "team-map" | "routines" | "files" | "web-panel" | "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" | "threads";
+  activeView: "chat" | "team-map" | "routines" | "files" | "web-panel" | "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" | "threads" | "missions" | "drive" | "scheduled";
   /** Folders a finished move left on this computer, for Files to offer sharing. */
   filesSuggest: string[] | null; webPanelId?: string;
   routines: Routine[];
@@ -660,7 +664,7 @@ export type Action =
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
   | { type: "showTeamMap" } | { type: "showWebPanel"; id: string }
   | { type: "showFiles"; suggest?: string[] }
-  | { type: "showSurface"; surface: "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" | "threads" }
+  | { type: "showSurface"; surface: "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" | "threads" | "missions" | "drive" | "scheduled" }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
@@ -703,7 +707,7 @@ export type Action =
   | {
       type: "patchGroup";
       groupId: string;
-      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "channelOverrides" | "accessMode" | "audienceRoleIds">>;
+      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "channelOverrides" | "accessMode" | "audienceRoleIds" | "slowmodeSeconds" | "archivedAt">>;
     }
   | { type: "deleteGroup"; groupId: string }
   | { type: "newGroupTask"; groupId: string }

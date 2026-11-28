@@ -93,6 +93,9 @@ export const PlansPage = lazyScreen("PlansPage", async () => (await import("./pl
 export const MarketplacePage = lazyScreen("MarketplacePage", async () => (await import("./marketplace/MarketplacePage")).MarketplacePage);
 export const MessagesPage = lazyScreen("MessagesPage", async () => (await import("./MessagesPage")).MessagesPage);
 export const ThreadsPage = lazyScreen("ThreadsPage", async () => (await import("./ThreadsPage")).ThreadsPage);
+export const MissionsPage = lazyScreen("MissionsPage", async () => (await import("./missions/MissionsPage")).MissionsPage);
+export const DrivePage = lazyScreen("DrivePage", async () => (await import("./drive/DrivePage")).DrivePage);
+export const ScheduledMessagesPanel = lazyScreen("ScheduledMessagesPanel", async () => (await import("./scheduled/ScheduledMessagesPanel")).ScheduledMessagesPanel);
 
 // Rarely opened, so never fetched ahead. The team library is what brings the YAML parser in.
 export const CloudAddDialog = lazyScreen("CloudAddDialog", async () => (await import("./CloudAddDialog")).CloudAddDialog);

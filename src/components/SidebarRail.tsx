@@ -3,9 +3,10 @@ import {
   BarChart3,
   CalendarClock,
   Cloud,
+  Flag,
   FolderOpen,
   Gauge,
-  LayoutGrid,
+  HardDrive,
   Library,
   ListTodo,
   MoreHorizontal,
@@ -35,9 +36,7 @@ import { useAutomationsNeedYou } from "@/lib/automations-need-you";
 export const RAIL_ITEM_ICON: Record<RailItemId, typeof Pin> = {
   automations: Zap,
   "team-map": UsersRound,
-  whiteboard: LayoutGrid,
   workflows: Workflow,
-  agenda: CalendarClock,
   tasks: ListTodo,
   usage: Gauge,
   library: Library,
@@ -46,6 +45,9 @@ export const RAIL_ITEM_ICON: Record<RailItemId, typeof Pin> = {
   plans: Sparkles,
   marketplace: Package,
   "server-cloud": Cloud,
+  missions: Flag,
+  drive: HardDrive,
+  scheduled: CalendarClock,
   files: FolderOpen,
 };
 
@@ -54,9 +56,7 @@ export function railItemTour(id: RailItemId): string | undefined {
   switch (id) {
     case "automations": return "nav-automations";
     case "team-map": return "team-tools";
-    case "whiteboard": return "whilo-whiteboard";
     case "workflows": return "whilo-workflows";
-    case "agenda": return "whilo-agenda";
     case "tasks": return "whilo-tasks";
     case "usage": return "whilo-usage";
     case "library": return "whilo-library";
@@ -71,9 +71,7 @@ export function railItemTour(id: RailItemId): string | undefined {
 export function railItemLabel(id: RailItemId): string {
   switch (id) {
     case "team-map": return t("sidebar.nav.teamMap");
-    case "whiteboard": return t("sidebar.nav.whiteboard");
     case "workflows": return t("sidebar.nav.workflows");
-    case "agenda": return t("sidebar.nav.agenda");
     case "tasks": return t("sidebar.nav.tasks");
     case "usage": return t("sidebar.nav.usage");
     case "library": return t("sidebar.nav.library");
@@ -82,6 +80,9 @@ export function railItemLabel(id: RailItemId): string {
     case "plans": return t("sidebar.nav.plans");
     case "marketplace": return t("sidebar.nav.marketplace");
     case "server-cloud": return t("sidebar.nav.serverCloud");
+    case "missions": return t("sidebar.nav.missions");
+    case "drive": return t("sidebar.nav.drive");
+    case "scheduled": return t("sidebar.nav.scheduled");
     case "files": return t("sidebar.nav.files");
     case "automations": return t("sidebar.nav.automations");
   }
@@ -119,9 +120,7 @@ export function useRailActions(): RailAction[] {
         return { id, label: railItemLabel(id), active: state.activeView === "team-map", run: () => dispatch({ type: "showTeamMap" }) };
       case "files":
         return { id, label: railItemLabel(id), active: state.activeView === "files", run: () => dispatch({ type: "showFiles" }) };
-      case "whiteboard":
       case "workflows":
-      case "agenda":
       case "tasks":
       case "usage":
       case "library":
@@ -129,7 +128,10 @@ export function useRailActions(): RailAction[] {
       case "whilo-data":
       case "plans":
       case "marketplace":
-      case "server-cloud": {
+      case "server-cloud":
+      case "missions":
+      case "drive":
+      case "scheduled": {
         const surface = id;
         return { id, label: railItemLabel(id), active: state.activeView === surface, run: () => dispatch({ type: "showSurface", surface }) };
       }

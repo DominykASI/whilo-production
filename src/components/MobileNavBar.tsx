@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BarChart3, Bot as BotIcon, ChevronRight, FolderOpen, Gauge, LayoutGrid, Library, ListTodo, Package, Puzzle, Server, Sheet, Sparkles, Store, UsersRound, Workflow, CalendarClock, Zap } from "lucide-react";
+import { BarChart3, Bot as BotIcon, CalendarClock, ChevronRight, Flag, FolderOpen, Gauge, HardDrive, Library, ListTodo, Package, Puzzle, Server, Sheet, Sparkles, Store, UsersRound, Workflow, Zap } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -20,7 +20,6 @@ import { useWhiloMode, toolAllowedInMode } from "@/lib/whilo-mode";
 const ICONS: Record<MobileNavItemId, typeof Store> = {
   chat: BotIcon,
   workflows: Workflow,
-  agenda: CalendarClock,
   tasks: ListTodo,
   usage: Gauge,
   library: Library,
@@ -28,12 +27,14 @@ const ICONS: Record<MobileNavItemId, typeof Store> = {
   plans: Sparkles,
   automations: Zap,
   "team-map": UsersRound,
-  whiteboard: LayoutGrid,
   sheets: Sheet,
   "whilo-data": BarChart3,
   files: FolderOpen,
   apps: Puzzle,
   marketplace: Package,
+  missions: Flag,
+  drive: HardDrive,
+  scheduled: CalendarClock,
   store: Store,
 };
 
@@ -56,7 +57,6 @@ function useNavActions(): Record<MobileNavItemId, NavAction> {
   return {
     chat: { key: "chat", label: t(mobileNavLabelKey("chat")), icon: face("chat"), active: state.activeView === "chat", run: () => dispatch({ type: "showChat" }) },
     workflows: { key: "workflows", label: t("sidebar.nav.workflows"), icon: face("workflows"), active: state.activeView === "workflows", run: () => dispatch({ type: "showSurface", surface: "workflows" }) },
-    agenda: { key: "agenda", label: t("sidebar.nav.agenda"), icon: face("agenda"), active: state.activeView === "agenda", run: () => dispatch({ type: "showSurface", surface: "agenda" }) },
     tasks: { key: "tasks", label: t("sidebar.nav.tasks"), icon: face("tasks"), active: state.activeView === "tasks", run: () => dispatch({ type: "showSurface", surface: "tasks" }) },
     usage: { key: "usage", label: t("sidebar.nav.usage"), icon: face("usage"), active: state.activeView === "usage", run: () => dispatch({ type: "showSurface", surface: "usage" }) },
     library: { key: "library", label: t("sidebar.nav.library"), icon: face("library"), active: state.activeView === "library", run: () => dispatch({ type: "showSurface", surface: "library" }) },
@@ -64,12 +64,14 @@ function useNavActions(): Record<MobileNavItemId, NavAction> {
     plans: { key: "plans", label: t("sidebar.nav.plans"), icon: face("plans"), active: state.activeView === "plans", run: () => dispatch({ type: "showSurface", surface: "plans" }) },
     automations: { key: "automations", label: t("sidebar.nav.automations"), icon: face("automations"), active: state.activeView === "routines", attention: automationsNeedYou, run: () => dispatch({ type: "showRoutines", view: "list" }) },
     "team-map": { key: "team-map", label: t("sidebar.nav.teamMap"), icon: face("team-map"), active: state.activeView === "team-map", run: () => dispatch({ type: "showTeamMap" }) },
-    whiteboard: { key: "whiteboard", label: t("sidebar.nav.whiteboard"), icon: face("whiteboard"), active: state.activeView === "whiteboard", run: () => dispatch({ type: "showSurface", surface: "whiteboard" }) },
     sheets: { key: "sheets", label: t("sidebar.nav.sheets"), icon: face("sheets"), active: state.activeView === "sheets", run: () => dispatch({ type: "showSurface", surface: "sheets" }) },
     "whilo-data": { key: "whilo-data", label: t("sidebar.nav.data"), icon: face("whilo-data"), active: state.activeView === "whilo-data", run: () => dispatch({ type: "showSurface", surface: "whilo-data" }) },
     files: { key: "files", label: t("sidebar.nav.files"), icon: face("files"), active: state.activeView === "files", run: () => dispatch({ type: "showFiles" }) },
     apps: { key: "apps", label: t("sidebar.nav.apps"), icon: face("apps"), active: state.pluginsOpen, run: () => dispatch({ type: "togglePlugins", open: true }) },
     marketplace: { key: "marketplace", label: t("sidebar.nav.marketplace"), icon: face("marketplace"), active: state.activeView === "marketplace", run: () => dispatch({ type: "showSurface", surface: "marketplace" }) },
+    missions: { key: "missions", label: t("sidebar.nav.missions"), icon: face("missions"), active: state.activeView === "missions", run: () => dispatch({ type: "showSurface", surface: "missions" }) },
+    drive: { key: "drive", label: t("sidebar.nav.drive"), icon: face("drive"), active: state.activeView === "drive", run: () => dispatch({ type: "showSurface", surface: "drive" }) },
+    scheduled: { key: "scheduled", label: t("sidebar.nav.scheduled"), icon: face("scheduled"), active: state.activeView === "scheduled", run: () => dispatch({ type: "showSurface", surface: "scheduled" }) },
     store: { key: "store", label: t("sidebar.nav.store"), icon: face("store"), active: state.pluginsOpen, run: () => dispatch({ type: "togglePlugins", open: true }) },
   };
 }
@@ -91,7 +93,7 @@ export function MobileNavBar() {
     if (id === "chat" || id === "store" || id === "apps") return true;
     if (id === "automations") return toolAllowedInMode("automations", mode);
     if (id === "files") return toolAllowedInMode("files", mode) && filesReady;
-    if (id === "agenda" || id === "workflows" || id === "tasks" || id === "usage" || id === "library" || id === "server-cloud" || id === "plans" || id === "marketplace" || id === "whiteboard" || id === "sheets" || id === "whilo-data" || id === "team-map") {
+    if (id === "workflows" || id === "tasks" || id === "usage" || id === "library" || id === "server-cloud" || id === "plans" || id === "marketplace" || id === "sheets" || id === "whilo-data" || id === "team-map" || id === "missions" || id === "drive" || id === "scheduled") {
       return toolAllowedInMode(id, mode);
     }
     return mode === "dots";

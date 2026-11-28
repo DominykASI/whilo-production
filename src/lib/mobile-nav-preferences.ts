@@ -5,7 +5,6 @@ import type { LocaleKey } from "@/locales";
 export type MobileNavItemId =
   | "chat"
   | "workflows"
-  | "agenda"
   | "tasks"
   | "usage"
   | "library"
@@ -13,12 +12,14 @@ export type MobileNavItemId =
   | "plans"
   | "automations"
   | "team-map"
-  | "whiteboard"
   | "sheets"
   | "whilo-data"
   | "files"
   | "apps"
   | "marketplace"
+  | "missions"
+  | "drive"
+  | "scheduled"
   | "store";
 
 export const MOBILE_NAV_MAX_ITEMS = 4;
@@ -28,7 +29,6 @@ export const MOBILE_NAV_KEY = "whilo.mobileNav.v1";
 export const MOBILE_NAV_CATALOG: readonly MobileNavItemId[] = [
   "chat",
   "workflows",
-  "agenda",
   "tasks",
   "usage",
   "library",
@@ -36,16 +36,18 @@ export const MOBILE_NAV_CATALOG: readonly MobileNavItemId[] = [
   "plans",
   "automations",
   "team-map",
-  "whiteboard",
   "sheets",
   "whilo-data",
   "files",
   "apps",
   "marketplace",
+  "missions",
+  "drive",
+  "scheduled",
   "store",
 ];
 
-export const MOBILE_NAV_DEFAULT: readonly MobileNavItemId[] = ["chat", "workflows", "agenda", "store"];
+export const MOBILE_NAV_DEFAULT: readonly MobileNavItemId[] = ["chat", "workflows", "automations", "store"];
 
 export function mobileNavLabelKey(id: MobileNavItemId): LocaleKey {
   switch (id) {
@@ -65,8 +67,6 @@ export function mobileNavLabelKey(id: MobileNavItemId): LocaleKey {
       return "mobileNav.automations";
     case "team-map":
       return "mobileNav.teamMap";
-    case "whiteboard":
-      return "mobileNav.whiteboard";
     case "sheets":
       return "mobileNav.sheets";
     case "whilo-data":
@@ -78,8 +78,15 @@ export function mobileNavLabelKey(id: MobileNavItemId): LocaleKey {
 
 const KNOWN = new Set<string>(MOBILE_NAV_CATALOG);
 
-function isItem(value: unknown): value is MobileNavItemId {
-  return typeof value === "string" && KNOWN.has(value);
+const LEGACY_MOBILE_NAV: Record<string, MobileNavItemId> = {
+  agenda: "automations",
+  whiteboard: "workflows",
+};
+
+function migrateMobileItem(value: unknown): MobileNavItemId | null {
+  if (typeof value !== "string") return null;
+  if (KNOWN.has(value)) return value as MobileNavItemId;
+  return LEGACY_MOBILE_NAV[value] ?? null;
 }
 
 export function parseMobileNav(value: string | null): MobileNavItemId[] {
@@ -87,7 +94,13 @@ export function parseMobileNav(value: string | null): MobileNavItemId[] {
   try {
     const parsed: unknown = JSON.parse(value);
     if (!Array.isArray(parsed)) return [...MOBILE_NAV_DEFAULT];
-    const items = parsed.filter(isItem).slice(0, MOBILE_NAV_MAX_ITEMS);
+    const seen = new Set<MobileNavItemId>();
+    for (const entry of parsed) {
+      const id = migrateMobileItem(entry);
+      if (id && !seen.has(id)) seen.add(id);
+      if (seen.size >= MOBILE_NAV_MAX_ITEMS) break;
+    }
+    const items = [...seen];
     return items.length > 0 ? items : [...MOBILE_NAV_DEFAULT];
   } catch {
     return [...MOBILE_NAV_DEFAULT];
