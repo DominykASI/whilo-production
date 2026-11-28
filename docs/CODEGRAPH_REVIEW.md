@@ -1,15 +1,15 @@
 # Code Graph Review
 
-_Generated 2026-11-28T06:37:04.972882+00:00 by `scripts/build-memory.py`._
+_Generated 2026-11-28T08:39:13.958179+00:00 by `scripts/build-memory.py`._
 
 ## 1. Architecture and components
 
-The source tree holds **2423 modules** connected by **5241 imports**.
+The source tree holds **2440 modules** connected by **5252 imports**.
 
 ```mermaid
 graph TD
   App["App"] --> Shell["Shell / surfaces"]
-  Component["component (650)"]
+  Component["component (653)"]
   App --> components_AboutDialog_tsx["components/AboutDialog.tsx"]
   App --> components_AboutMeSettings_tsx["components/AboutMeSettings.tsx"]
   App --> components_AccountMenu_tsx["components/AccountMenu.tsx"]
@@ -18,7 +18,7 @@ graph TD
   App --> components_ActivityRun_tsx["components/ActivityRun.tsx"]
   App --> components_ActivitySection_tsx["components/ActivitySection.tsx"]
   App --> components_AdminOnly_tsx["components/AdminOnly.tsx"]
-  Library["library (338)"]
+  Library["library (344)"]
   App --> lib_activity_focus_ts["lib/activity-focus.ts"]
   App --> lib_activity_runs_ts["lib/activity-runs.ts"]
   App --> lib_activity_text_ts["lib/activity-text.ts"]
@@ -27,7 +27,7 @@ graph TD
   App --> lib_ai_switch_ts["lib/ai-switch.ts"]
   App --> lib_analytics_allowlist_ts["lib/analytics-allowlist.ts"]
   App --> lib_analytics_ts["lib/analytics.ts"]
-  State["state (25)"]
+  State["state (26)"]
   App --> state_api_ts["state/api.ts"]
   App --> state_bot_patch_queue_ts["state/bot-patch-queue.ts"]
   App --> state_chat_error_ts["state/chat-error.ts"]
@@ -62,16 +62,24 @@ flowchart LR
   Max -->|capacity| Ultra[High-volume runs]
 ```
 
-## 3. Feature status
+## 3. What is ported from agentes-chat vs written here
 
-| Surface | Status | Test coverage |
+| Module | Origin | Tests |
 | --- | --- | --- |
-| Channels + multi-pin | shipped | `lib/channel-pins.test.ts` 17, `components/ChannelPins.dom.test.ts` 6 |
-| Messages (phone-gated) | shipped | `components/MessagesPage.dom.test.ts` |
-| Module dropdown | shipped | `components/WhiloModeToggle.dom.test.ts` |
-| Upgrade ladder | shipped | `lib/upgrade-ladder.test.ts` 20 |
+| `lib/roles.ts` — role math (grants, rank, holders) | ported from `packages/client/src/lib/roles.ts` | 29 |
+| `lib/channel-permissions.ts` — allow/deny/inherit | ported from `packages/engine/src/channel-permissions.ts` | 13 |
+| `lib/channel-access.ts` — public/roles/private | ported from `packages/client/src/lib/channel-access.ts` | 13 |
+| `lib/channel-refs.ts` — `#name` in a message | ported from `packages/client/src/lib/channel-refs.ts` | 13 |
+| `lib/member-groups.ts` — members column grouping | ported from `components/members/MembersColumn.tsx` | 10 |
+| `lib/thread-range.ts` — thread from a range | ported from `packages/client/src/lib/threads.ts` | 16 |
+| `lib/channel-pins.ts` — multi-pin | ported from `components/ChannelPins.tsx` | 17 |
+| `components/RolesPanel.tsx` — the Cargos surface | written here, on the ported role math | via `lib/roles` |
+| `components/room-panel/MembersColumn.tsx` — merged into RoomPanel | written here, on ported grouping | via `lib/member-groups` |
+| `lib/task-from-message.ts` — start a task from a message | written here (Whilo gap) | 17 |
+| `server/routes/team-roles.ts` — persisted roles | written here, on `server/team-roles.ts` | 8 |
+| `lib/usage-meter.ts` — next plan from the server | **Whilo's own**, not ported | pre-existing |
 
-## 4. Non-test modules with no inbound import (1563 total, first 25)
+## 4. Non-test modules with no inbound import (first 25 of 1573)
 
 Candidates for wiring or deletion — each needs a human call before removal.
 

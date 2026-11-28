@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T06:37:04.972882+00:00",
+  "generatedAt": "2026-11-28T08:39:13.958179+00:00",
   "root": "whilo/app",
   "stats": {
-    "entities": 2423,
-    "relations": 5241,
+    "entities": 2440,
+    "relations": 5252,
     "byKind": {
       "module": 533,
-      "test": 860,
-      "component": 650,
-      "library": 338,
+      "test": 867,
+      "component": 653,
+      "library": 344,
       "locale": 17,
-      "state": 25
+      "state": 26
     }
   },
   "entities": [
@@ -6031,7 +6031,7 @@
       "id": "components/PeopleSection.tsx",
       "kind": "component",
       "module": "components",
-      "imports": 6
+      "imports": 7
     },
     {
       "id": "components/PhoneAppDialog.tsx",
@@ -6422,6 +6422,12 @@
       "kind": "component",
       "module": "components",
       "imports": 0
+    },
+    {
+      "id": "components/RolesPanel.tsx",
+      "kind": "component",
+      "module": "components",
+      "imports": 3
     },
     {
       "id": "components/RoomBulletin.tsx",
@@ -7550,6 +7556,12 @@
       "kind": "component",
       "module": "components",
       "imports": 0
+    },
+    {
+      "id": "components/TeamRolesSection.tsx",
+      "kind": "component",
+      "module": "components",
+      "imports": 3
     },
     {
       "id": "components/TeamSettingsDialog.tsx",
@@ -9376,6 +9388,12 @@
       "imports": 0
     },
     {
+      "id": "components/message-menu.task.test.ts",
+      "kind": "test",
+      "module": "components",
+      "imports": 0
+    },
+    {
       "id": "components/message-menu.tsx",
       "kind": "component",
       "module": "components",
@@ -9616,6 +9634,12 @@
       "imports": 2
     },
     {
+      "id": "components/room-panel/RoomMembersColumn.tsx",
+      "kind": "component",
+      "module": "room-panel",
+      "imports": 1
+    },
+    {
       "id": "components/room-panel/RoomPanel.dom.test.ts",
       "kind": "test",
       "module": "room-panel",
@@ -9625,7 +9649,7 @@
       "id": "components/room-panel/RoomPanel.tsx",
       "kind": "component",
       "module": "room-panel",
-      "imports": 9
+      "imports": 10
     },
     {
       "id": "components/routines/CalendarEventCard.test.ts",
@@ -10840,6 +10864,30 @@
       "imports": 1
     },
     {
+      "id": "lib/channel-access.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-access.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-permissions.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-permissions.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/channel-pins.test.ts",
       "kind": "test",
       "module": "lib",
@@ -10847,6 +10895,18 @@
     },
     {
       "id": "lib/channel-pins.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-refs.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-refs.ts",
       "kind": "library",
       "module": "lib",
       "imports": 0
@@ -12142,6 +12202,18 @@
       "imports": 0
     },
     {
+      "id": "lib/member-groups.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/member-groups.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/membership.ts",
       "kind": "library",
       "module": "lib",
@@ -12742,6 +12814,18 @@
       "imports": 3
     },
     {
+      "id": "lib/roles.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/roles.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/room-activity.test.ts",
       "kind": "test",
       "module": "lib",
@@ -13288,6 +13372,18 @@
       "imports": 0
     },
     {
+      "id": "lib/task-from-message.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/task-from-message.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/task-title.ts",
       "kind": "library",
       "module": "lib",
@@ -13430,6 +13526,18 @@
       "kind": "library",
       "module": "lib",
       "imports": 1
+    },
+    {
+      "id": "lib/thread-range.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/thread-range.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
     },
     {
       "id": "lib/thread-refs.test.ts",
@@ -13577,18 +13685,6 @@
     },
     {
       "id": "lib/updater.ts",
-      "kind": "library",
-      "module": "lib",
-      "imports": 0
-    },
-    {
-      "id": "lib/upgrade-ladder.test.ts",
-      "kind": "test",
-      "module": "lib",
-      "imports": 1
-    },
-    {
-      "id": "lib/upgrade-ladder.ts",
       "kind": "library",
       "module": "lib",
       "imports": 0
@@ -14468,6 +14564,12 @@
       "kind": "state",
       "module": "state",
       "imports": 5
+    },
+    {
+      "id": "state/team-roles.ts",
+      "kind": "state",
+      "module": "state",
+      "imports": 2
     },
     {
       "id": "state/thread-edits.ts",
@@ -26692,6 +26794,11 @@
     },
     {
       "from": "components/PeopleSection.tsx",
+      "to": "components/TeamRolesSection.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/PeopleSection.tsx",
       "to": "lib/membership.ts",
       "rel": "importa"
     },
@@ -27513,6 +27620,21 @@
     {
       "from": "components/RichTable.test.ts",
       "to": "components/TableFilePreview.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/RolesPanel.tsx",
+      "to": "components/Avatar.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/RolesPanel.tsx",
+      "to": "components/bot-panel/rows.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/RolesPanel.tsx",
+      "to": "components/bot-panel/side-panel.ts",
       "rel": "importa"
     },
     {
@@ -30318,6 +30440,21 @@
     {
       "from": "components/TeamPrivateChatsLine.test.ts",
       "to": "components/TeamPrivateChatsLine.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/TeamRolesSection.tsx",
+      "to": "components/RolesPanel.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/TeamRolesSection.tsx",
+      "to": "lib/i18n.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "components/TeamRolesSection.tsx",
+      "to": "state/team-roles.ts",
       "rel": "importa"
     },
     {
@@ -34336,6 +34473,11 @@
       "rel": "importa"
     },
     {
+      "from": "components/room-panel/RoomMembersColumn.tsx",
+      "to": "components/Avatar.tsx",
+      "rel": "importa"
+    },
+    {
       "from": "components/room-panel/RoomPanel.dom.test.ts",
       "to": "components/DesktopCapabilities.tsx",
       "rel": "importa"
@@ -34388,6 +34530,11 @@
     {
       "from": "components/room-panel/RoomPanel.tsx",
       "to": "components/room-panel/ResponderPage.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/RoomPanel.tsx",
+      "to": "components/room-panel/RoomMembersColumn.tsx",
       "rel": "importa"
     },
     {
@@ -38126,6 +38273,11 @@
       "rel": "importa"
     },
     {
+      "from": "lib/roles.test.ts",
+      "to": "lib/roles.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/room-activity.test.ts",
       "to": "lib/room-activity.ts",
       "rel": "importa"
@@ -39028,11 +39180,6 @@
     {
       "from": "lib/unread-divider.test.ts",
       "to": "lib/unread-divider.ts",
-      "rel": "importa"
-    },
-    {
-      "from": "lib/upgrade-ladder.test.ts",
-      "to": "lib/upgrade-ladder.ts",
       "rel": "importa"
     },
     {
@@ -40481,6 +40628,16 @@
       "rel": "importa"
     },
     {
+      "from": "state/team-roles.ts",
+      "to": "state/api.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "state/team-roles.ts",
+      "to": "state/team-people.ts",
+      "rel": "importa"
+    },
+    {
       "from": "state/thread-edits.ts",
       "to": "state/store.tsx",
       "rel": "importa"
@@ -40774,8 +40931,8 @@
     },
     {
       "id": "ADR-003",
-      "decision": "Commercial copy lives in lib/upgrade-ladder.ts, never in a component.",
-      "why": "One ladder means price, rung and reason can never disagree between screens."
+      "decision": "The next plan is the server's: lib/usage-meter.ts reads usage.upgrades, never a hardcoded ladder.",
+      "why": "One source of commercial truth means price, rung and reason can never disagree between screens."
     },
     {
       "id": "ADR-004",
