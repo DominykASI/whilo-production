@@ -35,6 +35,7 @@ import { followupFacts, helperFollowup, helperFollowupBody, mayFollowUp } from "
 import type { UsageTrigger } from "../usage-ledger.ts";
 import { noteTypedSend } from "../typed-sends.ts";
 import { parseMentionPicks } from "../../shared/room-mentions.ts";
+import { mayWithdraw, withEditHistory, withdrawalPatch } from "../../src/lib/message-withdrawal.ts";
 import { pinnedClientThreadGuard } from "./pinned-client-thread.ts";
 import { refusalBody, userError } from "../user-errors.ts";
 import { PASS, type RouteHandler } from "./table.ts";
@@ -508,9 +509,30 @@ export function createBotMessageRoutes(deps: BotMessageRouteDeps): RouteHandler 
       const quoted = source.replyToId ? resolveReplyTarget(bot.threadId, source.replyToId) : undefined;
       const replyTo: ReplyTarget | undefined = quoted && source.reaction && text === source.text ? { ...quoted, reactedWith: source.reaction } : quoted;
       const dataContext = parseDataContext(body.dataContext) ?? (text === source.text ? source.dataContext : undefined);
+      store.patchMessage(bot.threadId, messageId, {
+        editHistory: withEditHistory(source.editHistory, source.text, Date.now()),
+      });
       const message = await startTurn(bot.id, text, { threadId: bot.threadId, editedMessageId: messageId, replyTo, sendId, trigger: usageTriggerFor(auth), dataContext,
         ...(CLOUD_HOME ? { sender: messageSender(auth) } : {}) });
       return json(res, 202, { ok: true, message });
+    }
+
+    m = path.match(/^\/api\/bots\/([\w-]+)\/messages\/([\w-]+)\/withdraw$/);
+    if (m && method === "POST") {
+      const body = await readBody(req);
+      requirePinnedClientThread(m[1], body?.threadId);
+      const bot = requestedTaskBot(m[1], body.threadId);
+      const notYours = cloudThreadRefusal(auth, bot.threadId);
+      if (notYours) return json(res, 403, { error: notYours });
+      const source = store.messagesFor(bot.threadId).find((msg) => msg.id === m![2]);
+      if (!source) return json(res, 404, { error: "no such message" });
+      const viewer = { email: messageSender(auth)?.id, admin: auth.scopes.includes("admin") };
+      if (!mayWithdraw(source, viewer, source.sender?.id ?? null)) {
+        return json(res, 403, { ...userError("serverError.chat.cannotWithdraw") });
+      }
+      const message = store.patchMessage(bot.threadId, source.id, withdrawalPatch(Date.now()));
+      if (!message) return json(res, 404, { error: "no such message" });
+      return json(res, 200, { ok: true, message });
     }
 
     m = path.match(/^\/api\/bots\/([\w-]+)\/active-branch$/);

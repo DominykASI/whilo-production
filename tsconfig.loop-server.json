@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
@@ -12,10 +16,17 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
-    "types": ["vite/client", "node"],
+    "types": [
+      "vite/client",
+      "node"
+    ],
     "noEmit": true,
     "baseUrl": ".",
-    "paths": { "@/*": ["src/*"] },
+    "paths": {
+      "@/*": [
+        "src/*"
+      ]
+    },
     "incremental": true,
     "tsBuildInfoFile": "./node_modules/.tmp/tsc-loop2.tsbuildinfo"
   },
@@ -25,6 +36,8 @@
     "server/channel-authority.ts",
     "server/routes/channels.ts",
     "shared/channel-permissions.ts",
-    "shared/channel-override.ts"
+    "shared/channel-override.ts",
+    "server/routes/bot-messages.ts",
+    "src/lib/message-withdrawal.ts"
   ]
 }

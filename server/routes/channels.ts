@@ -34,8 +34,10 @@ import { parseMentionPicks } from "../../shared/room-mentions.ts";
 import { sameNameRefusal, sameNameRefusalForBots } from "../same-name-mentions.ts";
 import { conversationLanguage } from "../server-lines.ts";
 import { bulkDeleteThreadIds, type BulkDeleteRefusal } from "./bulk-delete.ts";
+import { userError } from "../user-errors.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 import { sawThread } from "../thread-presence.ts";
+import { mayWithdraw, withdrawalPatch } from "../../src/lib/message-withdrawal.ts";
 import { readThreadNotifications } from "./notifications.ts";
 
 export type MessagePage = { messages: Array<Message | Record<string, unknown>>; hasMore?: boolean; activeLeafId: string | null };
@@ -43,7 +45,7 @@ export type MessagePage = { messages: Array<Message | Record<string, unknown>>; 
 export interface ChannelRouteDeps {
   store: Pick<Store,
     | "group" | "groupTaskByThread" | "bot" | "switchGroupTask" | "patchGroupTask" | "patchGroup" | "messagesFor" | "groupTasks" | "deleteGroupTasks" | "deleteGroup"
-    | "createGroupTask" | "appendMessage">;
+    | "createGroupTask" | "appendMessage" | "patchMessage">;
   cfg: Pick<AppConfig, "budgets">;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
   userName(threadId: string): PersonName;
@@ -435,6 +437,28 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       );
       return json(res, 202, receipt);
     }
+    m = path.match(/^\/api\/groups\/([\w-]+)\/messages\/([\w-]+)\/withdraw$/);
+    if (m && method === "POST") {
+      const body = await readBody(req);
+      const group = store.group(m[1]);
+      if (!group) return json(res, 404, { error: "no such group" });
+      const refused = channelRefusal(group, memberAuthority(auth), "post");
+      if (refused) return json(res, refused.status, { error: refused.error });
+      const threadId = typeof body?.threadId === "string" ? body.threadId : group.threadId;
+      const ownsThread = threadId === group.threadId || store.groupTasks(group.id).some((task) => task.threadId === threadId);
+      if (!ownsThread) return json(res, 404, { error: "no such thread in channel" });
+      const source = store.messagesFor(threadId).find((msg) => msg.id === m![2]);
+      if (!source) return json(res, 404, { error: "no such message" });
+      const sender = messageSender(auth);
+      const viewer = { email: sender?.id, admin: auth.scopes.includes("admin") };
+      if (!mayWithdraw(source, viewer, source.sender?.id ?? null)) {
+        return json(res, 403, { ...userError("serverError.chat.cannotWithdraw") });
+      }
+      const message = store.patchMessage(threadId, source.id, withdrawalPatch(Date.now()));
+      if (!message) return json(res, 404, { error: "no such message" });
+      return json(res, 200, { ok: true, message });
+    }
+
     m = path.match(/^\/api\/groups\/([\w-]+)\/queue\/([\w-]+)$/);
     if (m && method === "DELETE") {
       const group = store.group(m[1]);

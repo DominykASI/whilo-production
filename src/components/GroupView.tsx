@@ -4,6 +4,8 @@ import { activeLocale, intlLocale, t } from "@/lib/i18n";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useReactor } from "@/lib/cloud-guest";
 import { otherSpeaker } from "@/lib/own-profile";
+import { useViewerEmail } from "@/lib/default-bot";
+import { isWithdrawn, mayWithdraw, tombstoneLine } from "@/lib/message-withdrawal";
 import { Check, ChevronDown, FolderOpen, Loader2, Square } from "lucide-react";
 import {
   api,
@@ -160,7 +162,8 @@ function RoomTextMessage({
   const rawText = user ? (m.text ?? "") : stripLeakedSystemHarnessMessages(m.text ?? "");
   const cited = user && m.text ? splitTranscriptCitations(m.text) : null;
   const attachments = user && m.text ? splitTranscriptAttachments(cited?.display ?? m.text) : null;
-  const display = attachments?.display ?? rawText;
+  const withdrawn = isWithdrawn(m);
+  const display = withdrawn ? t(tombstoneLine(user ? "you" : "other")) : (attachments?.display ?? rawText);
   const [expanded, setExpanded] = useState(false);
   const [viewRaw, setViewRaw] = useState(false);
   const speech = useSpeech();
@@ -173,6 +176,9 @@ function RoomTextMessage({
   const speakerBot = members.find((member) => member.id === m.from?.botId);
   const botText = rawText; const teammates = useTeammates(); const peers = useMemo(() => [...members, ...teammates.peers], [members, teammates]);
   const pin = roomPin(group, m, dispatch);
+  const viewerEmail = useViewerEmail();
+  const withdrawable = mayWithdraw(m, { email: viewerEmail }, m.sender?.id ?? null);
+  const withdraw = withdrawable ? () => dispatch({ type: "withdrawMessage", groupId: group.id, messageId: m.id, threadId: group.threadId }) : undefined;
   const startable = canStartTask(m, { dm: Boolean(group.dm), remote: Boolean(window.ogb?.remoteClient?.active) });
   const task = startable ? {
     hint: t("chat.startTaskHint"),
@@ -216,7 +222,7 @@ function RoomTextMessage({
       {speaker && <div className="mb-0.5 px-1 text-[12px] font-medium text-ink-secondary">{speaker}</div>}
       <div className={cn("flex w-full items-end gap-1.5", user ? "justify-end" : "justify-start")}>
         {user && (
-          <MessageActions side="user" menu={userMessageMenu({ messageId: m.id, pin, task })}>
+          <MessageActions side="user" menu={userMessageMenu({ messageId: m.id, onWithdraw: withdraw, pin, task })}>
             <ReplyAction onReply={() => onReply(m)} />
             {Boolean(display.trim()) && <CopyButton text={display} className={messageActionClass} />}
           </MessageActions>
@@ -254,7 +260,7 @@ function RoomTextMessage({
           })()}
           {user ? (
             <>
-              {attachments && <AttachmentGallery images={attachments.images} files={attachments.files} message={{ threadId: group.threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
+              {attachments && !withdrawn && <AttachmentGallery images={attachments.images} files={attachments.files} message={{ threadId: group.threadId, messageId: m.id }} eager={eager} className={!attachments.display ? "mb-0" : undefined} />}
               <div
                 className={cn(collapsible && "max-h-40 overflow-hidden [mask-image:linear-gradient(to_bottom,black_60%,transparent)]")}
                 data-citation-source={m.id}
@@ -262,8 +268,10 @@ function RoomTextMessage({
                 data-citation-owner={group.id}
                 data-citation-thread={group.threadId}
               >
-                <ThreadRefText text={display} peers={peers} everyone={!group.dm} />
-              </div>{m.bugReport && <BugReportNote report={m.bugReport} />}
+                {withdrawn
+                  ? <span className="italic text-ink-secondary">{display}</span>
+                  : <ThreadRefText text={display} peers={peers} everyone={!group.dm} />}
+              </div>{!withdrawn && m.bugReport && <BugReportNote report={m.bugReport} />}
               {cited && <SentCitations
                 citations={cited.citations}
                 onNavigate={async (citation: CitationAttachment) => {
@@ -275,7 +283,7 @@ function RoomTextMessage({
               {m.via === "api" && (
                 <div className="mt-1 text-[11px] text-ink-secondary">{t("room.viaApi")}</div>
               )}
-              {collapsible && (
+              {collapsible && !withdrawn && (
                 <button type="button" onClick={() => setExpanded(true)} className="mt-1 text-[13px] text-ink-secondary hover:text-ink">
                   {t("chat.showFull")}
                 </button>

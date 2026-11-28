@@ -561,6 +561,12 @@ export interface WireMessage extends ServerTextLine, HelperIntroField, SetupCard
   replyToId?: string;
   /** Stable client identity for at-most-once chat POST retries. */
   sendId?: string;
+  /** Withdrawn by the person who wrote it. The row stays so replies keep their place; clients show a
+   * tombstone instead of the words, and the server drops `text` so the words are gone from storage. */
+  deletedAt?: number;
+  /** The words this message used to have, oldest first, when it was edited and the room keeps its history.
+   * Only ever visible to someone who can read the room. */
+  editHistory?: Array<{ text: string; at: number }>;
   /** Per-send channel behavior. Absent is legacy quick chat. */
   channelMode?: "chat" | "goal";
   /** group threads: which member said this (sender attribution). */

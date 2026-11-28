@@ -55,6 +55,9 @@
     "src/lib/trial-transitions.ts",
     "src/lib/trial-transitions.test.ts",
     "src/components/PeopleSection.tsx",
-    "src/components/CloudTrialNotice.tsx"
+    "src/components/CloudTrialNotice.tsx",
+    "src/components/message-menu.tsx",
+    "src/lib/message-withdrawal.ts",
+    "src/lib/message-withdrawal.test.ts"
   ]
 }

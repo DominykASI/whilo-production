@@ -1,4 +1,4 @@
-import { Code, Copy, Eye, ListTodo, Pencil, Pin, PinOff, RefreshCw, Square, Volume2 } from "lucide-react";
+import { Code, Copy, Eye, ListTodo, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { togglePin } from "@/lib/channel-pins";
@@ -95,9 +95,10 @@ export function useBotMessageMenu({
   return items;
 }
 
-export function userMessageMenu({ messageId, onEdit, pin, task }: { messageId: string; onEdit?: () => void; pin?: PinAction; task?: TaskAction }): MessageMenuItem[] {
+export function userMessageMenu({ messageId, onEdit, onWithdraw, pin, task }: { messageId: string; onEdit?: () => void; onWithdraw?: () => void; pin?: PinAction; task?: TaskAction }): MessageMenuItem[] {
   return [
     ...(onEdit ? [{ key: "edit", icon: <Pencil {...ACTION_ICON} />, label: t("chat.editMessage"), onSelect: onEdit, idleOnly: true }] : []),
+    ...(onWithdraw ? [{ key: "withdraw", icon: <Trash2 {...ACTION_ICON} />, label: t("chat.withdrawMessage"), onSelect: onWithdraw, idleOnly: true }] : []),
     ...pinItem(pin),
     ...taskItem(task),
     idItem(messageId),

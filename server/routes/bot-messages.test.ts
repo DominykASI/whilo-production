@@ -41,7 +41,7 @@ class DirectSendRefused extends Error {
 
 type AcceptInput = Parameters<BotMessageRouteDeps["acceptDirectSend"]>[0];
 
-async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>> = {}, desktopManaged = true) {
+async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>> = {}, desktopManaged = true, scopes: string[] = ["admin"]) {
   const store = new Store(() => sonnet);
   const bot = store.createBot({ name: "Scout" });
   const threadId = bot.threadId;
@@ -130,7 +130,7 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     try {
-      const auth = { kind: "loopback", scopes: ["admin"] } as RequestAuth;
+      const auth = { kind: "loopback", scopes } as RequestAuth;
       const handled = await dispatchRoutes(routes, { req, res, url, path: url.pathname, method: req.method ?? "GET", auth, json, readBody });
       if (!handled) json(res, 404, { from: "inline routes" });
     } catch (error) {
@@ -149,6 +149,10 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
     const response = await fetch(`${base}/api/bots/${bot.id}/messages/${messageId}/edit`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     return { status: response.status, body: await response.json() as Record<string, any> };
   };
+  const withdraw = async (messageId: string, body: unknown = { threadId }) => {
+    const response = await fetch(`${base}/api/bots/${bot.id}/messages/${messageId}/withdraw`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: response.status, body: await response.json() as Record<string, any> };
+  };
   const cancelQueued = async (queueId: string) => {
     const response = await fetch(`${base}/api/bots/${bot.id}/queue/${queueId}`, { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId }) });
     return { status: response.status, body: await response.json() as Record<string, any> };
@@ -160,7 +164,7 @@ async function fixture(over: Partial<Record<keyof BotMessageRouteDeps, unknown>>
   };
   const row = (id: string, thread = threadId): Message => store.messagesFor(thread).find((message) => message.id === id)!;
   const sent = (thread = threadId): Message[] => store.messagesFor(thread).filter((message) => message.role === "user");
-  return { store, bot, threadId, state, post, edit, cancelQueued, show, row, sent, patches: vi.spyOn(store, "patchMessage") };
+  return { store, bot, threadId, state, post, edit, withdraw, cancelQueued, show, row, sent, patches: vi.spyOn(store, "patchMessage") };
 }
 
 describe("editing a message with no AI", () => {
@@ -561,5 +565,33 @@ describe("POST /api/bots/:id/messages from a registered phone", () => {
     state.fromPhone = true;
     expect((await post({ threadId: "someone-elses-thread", sendId: OTHER_SEND, text: "Hi" })).status).toBe(409);
     expect(state.phoneSends).toEqual([]);
+  });
+});
+
+describe("withdrawing a line", () => {
+  const mine = (email: string): BotMessageRouteDeps["messageSender"] => () => ({ name: email.split("@")[0], id: email });
+
+  it("takes the words out of storage and leaves a tombstone the tree can still point at", async () => {
+    const { store, threadId, withdraw } = await fixture({ messageSender: mine("ada@example.com") }, true, []);
+    const sent = store.appendMessage(threadId, { role: "user", kind: "text", text: "the secret", sender: { id: "ada@example.com", kind: "person" } as never });
+    const gone = await withdraw(sent.id);
+    expect(gone.status, JSON.stringify(gone.body)).toBe(200);
+    const after = store.messagesFor(threadId).find((message) => message.id === sent.id)!;
+    expect(after.text).toBeUndefined();
+    expect(typeof after.deletedAt).toBe("number");
+  });
+
+  it("refuses someone else's line", async () => {
+    const { store, threadId, withdraw } = await fixture({ messageSender: mine("mallory@example.com") }, true, []);
+    const sent = store.appendMessage(threadId, { role: "user", kind: "text", text: "mine", sender: { id: "ada@example.com", kind: "person" } as never });
+    const denied = await withdraw(sent.id);
+    expect(denied.status, JSON.stringify(denied.body)).toBe(403);
+    expect(store.messagesFor(threadId).find((message) => message.id === sent.id)!.text).toBe("mine");
+  });
+
+  it("keeps what the bots said out of reach: a withdraw is a person's own line", async () => {
+    const { store, threadId, withdraw } = await fixture({ messageSender: mine("ada@example.com") }, true, []);
+    const reply = store.appendMessage(threadId, { role: "assistant", kind: "text", text: "the answer" });
+    expect((await withdraw(reply.id)).status).toBe(403);
   });
 });
