@@ -114,6 +114,7 @@ export function Composer({
   onConsumeReply,
   onRestoreReply,
   locked: setupLocked = false,
+  slowmodeWaitMs = 0,
 }: {
   bot?: Bot;
   group?: Group;
