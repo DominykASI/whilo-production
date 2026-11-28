@@ -3,8 +3,10 @@
  * Bancos (the Brazilian banks a person connects through Pluggy). It is a page in the app, on the same
  * session and the same auth as chat: every tab reads the store the rest of the app uses.
  *
- * The Apps tab reuses PluginsPanel's connected-apps machinery by opening the panel itself, so there is
- * one implementation of connecting an app, not two.
+ * It wears the Apps design system (the PluginsPanel), not a look of its own: the same flat tiles on a
+ * two-column container grid, the same section rhythm, the same token names. An app's tile and a
+ * plugin's tile are the same row; only the glyph differs. The Apps tab opens the real panel rather
+ * than describing it, so there is one implementation of connecting an app, not two.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,11 +19,11 @@ import {
   Landmark,
   Link2,
   Loader2,
-  Plug,
+  Package,
   Plus,
+  Puzzle,
   RefreshCw,
   Search,
-  Sparkles,
   X,
 } from "lucide-react";
 
@@ -32,7 +34,6 @@ import {
   MARKETPLACE_PLUGINS,
   MARKETPLACE_TABS,
   bankShelf,
-  marketplaceTab,
   matchBank,
   type MarketplaceTabId,
 } from "@/lib/marketplace";
@@ -45,7 +46,19 @@ import {
 import { pluggyConnectorForCompe } from "@/lib/pluggy-connectors";
 import { useStore } from "@/state/store";
 
+import { AppsSection } from "../AppsSection";
+import { useCaptionChrome } from "../DesktopCapabilities";
 import { SkillsSection } from "../SkillsSection";
+
+/** The Apps pill and its two tones, shared verbatim with PluginsPanel so a shelf never drifts from the panel. */
+const PILL = "inline-flex h-7 shrink-0 items-center justify-center gap-2 rounded-full px-3 text-[13px] font-medium leading-5 transition-colors";
+const PILL_TONE = (selected: boolean) =>
+  selected ? "bg-ink text-app" : "bg-control/70 text-ink-secondary hover:bg-raised-hover hover:text-ink";
+
+/** One shelf item: the Apps flat tile — no border, no fill, a hover tint and a 40px glyph. */
+const TILE = "flex min-w-0 flex-col rounded-xl px-2 py-2 transition-colors hover:bg-raised/40";
+/** The glyph square: a real app logo, a native one, or a neutral raised square holding a lucide mark. */
+const GLYPH = "flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-raised text-ink-secondary";
 
 function TabBar({ active, onPick }: { active: MarketplaceTabId; onPick: (id: MarketplaceTabId) => void }) {
   return (
@@ -61,10 +74,7 @@ function TabBar({ active, onPick }: { active: MarketplaceTabId; onPick: (id: Mar
             aria-selected={on}
             data-marketplace-tab={tab.id}
             onClick={() => onPick(tab.id)}
-            className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors",
-              on ? "bg-ink text-app" : "bg-control/60 text-ink-secondary hover:bg-raised hover:text-ink",
-            )}
+            className={cn("flex cursor-pointer items-center gap-2", PILL, PILL_TONE(on))}
           >
             <Icon size={14} aria-hidden="true" />
             {t(tab.labelKey)}
@@ -75,84 +85,93 @@ function TabBar({ active, onPick }: { active: MarketplaceTabId; onPick: (id: Mar
   );
 }
 
+/** The Apps shelf: a door to the real panel, so connecting here and connecting from the sidebar are one gesture. */
 function AppsTab({ onOpenApps }: { onOpenApps: () => void }) {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-start gap-3 rounded-2xl border border-hairline/50 bg-card p-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
-          <Sparkles size={19} aria-hidden="true" />
+    <AppsSection id="marketplace-apps" title={t("marketplace.apps.heading")} note={t("marketplace.apps.note")}>
+      <button
+        type="button"
+        data-marketplace-open-apps
+        onClick={onOpenApps}
+        className={cn(TILE, "flex-row items-center gap-3 text-left")}
+      >
+        <span className={GLYPH}>
+          <Puzzle size={18} strokeWidth={1.75} aria-hidden="true" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold text-ink">{t("marketplace.apps.heading")}</h2>
-          <p className="mt-1 text-[13px] leading-5 text-ink-secondary">{t("marketplace.apps.body")}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenApps}
-          className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-ink px-4 py-2 text-[13px] font-semibold text-app transition-opacity hover:opacity-90"
-        >
-          {t("marketplace.apps.open")}
-          <ArrowRight size={15} aria-hidden="true" />
-        </button>
-      </div>
-      <p className="px-1 text-[12px] text-ink-tertiary">{t("marketplace.apps.note")}</p>
-    </div>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] font-semibold leading-5 text-ink">{t("marketplace.apps.open")}</span>
+          <span className="block truncate text-[13px] leading-[18px] text-ink-secondary">{t("marketplace.apps.body")}</span>
+        </span>
+        <ArrowRight size={16} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
+      </button>
+    </AppsSection>
   );
 }
 
 function PluginsTab() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <AppsSection id="marketplace-plugins" title={t("marketplace.tab.plugins")} note={t("marketplace.tab.pluginsNote")}>
       {MARKETPLACE_PLUGINS.map((plugin) => (
-        <article key={plugin.id} data-marketplace-plugin={plugin.id} className="flex flex-col gap-2 rounded-2xl border border-hairline/50 bg-card p-4">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="text-[14px] font-semibold text-ink">{plugin.name}</h3>
-            <span className="shrink-0 rounded-full bg-control px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-secondary">{plugin.capability}</span>
+        <article key={plugin.id} data-marketplace-plugin={plugin.id} className={TILE}>
+          <div className="flex items-center gap-3">
+            <span className={GLYPH}>
+              <Package size={18} strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[14px] font-semibold leading-5 text-ink">{plugin.name}</span>
+                <span className="shrink-0 rounded-full bg-control px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-secondary">{plugin.capability}</span>
+              </div>
+              <div className="truncate text-[13px] leading-[18px] text-ink-secondary" title={plugin.description}>{plugin.description}</div>
+            </div>
+            <span className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink">
+              {plugin.included
+                ? <><Check size={13} strokeWidth={2.5} className="text-success" aria-hidden="true" />{t("marketplace.included")}</>
+                : <><Plus size={13} aria-hidden="true" />{t("marketplace.add")}</>}
+            </span>
           </div>
-          <p className="flex-1 text-[12.5px] leading-5 text-ink-secondary">{plugin.description}</p>
-          <span className={cn("mt-1 flex items-center gap-1.5 text-[12px] font-medium", plugin.included ? "text-emerald-500" : "text-ink-tertiary")}>
-            {plugin.included ? <><Check size={13} aria-hidden="true" /> {t("marketplace.included")}</> : <><Plus size={13} aria-hidden="true" /> {t("marketplace.add")}</>}
-          </span>
         </article>
       ))}
-    </div>
+    </AppsSection>
   );
 }
 
 function ExpertsTab({ onHire }: { onHire: (id: string) => void }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <AppsSection id="marketplace-experts" title={t("marketplace.tab.experts")} note={t("marketplace.tab.expertsNote")}>
       {MARKETPLACE_EXPERTS.map((expert) => (
-        <article key={expert.id} data-marketplace-expert={expert.id} className="flex flex-col gap-3 rounded-2xl border border-hairline/50 bg-card p-4">
-          <div className="flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
-              <BadgeCheck size={17} aria-hidden="true" />
+        <article key={expert.id} data-marketplace-expert={expert.id} className={TILE}>
+          <div className="flex items-center gap-3">
+            <span className={GLYPH}>
+              <BadgeCheck size={18} strokeWidth={1.75} aria-hidden="true" />
             </span>
-            <div className="min-w-0">
-              <h3 className="text-[14px] font-semibold text-ink">{expert.name}</h3>
-              <p className="text-[11px] uppercase tracking-wide text-ink-tertiary">{expert.role}</p>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="truncate text-[14px] font-semibold leading-5 text-ink">{expert.name}</span>
+                <span className="shrink-0 text-[11px] uppercase tracking-wide text-ink-tertiary">{expert.role}</span>
+              </div>
+              <div className="truncate text-[13px] leading-[18px] text-ink-secondary" title={expert.description}>{expert.description}</div>
             </div>
+            <button
+              type="button"
+              onClick={() => onHire(expert.id)}
+              className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink transition-colors hover:bg-raised-hover"
+            >
+              <Plus size={13} aria-hidden="true" />
+              {t("marketplace.experts.hire")}
+            </button>
           </div>
-          <p className="text-[12.5px] leading-5 text-ink-secondary">{expert.description}</p>
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-wrap gap-x-3 gap-y-0.5 ps-[52px] pt-1">
             {expert.does.map((task) => (
-              <li key={task} className="flex items-center gap-1.5 text-[12px] text-ink-secondary">
-                <Check size={12} aria-hidden="true" className="shrink-0 text-accent" />
+              <li key={task} className="flex items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
+                <Check size={11} strokeWidth={2.5} aria-hidden="true" className="shrink-0 text-accent" />
                 {task}
               </li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => onHire(expert.id)}
-            className="mt-1 flex h-9 cursor-pointer items-center justify-center gap-2 rounded-xl border border-hairline bg-raised text-[13px] font-semibold text-ink transition-colors hover:border-accent/50 hover:bg-accent/10"
-          >
-            <Plus size={14} aria-hidden="true" />
-            {t("marketplace.experts.hire")}
-          </button>
         </article>
       ))}
-    </div>
+    </AppsSection>
   );
 }
 
@@ -264,12 +283,10 @@ function BanksTab() {
   const statusIcon = statusLoading
     ? <Loader2 size={15} className="animate-spin text-ink-secondary" aria-hidden="true" />
     : ready
-      ? <CheckCircle2 size={15} className="text-emerald-500" aria-hidden="true" />
+      ? <CheckCircle2 size={15} className="text-success" aria-hidden="true" />
       : statusError
-        ? <AlertCircle size={15} className="text-amber-500" aria-hidden="true" />
-        : unavailable
-          ? <Landmark size={15} className="text-ink-tertiary" aria-hidden="true" />
-          : <Plug size={15} className="text-ink-tertiary" aria-hidden="true" />;
+        ? <AlertCircle size={15} className="text-warning" aria-hidden="true" />
+        : <Landmark size={15} className="text-ink-tertiary" aria-hidden="true" />;
 
   const statusTitle = statusLoading
     ? t("marketplace.banks.statusChecking")
@@ -296,10 +313,10 @@ function BanksTab() {
   const connectedCompe = useMemo(() => new Set(sessionConnected.map((e) => e.compe).filter(Boolean)), [sessionConnected]);
 
   return (
-    <div className="flex flex-col gap-4" data-marketplace-banks>
-      <div className="rounded-2xl border border-hairline/50 bg-card p-4 transition-colors">
+    <div className="flex flex-col gap-7" data-marketplace-banks>
+      <div className="rounded-2xl border border-hairline/50 bg-card px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-start gap-3">
-          <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-control/70">
+          <span className={GLYPH}>
             {statusIcon}
           </span>
           <div className="min-w-0 flex-1">
@@ -307,9 +324,9 @@ function BanksTab() {
               <h2 className="text-[14px] font-semibold text-ink">{statusTitle}</h2>
               <span className={cn(
                 "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                ready ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400" : "bg-control text-ink-secondary",
+                ready ? "bg-success/12 text-success" : "bg-control text-ink-secondary",
               )}>
-                <span className={cn("size-1.5 rounded-full", ready ? "bg-emerald-500" : statusLoading ? "bg-ink-tertiary animate-pulse" : "bg-ink-tertiary")} aria-hidden="true" />
+                <span className={cn("size-1.5 rounded-full", ready ? "bg-success" : statusLoading ? "animate-pulse bg-ink-tertiary" : "bg-ink-tertiary")} aria-hidden="true" />
                 {ready ? t("marketplace.banks.badgeReady") : t("marketplace.banks.badgeCatalog")}
               </span>
               {connectedCount > 0 && (
@@ -319,26 +336,24 @@ function BanksTab() {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-[12.5px] leading-5 text-ink-secondary">{statusBody}</p>
+            <p className="mt-1 text-[13px] leading-5 text-ink-secondary">{statusBody}</p>
             {status?.reason && !ready && !statusLoading && status.reason !== "backend_unavailable" && (
-              <p className="mt-1 text-[11px] text-ink-tertiary">{t("marketplace.banks.statusReason", { reason: status.reason })}</p>
+              <p className="mt-1 text-[12px] text-ink-tertiary">{t("marketplace.banks.statusReason", { reason: status.reason })}</p>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void refreshStatus()}
-              disabled={statusLoading}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-hairline/60 bg-raised px-2.5 py-1.5 text-[12px] font-medium text-ink-secondary transition-colors hover:text-ink disabled:cursor-default disabled:opacity-50"
-              aria-label={t("marketplace.banks.refresh")}
-            >
-              <RefreshCw size={13} className={cn(statusLoading && "animate-spin")} aria-hidden="true" />
-              {t("marketplace.banks.refresh")}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => void refreshStatus()}
+            disabled={statusLoading}
+            className={cn(PILL, PILL_TONE(false), "cursor-pointer disabled:cursor-default disabled:opacity-50")}
+            aria-label={t("marketplace.banks.refresh")}
+          >
+            <RefreshCw size={13} className={cn(statusLoading && "animate-spin")} aria-hidden="true" />
+            {t("marketplace.banks.refresh")}
+          </button>
         </div>
-        <p className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-tertiary">
-          <Plug size={11} aria-hidden="true" />
+        <p className="mt-3 flex items-center gap-1.5 text-[12px] text-ink-tertiary">
+          <Landmark size={11} aria-hidden="true" />
           {t("marketplace.banks.poweredBy")}
         </p>
       </div>
@@ -347,15 +362,15 @@ function BanksTab() {
         <div
           role="status"
           className={cn(
-            "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] leading-5 transition-all",
-            notice.tone === "success" && "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-            notice.tone === "error" && "border-red-500/20 bg-red-500/10 text-red-700 dark:text-red-300",
+            "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] leading-5",
+            notice.tone === "success" && "border-success/30 bg-success/10 text-success",
+            notice.tone === "error" && "border-danger/30 bg-danger/10 text-danger",
             notice.tone === "info" && "border-hairline/50 bg-control/40 text-ink-secondary",
           )}
         >
           {notice.tone === "success" ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : notice.tone === "error" ? <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : <Link2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
           <p className="min-w-0 flex-1">{notice.text}</p>
-          <button type="button" onClick={() => setNotice(null)} className="shrink-0 rounded p-0.5 opacity-70 transition-opacity hover:opacity-100" aria-label={t("common.close")}>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 cursor-pointer rounded p-0.5 opacity-70 transition-opacity hover:opacity-100" aria-label={t("common.close")}>
             <X size={14} aria-hidden="true" />
           </button>
         </div>
@@ -363,7 +378,7 @@ function BanksTab() {
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2.5 rounded-full border border-hairline/50 bg-control/60 px-4 transition-colors focus-within:border-focus focus-within:bg-control/80">
+          <label className="flex h-9 min-w-[220px] flex-1 items-center gap-2.5 rounded-full bg-control/70 px-3.5 focus-within:ring-1 focus-within:ring-accent">
             <Search size={15} className="shrink-0 text-ink-secondary" aria-hidden="true" />
             <input
               value={query}
@@ -383,88 +398,68 @@ function BanksTab() {
           </span>
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("marketplace.banks.filterLabel")}>
-          {filterKinds.map((kind) => {
-            const on = kindFilter === kind;
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => setKindFilter(kind)}
-                className={cn(
-                  "cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium transition-colors",
-                  on ? "bg-ink text-app" : "bg-control/60 text-ink-secondary hover:bg-raised hover:text-ink",
-                )}
-              >
-                {t(bankKindKey(kind))}
-              </button>
-            );
-          })}
+          {filterKinds.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              onClick={() => setKindFilter(kind)}
+              className={cn("cursor-pointer", PILL, PILL_TONE(kindFilter === kind))}
+            >
+              {t(bankKindKey(kind))}
+            </button>
+          ))}
         </div>
       </div>
 
       {filtered.map((group) => (
-        <section key={group.kind} className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 px-1">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wide text-ink-tertiary">{t(group.labelKey)}</h3>
-            <span className="text-[11px] text-ink-tertiary/70">{group.banks.length}</span>
-          </div>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
-            {group.banks.map((bank) => {
-              const connected = connectedCompe.has(bank.compe);
-              const pending = connectingBank === bank.compe;
-              const disabled = !ready || (!!connectingBank && !pending);
-              return (
-                <div
-                  key={bank.compe}
-                  data-marketplace-bank={bank.compe}
+        <AppsSection key={group.kind} id={`marketplace-banks-${group.kind}`} title={t(group.labelKey)} note={String(group.banks.length)}>
+          {group.banks.map((bank) => {
+            const connected = connectedCompe.has(bank.compe);
+            const pending = connectingBank === bank.compe;
+            const disabled = !ready || (!!connectingBank && !pending);
+            return (
+              <div
+                key={bank.compe}
+                data-marketplace-bank={bank.compe}
+                className={cn(TILE, "flex-row items-center gap-3")}
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-control text-[12px] font-semibold tabular-nums text-ink-secondary">{bank.compe}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[14px] font-semibold leading-5 text-ink">{bank.short ?? bank.name}</span>
+                    {connected && <Check size={13} strokeWidth={2.5} className="shrink-0 text-success" aria-label={t("marketplace.banks.badgeConnected")} />}
+                  </div>
+                  {bank.short && bank.short !== bank.name && (
+                    <div className="truncate text-[13px] leading-[18px] text-ink-secondary">{bank.name}</div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void startConnect(bank)}
+                  disabled={disabled}
+                  title={!ready ? t("marketplace.banks.connectDisabledHint") : undefined}
                   className={cn(
-                    "group flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 transition-colors",
-                    connected ? "border-emerald-500/30 bg-emerald-500/[0.03]" : "border-hairline/40 hover:border-hairline/70",
+                    "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[13px] font-medium leading-5 transition-colors",
+                    ready && !connectingBank
+                      ? "cursor-pointer bg-ink text-app hover:opacity-90"
+                      : pending
+                        ? "cursor-wait bg-control/80 text-ink"
+                        : "cursor-not-allowed bg-control/60 text-ink-tertiary",
                   )}
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-control text-[10px] font-semibold tabular-nums text-ink-secondary">{bank.compe}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[13px] font-medium text-ink">{bank.short ?? bank.name}</span>
-                      {connected && (
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                          <CheckCircle2 size={10} aria-hidden="true" />
-                          {t("marketplace.banks.badgeConnected")}
-                        </span>
-                      )}
-                    </div>
-                    {bank.short && bank.short !== bank.name && (
-                      <p className="truncate text-[11px] text-ink-tertiary">{bank.name}</p>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void startConnect(bank)}
-                    disabled={disabled}
-                    title={!ready ? t("marketplace.banks.connectDisabledHint") : undefined}
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-all",
-                      ready && !connectingBank
-                        ? "cursor-pointer bg-accent/10 text-accent hover:bg-accent/18"
-                        : pending
-                          ? "cursor-wait bg-accent/10 text-accent"
-                          : "cursor-not-allowed bg-control/60 text-ink-tertiary",
-                    )}
-                  >
-                    {pending ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : connected ? <Check size={13} aria-hidden="true" /> : <Link2 size={13} aria-hidden="true" />}
-                    {pending ? t("marketplace.banks.connecting") : connected ? t("marketplace.banks.connectAgain") : t("marketplace.banks.connect")}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                  {pending ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : connected ? <Check size={13} aria-hidden="true" /> : <Link2 size={13} aria-hidden="true" />}
+                  {pending ? t("marketplace.banks.connecting") : connected ? t("marketplace.banks.connectAgain") : t("marketplace.banks.connect")}
+                </button>
+              </div>
+            );
+          })}
+        </AppsSection>
       ))}
       {filtered.length === 0 && (
         <div className="flex flex-col items-center gap-2 py-12 text-center">
           <Landmark size={28} className="text-ink-tertiary/40" aria-hidden="true" />
           <p className="text-[13px] text-ink-secondary">{t("marketplace.banks.empty")}</p>
-          <button type="button" onClick={() => { setQuery(""); setKindFilter("all"); }} className="cursor-pointer text-[12px] font-medium text-accent hover:underline">
+          <button type="button" onClick={() => { setQuery(""); setKindFilter("all"); }} className="cursor-pointer text-[13px] font-medium text-accent hover:underline">
             {t("marketplace.banks.clearFilters")}
           </button>
         </div>
@@ -478,31 +473,35 @@ const BRAZILIAN_COUNT = bankShelf().reduce((sum, group) => sum + group.banks.len
 
 export function MarketplacePage() {
   const { state, dispatch } = useStore();
+  const { dragProps } = useCaptionChrome();
   const [active, setActive] = useState<MarketplaceTabId>("apps");
-  const def = marketplaceTab(active);
   const skillsOn = state.config?.features?.skillsLibrary === true;
 
   return (
     <main data-marketplace className="flex min-w-0 flex-1 flex-col overflow-hidden bg-app text-ink animate-workspace-in">
-      <header className="flex shrink-0 flex-col gap-3 border-b border-hairline/40 px-6 py-4 max-md:pl-12">
-        <div className="flex items-center gap-2.5">
-          <Sparkles size={18} className="text-accent" aria-hidden="true" />
-          <h1 className="text-[17px] font-semibold">{t("marketplace.title")}</h1>
+      <header {...dragProps} className="flex shrink-0 flex-col gap-3 border-b border-hairline/40 px-6 py-3.5 max-md:pl-12">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-ink">{t("marketplace.title")}</h1>
+          <p className="min-w-0 truncate text-[13px] leading-5 text-ink-secondary">{t("marketplace.subtitle")}</p>
         </div>
-        <p className="max-w-3xl text-[13px] leading-5 text-ink-secondary">{t("marketplace.subtitle")}</p>
         <TabBar active={active} onPick={setActive} />
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <p className="mb-4 text-[12.5px] text-ink-tertiary">{t(def.descriptionKey)}</p>
-        {active === "apps" && <AppsTab onOpenApps={() => dispatch({ type: "togglePlugins", open: true })} />}
-        {active === "plugins" && <PluginsTab />}
-        {active === "experts" && <ExpertsTab onHire={() => dispatch({ type: "newBot" })} />}
-        {active === "skills" && (
-          skillsOn
-            ? <SkillsSection />
-            : <p data-marketplace-skills-off className="rounded-2xl border border-hairline/50 bg-card p-6 text-[13px] text-ink-secondary">{t("marketplace.skills.disabled")}</p>
-        )}
-        {active === "banks" && <BanksTab />}
+        <div className="@container flex flex-col gap-7 pt-1">
+          {active === "apps" && <AppsTab onOpenApps={() => dispatch({ type: "togglePlugins", open: true })} />}
+          {active === "plugins" && <PluginsTab />}
+          {active === "experts" && <ExpertsTab onHire={() => dispatch({ type: "newBot" })} />}
+          {active === "skills" && (
+            skillsOn
+              ? <SkillsSection />
+              : (
+                <p data-marketplace-skills-off className="rounded-2xl border border-hairline/50 bg-card px-4 py-4 text-[13px] text-ink-secondary sm:px-5">
+                  {t("marketplace.skills.disabled")}
+                </p>
+              )
+          )}
+          {active === "banks" && <BanksTab />}
+        </div>
       </div>
     </main>
   );

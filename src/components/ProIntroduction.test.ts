@@ -51,7 +51,7 @@ it("for someone who may buy: what Cloud does, the Admin's lowest price and money
   const html = await card(signedOut);
   for (const text of ["Whilo Cloud", "Keeps your bots and routines running 24/7, even when this computer is off.", "Whilo Cloud plans from $15/month + tax.",
     "14-day money-back on every plan.", "Whilo on this computer stays free and open source.", "Compare plans", "Start free trial", "Sign in to your Cloud plan"]) expect(html).toContain(text);
-  for (const gone of ["Whilo", "$89", "launch price", "New features first", "Get Pro", "Whilo Pro", "Whilo Cloud"]) expect(html).not.toContain(gone);
+  for (const gone of ["OMB", "OpenMausBot", "$89", "launch price", "New features first", "Get Pro", "Whilo Pro"]) expect(html).not.toContain(gone);
   press("Start free trial");
   expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_settings" });
   f.dispatch.mockClear();
@@ -76,7 +76,7 @@ it("without a trial it says Add a Cloud; signed in, no sign-in link; without the
 it("someone with a plan sees that plan and the way to it, never an offer, and Cloud is never asked", async () => {
   for (const [state, text] of [
     [plan({ entitlement: paid("max") }), "Max active · verified by Whilo Cloud"],
-    [plan({ entitlement: paid("pro", "inactive") }), "Pro · not active right now"],
+    [plan({ entitlement: paid("pro", "inactive") }), "Pro+ · not active right now"],
     [plan({ purchase: { state: "confirming", tier: "personal" } }), "Personal · payment received"],
     [{ status: "unavailable", lastPlan: { tier: "personal", active: true } }, "Personal · checking with Whilo Cloud…"],
     [{ status: "reauth-required", message: "expired", lastPlan: { tier: "max", active: true } }, "Sign in again to use the Cloud on this computer. Your plan is not affected."],

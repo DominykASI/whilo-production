@@ -1,10 +1,10 @@
 # Code Graph Review
 
-_Generated 2026-11-28T18:51:38.205060+00:00 by `scripts/build-memory.py`._
+_Generated 2026-11-28T21:57:53.347013+00:00 by `scripts/build-memory.py`._
 
 ## 1. Architecture and components
 
-The source tree holds **2467 modules** connected by **5282 imports**.
+The source tree holds **2476 modules** connected by **5293 imports**.
 
 ```mermaid
 graph TD
@@ -18,7 +18,7 @@ graph TD
   App --> components_ActivityRun_tsx["components/ActivityRun.tsx"]
   App --> components_ActivitySection_tsx["components/ActivitySection.tsx"]
   App --> components_AdminOnly_tsx["components/AdminOnly.tsx"]
-  Library["library (350)"]
+  Library["library (354)"]
   App --> lib_activity_focus_ts["lib/activity-focus.ts"]
   App --> lib_activity_runs_ts["lib/activity-runs.ts"]
   App --> lib_activity_text_ts["lib/activity-text.ts"]
@@ -36,7 +36,7 @@ graph TD
   App --> state_engine_install_ts["state/engine-install.ts"]
   App --> state_inbox_ts["state/inbox.ts"]
   App --> state_live_call_ts["state/live-call.ts"]
-  Module["module (535)"]
+  Module["module (536)"]
   App --> ___companion_src_routes_ts["../companion/src/routes.ts"]
   App --> ___electron_chrome_rail_d_mts["../electron/chrome-rail.d.mts"]
   App --> ___electron_cloud_account_d_mts["../electron/cloud-account.d.mts"]
@@ -79,7 +79,7 @@ flowchart LR
 | `server/routes/team-roles.ts` — persisted roles | written here, on `server/team-roles.ts` | 8 |
 | `lib/usage-meter.ts` — next plan from the server | **Whilo's own**, not ported | pre-existing |
 
-## 4. Non-test modules with no inbound import (first 25 of 1587)
+## 4. Non-test modules with no inbound import (first 25 of 1592)
 
 Candidates for wiring or deletion — each needs a human call before removal.
 

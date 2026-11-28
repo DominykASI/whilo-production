@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T18:51:38.205060+00:00",
+  "generatedAt": "2026-11-28T21:57:53.347013+00:00",
   "root": "whilo/app",
   "stats": {
-    "entities": 2467,
-    "relations": 5282,
+    "entities": 2476,
+    "relations": 5293,
     "byKind": {
-      "module": 535,
-      "test": 880,
+      "module": 536,
+      "test": 884,
       "component": 658,
-      "library": 350,
+      "library": 354,
       "locale": 17,
       "state": 27
     }
@@ -2336,6 +2336,12 @@
       "kind": "module",
       "module": "..",
       "imports": 1
+    },
+    {
+      "id": "../shared/channel-slowmode.ts",
+      "kind": "module",
+      "module": "..",
+      "imports": 0
     },
     {
       "id": "../shared/claude-endpoint.ts",
@@ -5870,6 +5876,12 @@
       "kind": "component",
       "module": "components",
       "imports": 0
+    },
+    {
+      "id": "components/NotificationSettingsRows.dom.test.tsx",
+      "kind": "test",
+      "module": "components",
+      "imports": 1
     },
     {
       "id": "components/NotificationSettingsRows.test.ts",
@@ -10954,6 +10966,18 @@
       "imports": 0
     },
     {
+      "id": "lib/channel-archive.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-archive.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/channel-lifecycle.test.ts",
       "kind": "test",
       "module": "lib",
@@ -11000,6 +11024,12 @@
       "kind": "library",
       "module": "lib",
       "imports": 0
+    },
+    {
+      "id": "lib/channel-slowmode.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 1
     },
     {
       "id": "lib/chat-copy.i18n.test.ts",
@@ -12454,6 +12484,30 @@
       "imports": 7
     },
     {
+      "id": "lib/notice-categories.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/notice-categories.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/notice-prefs.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 2
+    },
+    {
+      "id": "lib/notice-prefs.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 1
+    },
+    {
       "id": "lib/notices.test.ts",
       "kind": "test",
       "module": "lib",
@@ -12487,13 +12541,13 @@
       "id": "lib/notify.test.ts",
       "kind": "test",
       "module": "lib",
-      "imports": 2
+      "imports": 3
     },
     {
       "id": "lib/notify.ts",
       "kind": "library",
       "module": "lib",
-      "imports": 2
+      "imports": 4
     },
     {
       "id": "lib/now-steps.test.ts",
@@ -13291,7 +13345,7 @@
       "id": "lib/sidebar-layout.ts",
       "kind": "library",
       "module": "lib",
-      "imports": 5
+      "imports": 6
     },
     {
       "id": "lib/sidebar-preferences.density.test.ts",
@@ -26705,6 +26759,11 @@
       "rel": "importa"
     },
     {
+      "from": "components/NotificationSettingsRows.dom.test.tsx",
+      "to": "components/NotificationSettingsRows.tsx",
+      "rel": "importa"
+    },
+    {
       "from": "components/NotificationSettingsRows.test.ts",
       "to": "components/NotificationSettingsRows.tsx",
       "rel": "importa"
@@ -36450,6 +36509,11 @@
       "rel": "importa"
     },
     {
+      "from": "lib/channel-slowmode.ts",
+      "to": "../shared/channel-slowmode.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/chat-copy.i18n.test.ts",
       "to": "lib/i18n.ts",
       "rel": "importa"
@@ -38025,6 +38089,31 @@
       "rel": "importa"
     },
     {
+      "from": "lib/notice-categories.test.ts",
+      "to": "lib/notice-categories.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notice-categories.ts",
+      "to": "../shared/notification.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notice-prefs.test.ts",
+      "to": "lib/notice-categories.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notice-prefs.test.ts",
+      "to": "lib/notice-prefs.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notice-prefs.ts",
+      "to": "lib/notice-categories.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/notices.test.ts",
       "to": "../electron/desktop-prefs.d.mts",
       "rel": "importa"
@@ -38051,12 +38140,27 @@
     },
     {
       "from": "lib/notify.test.ts",
+      "to": "lib/notice-prefs.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notify.test.ts",
       "to": "lib/notify.ts",
       "rel": "importa"
     },
     {
       "from": "lib/notify.ts",
       "to": "../shared/notification.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notify.ts",
+      "to": "lib/notice-categories.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/notify.ts",
+      "to": "lib/notice-prefs.ts",
       "rel": "importa"
     },
     {
@@ -38912,6 +39016,11 @@
     {
       "from": "lib/sidebar-layout.ts",
       "to": "../shared/group-goal-run.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/sidebar-layout.ts",
+      "to": "lib/channel-archive.ts",
       "rel": "importa"
     },
     {

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Whilo Pets",
-  "short_name": "Whilo Pets",
+  "name": "Whilo",
+  "short_name": "Whilo",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

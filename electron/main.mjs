@@ -195,7 +195,7 @@ if (process.platform === "linux") {
 }
 
 if (!app.requestSingleInstanceLock()) {
-  console.log("[desktop] Whilo Pets is already running — focusing that window");
+  console.log("[desktop] Whilo is already running — focusing that window");
   process.exit(0);
 }
 

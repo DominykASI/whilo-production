@@ -8,12 +8,12 @@ describe("plans", () => {
     const ids = PLANS.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual([...PLAN_IDS]);
-    expect(ids).toEqual(["premium", "agent-pro-plus", "enterprise"]);
+    expect(ids).toEqual(["premium", "agent-pro-plus", "team"]);
   });
 
-  it("splits personal from enterprise without losing the enterprise tier", () => {
+  it("splits personal from enterprise without losing the team tier", () => {
     expect(PERSONAL_PLANS.map((entry) => entry.id)).toEqual(["premium", "agent-pro-plus"]);
-    expect(TEAM_PLANS.map((entry) => entry.id)).toEqual(["enterprise"]);
+    expect(TEAM_PLANS.map((entry) => entry.id)).toEqual(["team"]);
     expect(PERSONAL_PLANS.length + TEAM_PLANS.length).toBe(PLANS.length);
   });
 
@@ -56,13 +56,16 @@ describe("plans", () => {
     expect(planValueKey("unlimited")).toBe("plans.value.unlimited");
   });
 
-  it("lets Agent Pro+ pick Max or Ultra, with the price and credit following the choice", () => {
+  it("lets Agent Pro+ pick Pro+, Max or Ultra, with the price and credit following the choice", () => {
     const proPlus = plan("agent-pro-plus");
-    expect(proPlus.creditTiers?.map((tier) => tier.id)).toEqual(["max", "ultra"]);
+    expect(proPlus.creditTiers?.map((tier) => tier.id)).toEqual(["pro-plus", "max", "ultra"]);
+    const base = planWithCreditTier(proPlus, "pro-plus");
     const max = planWithCreditTier(proPlus, "max");
     const ultra = planWithCreditTier(proPlus, "ultra");
+    expect(base.priceMonthly).toBe(39);
     expect(max.priceMonthly).toBe(99);
     expect(ultra.priceMonthly).toBe(249);
+    expect(max.priceMonthly!).toBeGreaterThan(base.priceMonthly!);
     expect(ultra.priceMonthly!).toBeGreaterThan(max.priceMonthly!);
     const credits = (entry: typeof proPlus) => entry.limitKeys.find((limit) => limit.key === "plans.limit.credits")?.value;
     expect(credits(max)).toBe("20,000");
@@ -71,7 +74,7 @@ describe("plans", () => {
 
   it("returns the plan untouched when no credit tier matches", () => {
     expect(planWithCreditTier(plan("premium"), "whatever")).toEqual(plan("premium"));
-    expect(planWithCreditTier(plan("agent-pro-plus"), null).priceMonthly).toBe(99);
+    expect(planWithCreditTier(plan("agent-pro-plus"), null).priceMonthly).toBe(39);
   });
 });
 

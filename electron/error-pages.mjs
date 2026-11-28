@@ -69,7 +69,7 @@ export function explicitWebLoadErrorPage(url, error, { logPath = "/tmp/whilo-pet
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <a href="${retry}" style="display:inline-block;border-radius:10px;background:#e5e7eb;color:#111827;padding:9px 14px;text-decoration:none;font-weight:600">Tentar novamente</a>
           </div>
-          <p style="margin:18px 0 0;color:#6b7280;font-size:12px">Log: ${escapeText(logPath)} · ~/.config/Whilo Pets/logs/</p>
+          <p style="margin:18px 0 0;color:#6b7280;font-size:12px">Log: ${escapeText(logPath)} · ~/.config/Whilo/logs/</p>
         </main>
       </body></html>`)
   );

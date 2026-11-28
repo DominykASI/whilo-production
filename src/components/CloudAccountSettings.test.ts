@@ -40,21 +40,21 @@ it("a free account starts in the Add a Cloud dialog, but only a verified native 
   const onAddCloud = vi.fn();
   await ready(free); render({ onAddCloud }).nodes.find(node => node.type === "button" && node.props.children === "Add a Cloud")!.props.onClick!();
   expect(onAddCloud).toHaveBeenCalledOnce(); expect(bridge.openDashboard).not.toHaveBeenCalled();
-  expect(render().html).not.toContain("Pro active");
-  push({ ...free, entitlement: { plan: "pro", status: "active", expiresAt: null, version: 1 } }); expect(render().html).toContain("Pro active");
-  push({ status: "unavailable" }); expect(render().html).not.toContain("Pro active");
-  push({ status: "reauth-required" }); expect(render().html).not.toContain("Pro active");
+  expect(render().html).not.toContain("Pro+ active");
+  push({ ...free, entitlement: { plan: "pro", status: "active", expiresAt: null, version: 1 } }); expect(render().html).toContain("Pro+ active");
+  push({ status: "unavailable" }); expect(render().html).not.toContain("Pro+ active");
+  push({ status: "reauth-required" }); expect(render().html).not.toContain("Pro+ active");
 });
 it("names the verified tier; no tier is today's Pro, and a tier newer than the app reads Cloud", async () => {
   await ready(free);
-  for (const [tier, text] of [[undefined, "Pro active"], ["personal", "Personal active"], ["pro", "Pro active"], ["max", "Max active"], ["team", "Cloud active"], ["constructor", "Cloud active"]] as const) {
+  for (const [tier, text] of [[undefined, "Pro+ active"], ["personal", "Personal active"], ["pro", "Pro+ active"], ["max", "Max active"], ["team", "Cloud active"], ["constructor", "Cloud active"]] as const) {
     push({ ...free, entitlement: { plan: "pro", ...(tier ? { tier } : {}), status: "active", expiresAt: 1_900_000_000_000, version: 3 } });
     expect(render().html).toContain(`${text} · verified by Whilo Cloud`); expect(render().html).toContain("Manage Cloud subscription");
   }
   push({ ...free, entitlement: { plan: "pro", tier: "max", status: "inactive", expiresAt: null, version: 4 } });
   expect(render().html).toContain("Max · not active right now"); expect(render().html).not.toContain("Max active");
   expect(render().html).not.toContain("No plan yet"); expect(render().html).not.toContain("Add a Cloud");
-  expect(cloudPlanLabel()).toBe("Pro"); expect(cloudPlanLabel("toString")).toBe("Cloud");
+  expect(cloudPlanLabel()).toBe("Pro+"); expect(cloudPlanLabel("toString")).toBe("Cloud");
 });
 it("sign-out requires confirmation and preserves local and organization wording", async () => {
   await ready(free); click("Sign out of Whilo Cloud"); expect(bridge.signOut).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ it("a payment problem or a stopped Cloud is never 'Free account' with a plan to 
   html = render().html; all(html, ["Subscribe again on your Plan page", "Open your Plan page"]); none(html, BUY);
   expect(html).not.toContain("shows why and how to fix it");
   push({ ...free, entitlement: { plan: "pro", tier: "pro", status: "inactive", expiresAt: null, version: 4 } });
-  all(render().html, ["Pro · not active right now", "shows why and how to fix it"]);
+  all(render().html, ["Pro+ · not active right now", "shows why and how to fix it"]);
 });
 it("a payment being linked says so, with its date, and asks nobody to pay again", async () => {
   await ready({ ...free, purchase: { state: "confirming", tier: "personal", paidAt: Date.UTC(2026, 9, 2, 12) } });
@@ -220,7 +220,7 @@ it("on the person's own Cloud, Settings shows the plan read only, with Manage, a
   view().nodes.find(node => node.type === "button" && node.props.children === "Manage in your browser")!.props.onClick!();
   await flush(); expect(plan.manage).toHaveBeenCalledExactlyOnceWith();
   plan.state.mockResolvedValueOnce({ status: "checking", tier: "pro" }); f.values = []; view(); f.effects[0](); await flush();
-  expect(view().html).toContain("Pro · checking with Whilo Cloud…");
+  expect(view().html).toContain("Pro+ · checking with Whilo Cloud…");
   plan.state.mockResolvedValueOnce({ status: "signin", tier: "max" }); f.values = []; view(); f.effects[0](); await flush();
   all(view().html, ["Max plan", "This computer needs to sign in to Whilo Cloud again"]); none(view().html, [...BUY, "Could not complete", "Switch to this computer"]);
   expect(view().nodes.filter(node => node.type === "button" && node.props.children === "Sign in again")).toHaveLength(1);
@@ -241,7 +241,7 @@ it("on My Cloud once it is home, Settings is that app's own: the plan is managed
   all(view().html, ["Your plan is managed on your Plan page.", "Your plan, as Whilo Cloud verified it.", "Manage in your browser"]);
   none(view().html, ["Whilo app", "on your computer"]);
   plan.state.mockResolvedValueOnce({ status: "paid", tier: "pro", home: true }); f.values = []; view(); f.effects[0](); await flush();
-  all(view().html, ["Pro active · verified by Whilo Cloud", "Your plan, as Whilo Cloud verified it."]); none(view().html, ["on your computer"]);
+  all(view().html, ["Pro+ active · verified by Whilo Cloud", "Your plan, as Whilo Cloud verified it."]); none(view().html, ["on your computer"]);
   plan.state.mockResolvedValueOnce({ status: "none" }); f.values = []; view(); f.effects[0](); await flush();
   all(view().html, ["Your plan is managed in the Whilo app on your computer.", "verified it for the app on your computer"]);
 });
@@ -493,9 +493,9 @@ it("a free trial says what happens and when, in the notice's words, with its nex
   await ready({ ...pro, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: ENDS + 3 * DAY, version: 3 }, machine,
     trial: onTrial("ending", { deleteAt: ENDS + 3 * DAY, keep: "portal" }), credit });
   const html = render().html;
-  all(html, ["Pro free trial · verified by Whilo Cloud", "Your free trial ends on Oct 15", "Renewal is off, so the Cloud stops then and its files are deleted on Oct 18.",
+  all(html, ["Pro+ free trial · verified by Whilo Cloud", "Your free trial ends on Oct 15", "Renewal is off, so the Cloud stops then and its files are deleted on Oct 18.",
     "Trial Claude credit: $3.20 of $5 left.", 'data-cloud-trial="ending"', 'data-cloud-credit="active"']);
-  none(html, ["Pro active", "Manage Cloud subscription", ...BUY]);
+  none(html, ["Pro+ active", "Manage Cloud subscription", ...BUY]);
   click("Subscribe to keep it"); await flush(); expect(bridge.openDashboard).toHaveBeenCalledExactlyOnceWith();
   push({ ...pro, entitlement: { plan: "pro", tier: "pro", status: "active", expiresAt: ENDS + 3 * DAY, version: 4 }, machine, trial: onTrial("active", { chargeAt: ENDS }) });
   expect(render().html).toContain("To cancel, choose Manage subscription before then."); expect(button("Manage subscription")).toBeTruthy();
@@ -536,11 +536,11 @@ it("on My Cloud, Settings shows the trial and its credit, and its button names t
   const view = () => { f.index = 0; f.effects = []; let tree: ReactNode; function Capture() { tree = CloudPlanOnCloud({ bridge: plan }); return tree; }
     return { html: renderToStaticMarkup(createElement(Capture)), nodes: nodes(tree) }; };
   view(); f.effects[0](); await flush();
-  all(view().html, ["Pro free trial · verified by Whilo Cloud", "Your free trial ends on Oct 15", "Then Pro is $49/month plus tax, charged on Oct 15.", "Trial Claude credit: $3.20 of $5 left."]);
+  all(view().html, ["Pro+ free trial · verified by Whilo Cloud", "Your free trial ends on Oct 15", "Then Pro+ is $49/month plus tax, charged on Oct 15.", "Trial Claude credit: $3.20 of $5 left."]);
   view().nodes.find(node => node.type === "button" && node.props.children === "Manage subscription")!.props.onClick!();
   await flush(); expect(plan.manage).toHaveBeenCalledExactlyOnceWith();
   plan.state.mockResolvedValueOnce({ status: "paid", tier: "pro" }); f.values = []; view(); f.effects[0](); await flush();
-  all(view().html, ["Pro active · verified by Whilo Cloud", "Manage in your browser"]); none(view().html, ["free trial", "Claude credit"]);
+  all(view().html, ["Pro+ active · verified by Whilo Cloud", "Manage in your browser"]); none(view().html, ["free trial", "Claude credit"]);
 });
 it("Sign in is the sheet's email code when Settings hands it over; the staging Admin is marked plainly", async () => {
   const onSignIn = vi.fn();

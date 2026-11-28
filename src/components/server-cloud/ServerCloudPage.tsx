@@ -1,202 +1,164 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  Activity, AlertTriangle, Bot, Cloud, CloudOff, Cpu, Plus, RefreshCw, Server, Sparkles, Timer, Wallet,
+  AlertTriangle, ArrowUpRight, Bot, Cloud, CloudOff, Cpu, Loader2, Plus, RefreshCw, Server, Sparkles, Wallet,
 } from "lucide-react";
 
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { cn } from "@/lib/cn";
+import { cloudPlanLabel } from "@/lib/cloud-plan";
+import { activeLocale } from "@/lib/i18n";
+import { localizedRelativeTime } from "@/lib/relative-time";
+import { useStore } from "@/state/store";
+import type { CloudAccountState } from "../../../electron/cloud-account.mjs";
+import type { CloudListEntry, CloudListStatus } from "../../../electron/cloud-list.mjs";
+import type { CloudOffer } from "../../../electron/cloud-home.mjs";
 
-import { CreateServerDialog } from "./CreateServerDialog";
-import { ServerCard, ServerCardSkeleton } from "./ServerCard";
-import { scLabel, type ServerCloudCopyKey } from "./copy";
-import { formatMoney, formatUptime } from "./format";
-import {
-  DEFAULT_SERVER_CATALOG,
-  SERVER_REGIONS,
-  serverMonthlyMinor,
-  type CreateServerInput,
-  type ServerCloudPageProps,
-  type ServerRecord,
-} from "./types";
-
+import { scLabel } from "./copy";
 import "./server-cloud.css";
 
-/** A server on its way somewhere counts as active: it will be running in a moment. */
-const ACTIVE_STATES: ReadonlySet<ServerRecord["state"]> = new Set(["running", "waking", "starting", "creating"]);
+const ACTIVE: ReadonlySet<CloudListStatus> = new Set(["ready"]);
 
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+/** One place the person may open, as this page shows it: their Clouds and teams' Clouds, from the verified session. */
+interface ShownCloud {
+  id: string;
+  name: string;
+  tier: string | null;
+  status: CloudListStatus;
+  primary: boolean;
+  teamId: string | null;
+  setupProgress: number | null;
+  lastSeenAt: number | null;
+  version?: string;
+  latestVersion?: string;
+  asleep: boolean;
+  waking: boolean;
+  removable: boolean;
+  deleteAfter?: number;
+}
 
-/** Realistic defaults, so the page renders standalone with its props left out. */
-const MOCK_SERVERS: ServerRecord[] = [
-  {
-    serverId: "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
-    name: "Research server",
-    size: "large",
-    plan: "pro",
-    interval: "month",
-    currency: "eur",
-    state: "running",
-    error: null,
-    createdAt: "2025-09-20T09:30:00.000Z",
-    updatedAt: "2026-03-14T09:04:11.000Z",
-    region: "eu-central",
-    meters: { cpu: 0.42, ram: 0.61, disk: 0.34 },
-    agentCount: 7,
-    uptimeMs: 3 * DAY + 4 * HOUR + 12 * 60_000,
-    monthlyPriceMinor: 10000,
-  },
-  {
-    serverId: "0a9b8c7d-6e5f-4a3b-9c2d-1e0f9a8b7c6d",
-    name: "Team server",
-    size: "default",
-    plan: "standard",
-    interval: "year",
-    currency: "eur",
-    state: "running",
-    error: null,
-    createdAt: "2025-11-02T14:05:00.000Z",
-    updatedAt: "2026-03-14T08:58:40.000Z",
-    region: "eu-west",
-    meters: { cpu: 0.87, ram: 0.72, disk: 0.55 },
-    agentCount: 12,
-    uptimeMs: 26 * HOUR + 41 * 60_000,
-    monthlyPriceMinor: 4000,
-  },
-  {
-    serverId: "b41e7a92-3c8d-4f16-9a5b-7d2e6f8c1a34",
-    name: "Nightly jobs",
-    size: "small",
-    plan: "starter",
-    interval: "month",
-    currency: "eur",
-    state: "stopped",
-    error: null,
-    createdAt: "2026-01-18T07:12:00.000Z",
-    updatedAt: "2026-03-13T22:40:02.000Z",
-    region: "us-east",
-    agentCount: 2,
-    uptimeMs: 0,
-    monthlyPriceMinor: 2000,
-  },
-  {
-    serverId: "c77b0f51-8e24-4d93-b6a1-2f5c9e0d7b18",
-    name: "São Paulo edge",
-    size: "default",
-    plan: "standard",
-    interval: "month",
-    currency: "usd",
-    state: "starting",
-    error: null,
-    createdAt: "2026-03-14T09:09:00.000Z",
-    updatedAt: "2026-03-14T09:11:47.000Z",
-    region: "sa-east",
-    agentCount: 0,
-    uptimeMs: 0,
-    monthlyPriceMinor: 6000,
-  },
-];
+function setupProgress(cloud: CloudListEntry): number | null {
+  if (cloud.status !== "setting_up") return null;
+  if (typeof cloud.setup?.progress === "number") return Math.max(0, Math.min(1, cloud.setup.progress));
+  const step = cloud.setup?.step;
+  const order = { reserving: 0.15, storage: 0.4, starting: 0.65, checking: 0.9 } as const;
+  return step && step in order ? order[step as keyof typeof order] : 0.1;
+}
 
-export function ServerCloudPage({
-  servers = MOCK_SERVERS,
-  loading = false,
-  error = null,
-  available = true,
-  lifecycleAvailable = true,
-  maxServers = 50,
-  catalog = DEFAULT_SERVER_CATALOG,
-  regions = SERVER_REGIONS,
-  currency = "eur",
-  refreshing = false,
-  onRefresh,
-  onStart,
-  onStop,
-  onRestart,
-  onOpen,
-  onTerminal,
-  onSettings,
-  onResize,
-  onRenew,
-  onCreate,
-}: ServerCloudPageProps = {}) {
+function shown(cloud: CloudListEntry, latestVersion: string | undefined): ShownCloud {
+  return {
+    id: cloud.id,
+    name: cloud.name,
+    tier: cloud.tier,
+    status: cloud.status,
+    primary: cloud.primary,
+    teamId: cloud.teamId,
+    setupProgress: setupProgress(cloud),
+    lastSeenAt: cloud.lastSeenAt ?? null,
+    version: cloud.version,
+    latestVersion,
+    asleep: cloud.power?.state === "asleep",
+    waking: cloud.power?.state === "waking",
+    removable: cloud.removable === true,
+    deleteAfter: cloud.deleteAfter,
+  };
+}
+
+function statusLabel(cloud: ShownCloud): string {
+  if (cloud.status === "ready") return scLabel(cloud.asleep ? "serverCloud.cloudStatus.asleep" : cloud.waking ? "serverCloud.cloudStatus.waking" : "serverCloud.cloudStatus.ready");
+  return scLabel(`serverCloud.cloudStatus.${cloud.status}` as const);
+}
+
+function statusTone(cloud: ShownCloud): { pill: string; dot: string; turn?: boolean } {
+  if (cloud.status === "ready" && !cloud.asleep) return { pill: "bg-success/12 text-success", dot: "bg-success" };
+  if (cloud.status === "ready") return { pill: "bg-control text-ink-secondary", dot: "bg-ink-secondary/70" };
+  if (["setting_up", "checkout"].includes(cloud.status)) return { pill: "bg-accent/12 text-accent", dot: "bg-accent", turn: true };
+  if (cloud.status === "payment_problem") return { pill: "bg-danger/12 text-danger", dot: "bg-danger" };
+  if (cloud.status === "ended") return { pill: "bg-control text-ink-tertiary", dot: "bg-ink-tertiary" };
+  return { pill: "bg-warning/12 text-warning", dot: "bg-warning" };
+}
+
+function isActive(cloud: ShownCloud): boolean {
+  return ACTIVE.has(cloud.status) && !cloud.asleep;
+}
+
+function planPrice(offer: CloudOffer | null, tier: string | null): number | null {
+  if (!offer || !tier) return null;
+  const plan = offer.plans.find((entry) => entry.tier === tier);
+  return plan && Number.isFinite(plan.amount) ? plan.amount : null;
+}
+
+function cheapestPrice(offer: CloudOffer | null): number | null {
+  if (!offer?.plans.length) return null;
+  return [...offer.plans].sort((a, b) => a.amount - b.amount)[0]?.amount ?? null;
+}
+
+export function ServerCloudPage() {
+  const { dispatch } = useStore();
   const { dragProps } = useCaptionChrome();
-  const [createOpen, setCreateOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  /** One action at a time per card; the rest of the grid stays live. */
-  const [pending, setPending] = useState<string | null>(null);
-  const pendingRef = useRef<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const openedAt = useRef(now);
-  const anyRunning = servers.some((server) => server.state === "running");
+  const bridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.cloudAccount;
+  const planBridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.cloudPlan;
+  const [account, setAccount] = useState<CloudAccountState | null>(null);
+  const [offer, setOffer] = useState<CloudOffer | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
-  // Uptime counts on while the page is open and a refresh streaks the totals again.
-  useEffect(() => { openedAt.current = Date.now(); setNow(openedAt.current); }, [servers]);
+  const read = useCallback(() => {
+    if (!bridge) return;
+    void bridge.state().then((next) => setAccount(next), () => {});
+    if (bridge.offer) void bridge.offer().then((next) => setOffer(next), () => {});
+  }, [bridge]);
 
   useEffect(() => {
-    if (!anyRunning) return;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") setNow(Date.now());
-    }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [anyRunning]);
+    if (!bridge) return;
+    let active = true;
+    const stop = bridge.onState((next) => { if (active) setAccount(next); });
+    read();
+    return () => { active = false; stop?.(); };
+  }, [bridge, read]);
+
+  const refresh = useCallback(() => {
+    if (!bridge) return;
+    setRefreshing(true);
+    void bridge.refresh().then((next) => setAccount(next), () => {}).finally(() => setRefreshing(false));
+    if (bridge.offer) void bridge.offer().then((next) => setOffer(next), () => {});
+  }, [bridge]);
+
+  const runAction = useCallback((key: string, run: () => Promise<unknown> | void) => {
+    setNote(null);
+    setBusy(key);
+    Promise.resolve(run()).catch(() => setNote("failed")).finally(() => setBusy(null));
+  }, []);
+
+  const connected = account?.status === "connected";
+  const clouds = useMemo<ShownCloud[]>(() => (connected && Array.isArray(account?.clouds) ? account!.clouds!.map((cloud) => shown(cloud, account?.latestVersion)) : []), [connected, account]);
 
   const totals = useMemo(() => {
-    const active = servers.filter((server) => ACTIVE_STATES.has(server.state)).length;
-    const agents = servers.reduce((sum, server) => sum + (server.state === "running" ? server.agentCount ?? 0 : 0), 0);
-    const since = Math.max(0, now - openedAt.current);
-    const uptime = servers.reduce((sum, server) => sum + (server.state === "running" ? (server.uptimeMs ?? 0) + since : 0), 0);
-    const byCurrency = new Map<string, number>();
-    for (const server of servers) {
-      if (server.state === "deleted") continue;
-      const minor = serverMonthlyMinor(server, catalog);
-      if (minor === null) continue;
-      byCurrency.set(server.currency, (byCurrency.get(server.currency) ?? 0) + minor);
-    }
-    const ranked = [...byCurrency.entries()].sort((left, right) => right[1] - left[1]);
-    return { active, agents, uptime, since, cost: ranked[0] ?? null, others: Math.max(0, ranked.length - 1) };
-  }, [servers, catalog, now]);
+    const active = clouds.filter(isActive).length;
+    const monthly = clouds.reduce<number | null>((sum, cloud) => {
+      const price = planPrice(offer, cloud.tier);
+      if (price === null) return sum;
+      return (sum ?? 0) + price;
+    }, null);
+    return { active, monthly };
+  }, [clouds, offer]);
 
-  const act = useCallback((server: ServerRecord, run: (target: ServerRecord) => void) => {
-    if (pendingRef.current) return;
-    pendingRef.current = server.serverId;
-    setPending(server.serverId);
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      pendingRef.current = null;
-      setPending(null);
-    };
-    try {
-      const result: unknown = run(server);
-      if (result && typeof (result as PromiseLike<unknown>).then === "function") void Promise.resolve(result).then(done, done);
-      else done();
-    } catch {
-      done();
-    }
-  }, []);
+  const planLabel = account?.entitlement?.plan === "pro" ? cloudPlanLabel(account.entitlement.tier) : null;
+  const signedOut = !account || account.status === "signed-out" || account.status === "reauth-required";
+  const loading = bridge !== undefined && account === null;
+  const noCloud = connected && clouds.length === 0;
+  const startPrice = cheapestPrice(offer);
 
-  const create = useCallback((input: CreateServerInput) => {
-    setCreateError(null);
-    setCreating(true);
-    void Promise.resolve(onCreate?.(input)).then(
-      () => { setCreating(false); setCreateOpen(false); },
-      (cause: unknown) => {
-        setCreating(false);
-        setCreateError(cause instanceof Error ? cause.message : String(cause));
-      },
-    );
-  }, [onCreate]);
-
-  const openCreate = useCallback(() => {
-    setCreateError(null);
-    setCreateOpen(true);
-  }, []);
-
-  const atLimit = maxServers !== null && servers.length >= maxServers;
-  const canCreate = available && !atLimit;
-  const empty = !loading && servers.length === 0;
+  const openCloud = (cloud: ShownCloud) => {
+    if (!bridge?.connectHome || !cloud.primary) return;
+    runAction(`open:${cloud.id}`, () => bridge.connectHome!());
+  };
+  const managePlan = () => {
+    if (!planBridge?.manage) return;
+    runAction("manage", () => planBridge.manage!());
+  };
+  const buy = () => dispatch({ type: "openCloudAdd", source: "app_pages" });
+  const signIn = () => dispatch({ type: "openCloudAdd", source: "app_pages", signIn: true });
 
   return (
     <main data-server-cloud-page className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-app text-ink animate-workspace-in" aria-label={scLabel("serverCloud.title")}>
@@ -215,143 +177,94 @@ export function ServerCloudPage({
           <p className="mt-1.5 max-w-[56ch] text-[13px] leading-[18px] text-ink-secondary [text-wrap:pretty]">{scLabel("serverCloud.subtitle")}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2 pt-1">
-          {onRefresh && (
-            <button
-              type="button"
-              onClick={onRefresh}
-              disabled={refreshing || loading}
-              aria-label={scLabel("serverCloud.refresh")}
-              title={scLabel("serverCloud.refresh")}
-              className="ui-button ui-button-md gap-1.5"
-            >
-              <RefreshCw size={13} className={cn(refreshing && "animate-spin motion-reduce:animate-none")} />
-              <span className="max-sm:hidden">{scLabel(refreshing ? "serverCloud.refreshing" : "serverCloud.refresh")}</span>
+          <button type="button" onClick={refresh} disabled={refreshing || loading || !bridge}
+            aria-label={scLabel("serverCloud.refresh")} title={scLabel("serverCloud.refresh")} className="ui-button ui-button-md gap-1.5">
+            <RefreshCw size={13} className={cn(refreshing && "animate-spin motion-reduce:animate-none")} />
+            <span className="max-sm:hidden">{scLabel(refreshing ? "serverCloud.refreshing" : "serverCloud.refresh")}</span>
+          </button>
+          {connected && planLabel && (
+            <button type="button" disabled={busy === "manage" || !planBridge?.manage} onClick={managePlan} className="ui-button ui-button-md gap-1.5">
+              {busy === "manage" ? <Loader2 size={13} className="animate-spin motion-reduce:animate-none" /> : <Wallet size={13} />}
+              <span className="max-sm:hidden">{scLabel("serverCloud.managePlan")}</span>
             </button>
           )}
-          <button type="button" disabled={!canCreate} onClick={openCreate} className="ui-button ui-button-primary ui-button-md gap-1.5">
+          <button type="button" onClick={signedOut ? signIn : buy} className="ui-button ui-button-primary ui-button-md gap-1.5">
             <Plus size={14} />
-            {scLabel("serverCloud.newServer")}
+            {signedOut ? scLabel("serverCloud.signIn") : scLabel("serverCloud.newServer")}
           </button>
         </div>
       </header>
 
       <div className="relative z-[1] min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-8 sm:px-8">
         <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
-          {error && (
-            <p role="alert" className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 rounded-2xl border border-danger/25 bg-danger/10 px-4 py-3 text-[13px] leading-[18px] text-danger">
+          {note === "failed" && (
+            <p role="alert" className="flex items-center gap-2.5 rounded-2xl border border-danger/25 bg-danger/10 px-4 py-3 text-[13px] leading-[18px] text-danger">
               <AlertTriangle size={15} aria-hidden className="shrink-0" />
-              <span className="min-w-0 flex-1">{scLabel("serverCloud.error.title")} {error}</span>
-              {onRefresh && <button type="button" onClick={onRefresh} className="shrink-0 font-medium underline underline-offset-2">{scLabel("serverCloud.error.retry")}</button>}
+              {scLabel("serverCloud.error.title")}
             </p>
           )}
 
-          <section aria-label={scLabel("serverCloud.kpi.active")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi
-              index={0}
-              loading={loading}
-              icon={<Server size={15} />}
-              label="serverCloud.kpi.active"
-              value={String(totals.active)}
-              hint={servers.length > 0 && totals.active === servers.length
-                ? "serverCloud.kpi.activeAllUp"
-                : { key: "serverCloud.kpi.activeHint", params: { count: Math.max(0, servers.length - totals.active) } }}
+          {loading ? (
+            <SkeletonGrid />
+          ) : signedOut ? (
+            <WhiloCloudHero
+              price={startPrice}
+              headline={account?.status === "reauth-required" ? scLabel("serverCloud.hero.reauthTitle") : scLabel("serverCloud.hero.signedOutTitle")}
+              body={account?.status === "reauth-required" ? scLabel("serverCloud.hero.reauthBody") : scLabel("serverCloud.hero.signedOutBody")}
+              action={scLabel("serverCloud.signIn")}
+              onAction={signIn}
             />
-            <Kpi
-              index={1}
-              loading={loading}
-              icon={<Bot size={15} />}
-              label="serverCloud.kpi.agents"
-              value={String(totals.agents)}
-              hint={totals.agents === 0
-                ? "serverCloud.kpi.agentsNone"
-                : { key: "serverCloud.kpi.agentsHint", params: { count: totals.active } }}
+          ) : noCloud ? (
+            <WhiloCloudHero
+              price={startPrice}
+              headline={scLabel("serverCloud.hero.firstTitle")}
+              body={scLabel("serverCloud.hero.firstBody")}
+              action={scLabel("serverCloud.empty.action")}
+              onAction={buy}
             />
-            <Kpi
-              index={2}
-              loading={loading}
-              icon={<Timer size={15} />}
-              label="serverCloud.kpi.uptime"
-              value={totals.uptime > 0 ? formatUptime(totals.uptime) : "0m"}
-              hint={totals.uptime > 0 ? "serverCloud.kpi.uptimeHint" : "serverCloud.kpi.uptimeNone"}
-            />
-            <Kpi
-              index={3}
-              loading={loading}
-              icon={<Wallet size={15} />}
-              label="serverCloud.kpi.cost"
-              value={totals.cost ? formatMoney(totals.cost[1], totals.cost[0] as ServerRecord["currency"]) : "—"}
-              hint={totals.cost === null
-                ? "serverCloud.kpi.costNone"
-                : totals.others > 0
-                  ? { key: "serverCloud.kpi.costOther", params: { count: totals.others } }
-                  : { key: "serverCloud.kpi.costHint", params: { currency: totals.cost[0].toUpperCase() } }}
-            />
-          </section>
-
-          {empty ? (
-            <EmptyState canCreate={canCreate} onCreate={openCreate} />
           ) : (
-            <section aria-labelledby="server-cloud-list" className="flex flex-col gap-3.5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 id="server-cloud-list" className="text-[15px] font-semibold leading-5 text-ink">{scLabel("serverCloud.sectionTitle")}</h2>
-                <p className="text-[12px] tabular-nums text-ink-secondary">
-                  {servers.length === 1 ? scLabel("serverCloud.sectionCountOne") : scLabel("serverCloud.sectionCount", { count: servers.length })}
-                  {maxServers !== null && <> · {scLabel("serverCloud.capacity", { used: servers.length, max: maxServers })}</>}
-                </p>
-              </div>
-              <ul data-server-grid className="grid list-none grid-cols-1 items-start gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-                {loading
-                  ? [0, 1, 2].map((index) => <ServerCardSkeleton key={index} index={index} />)
-                  : servers.map((server, index) => (
-                    <ServerCard
-                      key={server.serverId}
-                      server={server}
-                      catalog={catalog}
-                      regions={regions}
-                      index={index}
-                      sinceMs={totals.since}
-                      busy={pending === server.serverId}
-                      onStart={onStart && ((target) => act(target, onStart))}
-                      onStop={onStop && ((target) => act(target, onStop))}
-                      onRestart={onRestart && ((target) => act(target, onRestart))}
-                      onOpen={onOpen && ((target) => act(target, onOpen))}
-                      onTerminal={onTerminal && ((target) => act(target, onTerminal))}
-                      onSettings={onSettings && ((target) => act(target, onSettings))}
-                      onResize={onResize && ((target) => act(target, onResize))}
-                      onRenew={onRenew && ((target) => act(target, onRenew))}
-                    />
+            <>
+              <section aria-label={scLabel("serverCloud.kpi.active")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Kpi index={0} icon={<Server size={15} />} label="serverCloud.kpi.clouds" value={String(clouds.length)} hint={{ key: "serverCloud.kpi.activeHint", params: { count: Math.max(0, clouds.length - totals.active) } }} />
+                <Kpi index={1} icon={<Bot size={15} />} label="serverCloud.kpi.active" value={String(totals.active)} hint={totals.active === clouds.length ? "serverCloud.kpi.activeAllUp" : "serverCloud.kpi.activeSomeOff"} />
+                <Kpi index={2} icon={<Sparkles size={15} />} label="serverCloud.kpi.plan" value={planLabel ?? scLabel("serverCloud.kpi.noPlan")} hint={account?.trial ? "serverCloud.kpi.trial" : "serverCloud.kpi.planHint"} />
+                <Kpi index={3} icon={<Wallet size={15} />} label="serverCloud.kpi.cost" value={totals.monthly === null ? "—" : `$${(totals.monthly / 100).toFixed(totals.monthly % 100 === 0 ? 0 : 2)}`} hint={totals.monthly === null ? "serverCloud.kpi.costUnknown" : "serverCloud.kpi.costHint"} />
+              </section>
+
+              <section aria-labelledby="server-cloud-list" className="flex flex-col gap-3.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <h2 id="server-cloud-list" className="text-[15px] font-semibold leading-5 text-ink">{scLabel("serverCloud.sectionTitle")}</h2>
+                  <p className="text-[12px] tabular-nums text-ink-secondary">
+                    {clouds.length === 1 ? scLabel("serverCloud.sectionCountOne") : scLabel("serverCloud.sectionCount", { count: clouds.length })}
+                  </p>
+                </div>
+                <ul data-server-grid className="grid list-none grid-cols-1 items-start gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+                  {clouds.map((cloud, index) => (
+                    <CloudCard key={cloud.id} cloud={cloud} index={index} offer={offer}
+                      busy={busy === `open:${cloud.id}`} onOpen={() => openCloud(cloud)} onManage={managePlan} />
                   ))}
-              </ul>
-              {!lifecycleAvailable && (
-                <p className="flex items-center gap-2 text-[12px] leading-4 text-ink-tertiary">
-                  <CloudOff size={13} aria-hidden className="shrink-0" />
-                  {scLabel("serverCloud.unavailable")}
-                </p>
+                </ul>
+              </section>
+
+              {account?.addCloud?.canAdd !== false && (
+                <WhiloCloudHero
+                  price={startPrice}
+                  headline={scLabel("serverCloud.hero.moreTitle")}
+                  body={scLabel("serverCloud.hero.moreBody")}
+                  action={scLabel("serverCloud.newServer")}
+                  onAction={buy}
+                  compact
+                />
               )}
-            </section>
+            </>
           )}
         </div>
       </div>
-
-      <CreateServerDialog
-        open={createOpen}
-        catalog={catalog}
-        regions={regions}
-        currency={currency}
-        maxServers={maxServers}
-        serverCount={servers.length}
-        available={available}
-        busy={creating}
-        error={createError}
-        onClose={() => { setCreateOpen(false); setCreateError(null); }}
-        onCreate={onCreate ? create : undefined}
-      />
     </main>
   );
 }
 
-type Hint = ServerCloudCopyKey | { key: ServerCloudCopyKey; params: Record<string, string | number> };
-
+type Hint = Parameters<typeof scLabel>[0] | { key: Parameters<typeof scLabel>[0]; params: Record<string, string | number> };
 function hintText(hint: Hint): string {
   return typeof hint === "string" ? scLabel(hint) : scLabel(hint.key, hint.params);
 }
@@ -367,67 +280,178 @@ function Aurora() {
   );
 }
 
-function Kpi({ icon, label, value, hint, loading, index }: {
-  icon: ReactNode;
-  label: ServerCloudCopyKey;
-  value: string;
-  hint: Hint;
-  loading: boolean;
-  index: number;
-}) {
+function Kpi({ icon, label, value, hint, index }: { icon: ReactNode; label: Parameters<typeof scLabel>[0]; value: string; hint: Hint; index: number }) {
   return (
-    <div
-      data-server-kpi
-      style={{ "--i": index } as CSSProperties}
-      className="sc-rise group relative flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl border border-hairline/45 bg-card/85 px-4 py-3.5 transition-[border-color] duration-200 ease-out hover:border-hairline/70 motion-reduce:transition-none"
-    >
+    <div data-server-kpi style={{ "--i": index } as CSSProperties}
+      className="sc-rise group relative flex min-w-0 flex-col gap-1 overflow-hidden rounded-2xl border border-hairline/45 bg-card/85 px-4 py-3.5 transition-[border-color] duration-200 ease-out hover:border-hairline/70 motion-reduce:transition-none">
       <span aria-hidden className="pointer-events-none absolute inset-x-4 top-0 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-accent)_55%,transparent),transparent)] opacity-60 transition-opacity duration-200 group-hover:opacity-100" />
       <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.09em] text-ink-secondary">
         <span aria-hidden className="shrink-0 text-accent">{icon}</span>
         <span className="truncate">{scLabel(label)}</span>
       </span>
-      {loading
-        ? <span aria-hidden className="mt-0.5 h-7 w-20 animate-pulse rounded-lg bg-ink/[0.07] motion-reduce:animate-none" />
-        : <span data-server-kpi-value className="text-[26px] font-semibold leading-8 tracking-[-0.02em] tabular-nums text-ink">{value}</span>}
+      <span data-server-kpi-value className="truncate text-[22px] font-semibold leading-8 tracking-[-0.02em] tabular-nums text-ink">{value}</span>
       <span className="truncate text-[12px] leading-4 text-ink-tertiary">{hintText(hint)}</span>
     </div>
   );
 }
 
-const POINTS: ReadonlyArray<{ icon: ReactNode; title: ServerCloudCopyKey; body: ServerCloudCopyKey }> = [
-  { icon: <Activity size={16} />, title: "serverCloud.empty.alwaysOn", body: "serverCloud.empty.alwaysOnBody" },
+const POINTS: ReadonlyArray<{ icon: ReactNode; title: Parameters<typeof scLabel>[0]; body: Parameters<typeof scLabel>[0] }> = [
+  { icon: <Server size={16} />, title: "serverCloud.empty.alwaysOn", body: "serverCloud.empty.alwaysOnBody" },
   { icon: <Cpu size={16} />, title: "serverCloud.empty.private", body: "serverCloud.empty.privateBody" },
   { icon: <Sparkles size={16} />, title: "serverCloud.empty.anywhere", body: "serverCloud.empty.anywhereBody" },
 ];
 
-function EmptyState({ canCreate, onCreate }: { canCreate: boolean; onCreate: () => void }) {
+/** The step that starts Whilo Cloud: its price, what it gives, and one button that opens the real checkout. */
+function WhiloCloudHero({ price, headline, body, action, onAction, compact = false }: {
+  price: number | null; headline: string; body: string; action: string; onAction: () => void; compact?: boolean;
+}) {
   return (
-    <section data-server-empty className="sc-rise relative overflow-hidden rounded-3xl border border-hairline/45 bg-card/70 px-6 py-12 text-center sm:px-12 sm:py-16">
-      <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 size-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/[0.14] blur-[90px]" />
+    <section data-cloud-hero className={cn("sc-rise relative overflow-hidden rounded-3xl border border-hairline/45 bg-card/70 text-center", compact ? "px-6 py-8" : "px-6 py-12 sm:px-12 sm:py-14")}>
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-0 size-[300px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/[0.16] blur-[90px]" />
       <div className="relative mx-auto flex max-w-[620px] flex-col items-center gap-4">
         <span aria-hidden className="grid size-16 place-items-center rounded-2xl border border-hairline/50 bg-inset text-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]">
-          <Server size={26} />
+          <Cloud size={26} />
         </span>
-        <h2 className="text-[19px] font-semibold leading-6 tracking-[-0.015em] text-ink">{scLabel("serverCloud.empty.title")}</h2>
-        <p className="max-w-[48ch] text-[13px] leading-[19px] text-ink-secondary [text-wrap:pretty]">{scLabel("serverCloud.empty.body")}</p>
-        <button type="button" disabled={!canCreate} onClick={onCreate} className="ui-button ui-button-primary ui-button-lg mt-1 gap-2">
-          <Plus size={15} />
-          {scLabel("serverCloud.empty.action")}
+        <h2 className="text-[19px] font-semibold leading-6 tracking-[-0.015em] text-ink sm:text-[22px] sm:leading-7">{headline}</h2>
+        <p className="max-w-[48ch] text-[13px] leading-[19px] text-ink-secondary [text-wrap:pretty]">{body}</p>
+        {price !== null && (
+          <p data-cloud-price className="text-[13px] font-medium text-ink">
+            {scLabel("serverCloud.hero.from", { price: `$${(price / 100).toFixed(price % 100 === 0 ? 0 : 2)}` })}
+          </p>
+        )}
+        <button type="button" onClick={onAction} className="ui-button ui-button-primary ui-button-lg mt-1 gap-2">
+          <Cloud size={15} />
+          {action}
+          <ArrowUpRight size={14} aria-hidden />
         </button>
-        <ul className="mt-6 grid w-full list-none grid-cols-1 gap-x-6 gap-y-5 text-left sm:grid-cols-3">
-          {POINTS.map((point) => (
-            <li key={point.title} className="flex min-w-0 flex-col gap-1.5">
-              <span aria-hidden className="grid size-8 place-items-center rounded-lg border border-hairline/40 bg-inset text-ink-secondary">{point.icon}</span>
-              <span className="text-[13px] font-medium leading-[18px] text-ink">{scLabel(point.title)}</span>
-              <span className="text-[12px] leading-4 text-ink-secondary [text-wrap:pretty]">{scLabel(point.body)}</span>
-            </li>
-          ))}
-        </ul>
-        {!canCreate && <p className="mt-2 text-[12px] leading-4 text-warning">{scLabel("serverCloud.unavailable")}</p>}
+        {!compact && (
+          <ul className="mt-5 grid w-full list-none grid-cols-1 gap-x-6 gap-y-5 text-left sm:grid-cols-3">
+            {POINTS.map((point) => (
+              <li key={point.title} className="flex min-w-0 flex-col gap-1.5">
+                <span aria-hidden className="grid size-8 place-items-center rounded-lg border border-hairline/40 bg-inset text-ink-secondary">{point.icon}</span>
+                <span className="text-[13px] font-medium leading-[18px] text-ink">{scLabel(point.title)}</span>
+                <span className="text-[12px] leading-4 text-ink-secondary [text-wrap:pretty]">{scLabel(point.body)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   );
 }
 
-/** Left out of the page on purpose: a caller that wants realistic data can pass it as the `servers` prop. */
-export const MOCK_SERVERS_FOR_STANDALONE_RENDER = MOCK_SERVERS;
+function CloudCard({ cloud, index, offer, busy, onOpen, onManage }: {
+  cloud: ShownCloud; index: number; offer: CloudOffer | null; busy: boolean; onOpen: () => void; onManage: () => void;
+}) {
+  const tone = statusTone(cloud);
+  const price = planPrice(offer, cloud.tier);
+  const active = isActive(cloud);
+  const canOpen = cloud.primary && cloud.status === "ready" && !cloud.asleep;
+  const update = cloud.version && cloud.latestVersion && cloud.version !== cloud.latestVersion ? cloud.latestVersion : null;
+  return (
+    <li data-cloud-card={cloud.id} data-status={cloud.status} style={{ "--i": index } as CSSProperties}
+      className={cn("sc-rise group relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline/45 bg-card",
+        "transition-[transform,box-shadow,border-color] duration-200 ease-out motion-reduce:transition-none",
+        "hover:-translate-y-0.5 hover:border-hairline/70 hover:shadow-xl hover:shadow-black/25 motion-reduce:hover:translate-y-0")}>
+      <span aria-hidden className={cn("absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,transparent,var(--color-accent),transparent)] transition-opacity duration-200", active ? "opacity-90" : "opacity-25 group-hover:opacity-60")} />
+      <div className="flex min-w-0 flex-col gap-4 p-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <span aria-hidden className="relative grid size-10 shrink-0 place-items-center rounded-xl border border-hairline/40 bg-inset text-ink"
+            style={{ background: "linear-gradient(160deg, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 70%)" }}>
+            <ServerRack running={active} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="truncate text-[15px] font-semibold leading-5 text-ink">{cloud.name}</h3>
+            <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
+              <Cloud size={12} aria-hidden className="shrink-0 text-ink-tertiary" />
+              <span className="truncate">{cloud.primary ? scLabel("serverCloud.card.myCloud") : cloud.teamId ? scLabel("serverCloud.card.teamCloud") : scLabel("serverCloud.card.anotherCloud")}</span>
+            </p>
+          </div>
+          <span data-cloud-status={cloud.status} className={cn("inline-flex min-h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium leading-4", tone.pill)}>
+            {tone.turn
+              ? <span aria-hidden className="sc-spin size-2.5 rounded-full border-[1.5px] border-accent/30 border-t-accent" />
+              : <span aria-hidden className={cn("size-2 shrink-0 rounded-full", tone.dot, active && "sc-pulse")} />}
+            {statusLabel(cloud)}
+          </span>
+        </div>
+
+        <p className="text-[12px] leading-4 text-ink-secondary">
+          <span className="font-medium text-ink">{cloud.tier ? cloudPlanLabel(cloud.tier) : scLabel("serverCloud.card.planUnknown")}</span>
+          {price !== null && <><span aria-hidden className="mx-1.5 text-ink-tertiary">·</span>{`$${(price / 100).toFixed(price % 100 === 0 ? 0 : 2)}${scLabel("serverCloud.card.perMonth")}`}</>}
+        </p>
+
+        {cloud.setupProgress !== null && (
+          <div data-cloud-setup className="flex flex-col gap-1.5">
+            <div role="progressbar" aria-label={scLabel("serverCloud.card.settingUp")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(cloud.setupProgress * 100)}
+              className="relative h-1.5 w-full overflow-hidden rounded-full bg-inset">
+              <div className="h-full rounded-full bg-accent transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${Math.max(4, Math.round(cloud.setupProgress * 100))}%` }} />
+            </div>
+            <span className="text-[11px] text-ink-tertiary">{scLabel("serverCloud.card.settingUp")}</span>
+          </div>
+        )}
+
+        {cloud.lastSeenAt !== null && cloud.status !== "ready" && (
+          <p className="text-[11px] leading-4 text-ink-tertiary">{scLabel("serverCloud.card.lastSeen", { when: localizedRelativeTime(cloud.lastSeenAt, activeLocale(), Date.now()) })}</p>
+        )}
+        {cloud.deleteAfter !== undefined && (
+          <p className="text-[11px] leading-4 text-warning">{scLabel("serverCloud.card.deleteAfter", { when: localizedRelativeTime(cloud.deleteAfter, activeLocale(), Date.now()) })}</p>
+        )}
+        {update && <p className="text-[11px] leading-4 text-accent">{scLabel("serverCloud.card.update", { version: update })}</p>}
+      </div>
+
+      <div className="mt-auto flex min-w-0 items-center gap-1.5 border-t border-hairline/35 px-2.5 py-2.5">
+        {canOpen ? (
+          <button type="button" disabled={busy} onClick={onOpen} className="ui-button ui-button-primary ui-button-md gap-1.5">
+            {busy ? <Loader2 size={13} className="animate-spin motion-reduce:animate-none" /> : <ArrowUpRight size={13} />}
+            {scLabel("serverCloud.action.open")}
+          </button>
+        ) : (
+          <button type="button" onClick={onManage} className="ui-button ui-button-md gap-1.5">
+            <Wallet size={13} />
+            {scLabel("serverCloud.managePlan")}
+          </button>
+        )}
+        {!canOpen && cloud.primary && <CloudOff size={14} aria-hidden className="ms-auto text-ink-tertiary" />}
+      </div>
+    </li>
+  );
+}
+
+function ServerRack({ running }: { running: boolean }) {
+  return (
+    <span className="relative flex flex-col items-center gap-[3px]">
+      {[0, 1, 2].map((row) => (
+        <span key={row} className="flex items-center gap-[3px]">
+          <span className="size-1 rounded-[1px] bg-ink-secondary/70" />
+          <span className={cn("h-1 w-4 rounded-[1px]", row === 0 ? "bg-accent" : "bg-ink-secondary/40")} />
+          {row === 0 && running && <span className="sc-pulse size-1 rounded-full bg-success" />}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function SkeletonGrid() {
+  return (
+    <ul aria-hidden className="grid list-none grid-cols-1 items-start gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+      {[0, 1, 2].map((index) => (
+        <li key={index} style={{ "--i": index } as CSSProperties} className="sc-rise flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline/35 bg-card/60">
+          <div className="flex flex-col gap-4 p-4">
+            <div className="flex items-center gap-3">
+              <span className="size-10 shrink-0 animate-pulse rounded-xl bg-ink/[0.06] motion-reduce:animate-none" />
+              <span className="flex min-w-0 flex-1 flex-col gap-2">
+                <span className="h-3.5 w-2/5 animate-pulse rounded-full bg-ink/[0.07] motion-reduce:animate-none" />
+                <span className="h-2.5 w-3/5 animate-pulse rounded-full bg-ink/[0.05] motion-reduce:animate-none" />
+              </span>
+              <span className="h-5 w-16 shrink-0 animate-pulse rounded-full bg-ink/[0.06] motion-reduce:animate-none" />
+            </div>
+            <span className="h-2.5 w-4/5 animate-pulse rounded-full bg-ink/[0.05] motion-reduce:animate-none" />
+          </div>
+          <div className="flex items-center gap-1.5 border-t border-hairline/30 px-2.5 py-2.5">
+            <span className="h-7 w-20 animate-pulse rounded-lg bg-ink/[0.05] motion-reduce:animate-none" />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}

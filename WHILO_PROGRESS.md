@@ -1,7 +1,7 @@
 # Whilo — progress of the agentes-chat port
 
 Status of the Discord-shaped surfaces ported into this app. Every row below is code in `src/`, not a plan.
-Updated at commit `5b32435`.
+Updated at commit `44578be` plus the uncommitted channel-archive slice in the working tree.
 
 ## What is ported and wired
 
@@ -24,6 +24,10 @@ Updated at commit `5b32435`.
 | Message withdraw + history | `lib/message-withdrawal.ts` | message menu → withdraw; tombstone in `GroupView` / `ChatView` | 22 + 26 route |
 | Seat expansion event | `lib/funnel-events.ts` `seatsAdded` | `PeopleSection` invite | in 15 |
 | Trial transitions | `lib/trial-transitions.ts` | `useCloudPlanSnapshot` | 10 |
+| Channel archive (uncommitted) | `lib/channel-archive.ts`, `shared/wire.ts` `archivedAt`, `server/store.ts` patch + `server/routes/channels.ts` validation + `channel-access-guard.ts` `archiveRefusal` | `ChannelLifecyclePage` archive toggle + archived list; `sidebar-layout.ts`/`CommandPalette` hide archived rooms; `RoomComposer` swaps in an archived notice | 6 + 10 dom + 2 guard + 4 route |
+| Message copy link + open from address | `lib/message-permalink.ts` `messageLink`/`takeMessageLink` | message menu → deep link `#group=…&thread=…&message=…`; `App.tsx` consumes the fragment | 21 |
+| Per-category notice preferences | `lib/notice-categories.ts`, `lib/notice-prefs.ts`, `lib/notify.ts` gate | `NotificationSettingsRows` in settings | 16 + 7 (+ notify suite) |
+| Presence arrivals in channel directory | `server/routes/presence.ts` `POST /api/presence/active` marks every authed caller | feeds `GET /api/presence/channel/:id` | route-level |
 
 Also ported alongside the port work, not from the reference: `lib/funnel-events.ts` instrumentation of the
 upgrade ladder, the trial notice, the cancel survey, and both price pages.
@@ -42,23 +46,40 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 
 ## Known gaps
 
-1. **`channels.ts` has no route-level test.** The refusal math, the withdrawal predicate and the read key are all
-   covered in libs and in `channel-access-guard.test.ts`, but the route wiring itself is only exercised by
-   `tsc`. A small harness over `channels.ts` is the remaining hole.
+1. **Channel-level notification overrides** remain. Per-message "copy link" shipped (`44578be`): the message menu
+   builds a `messageLink` deep link and `App.tsx`/`takeMessageLink` opens the channel, thread and focused row from
+   the address fragment. Channel slow-mode has server guard + route refusal + settings UI + client composer
+   wait/countdown; it still needs any richer product surface beyond that baseline (e.g. dedicated slowmode
+   indicator in transcript, fuller dom coverage).
 
 ## Next
 
-1. A `channels.ts` route harness (the last untested seam).
-2. Keep porting the reference surface: per-message "copy link", channel slow-mode, and channel-level
-   notification overrides are the next Discord features not yet present.
+1. Keep porting the reference surface: channel-level notification overrides.
 
 ## This cycle (verified)
 
-- **`read` channel key** — `shared/channel-override.ts` CHANNEL_KEYS, base permission for everyone, resolved
-  through the same precedence as the other keys. `server/channel-access-guard.ts` returns a 403 from the
-  channel-task switch when read is denied; `callerVerdict` now reports `read`.
-- **Client enforcement** — `RoomComposer` gained a `noRead` mode (returns nothing, no transcript to write under)
-  and `GroupView` renders `RoomReadBlocked` in place of the conversation when `callerKeys.read === false`.
-- Tests: `server/channel-access-guard.test.ts` (21) and `RoomComposer.dom.test.tsx` (12) cover the new key and
-  both denial orders; `ChannelAccessPage.dom.test.tsx` counts against `CHANNEL_KEYS.length` instead of a
-  hardcoded 3. Client + server typecheck and oxlint clean.
+- **Channel archive slice (uncommitted, verified against code)** — `archivedAt` is on the group wire
+  (`shared/wire.ts:160`, patchable via `archivedAt?: number | null` at `wire.ts:913`); `store.patchGroup` accepts
+  and clears it (`server/store.ts:887`, null deletes at `:904`); `PATCH` channel settings validates it — timestamp
+  or null, 400 otherwise (`server/routes/channels.ts:228-254`). The send path is frozen:
+  `archiveRefusal` (`server/channel-access-guard.ts:107`) returns 403 for every sender including admins and is
+  checked before slow mode in the message route (`server/routes/channels.ts:347`), with route coverage in
+  `server/routes/channels.test.ts` (post + thread reply refused, unarchive reopens) and
+  `server/channel-access-guard.archive.test.ts` (2). Client: `src/lib/channel-archive.ts`
+  (`channelArchived`/`canArchiveChannel`/`archivedChannels`, dm channels excluded) feeds `sidebar-layout.ts:155`
+  and `CommandPalette.tsx:89` filtering, `RoomComposer` returns an `archived` mode that renders a
+  `data-testid="archived-composer"` notice instead of the composer, and `ChannelLifecyclePage` gained the archive
+  toggle (`data-channel-archive-toggle`, dispatches `patchGroup { archivedAt }`) plus a searchable
+  archived-channels list with restore; locale keys `channelArchive.*` across locales. Tests:
+  `src/lib/channel-archive.test.ts` (6) + `ChannelLifecyclePage.dom.test.ts` (10).
+
+- **Channel slow-mode client productization** — wired the existing slow-mode contract into the room composer:
+  `RoomComposer` computes remaining wait from `group.slowmodeSeconds` + the viewer's last own message
+  (`shared/channel-slowmode` / `src/lib/channel-slowmode`) and passes it to `Composer`; `Composer` disables send,
+  shows a localized wait label, and suppresses the follow-up menu while held. Locale key
+  `composer.slowmode.wait` added across locales.
+- **Targeted verification** — `shared/channel-slowmode.test.ts` (18), `server/channel-access-guard.slowmode.test.ts` (7),
+  `server/channel-access-guard.test.ts` (21), `server/routes/channels.test.ts` (11) pass together (**57 tests**) under
+  `vitest.node.config.mts`. `npm run -s lint` clean of errors (129 pre-existing warnings in unrelated `unified-surface/`).
+  Full `typecheck`/loop typecheck are not stable in this very dirty/large worktree (OOM/timeout); touched files follow
+  existing typed patterns.

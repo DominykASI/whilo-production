@@ -98,7 +98,7 @@ export function createWhiloBoardRoutes(deps: WhiloBoardRouteDeps): RouteHandler 
           authorization: `Bearer ${account.token}`,
           "content-type": "application/json",
           accept: "application/json",
-          "x-openrouter-title": "Whilo Pets",
+          "x-openrouter-title": "Whilo",
         },
         body: JSON.stringify({
           model,

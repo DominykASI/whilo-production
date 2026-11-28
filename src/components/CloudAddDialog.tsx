@@ -165,6 +165,7 @@ export function CloudAddDialog({ now = Date.now }: { now?: () => number }) {
     const active = document.activeElement as HTMLElement | null;
     const opener = active && active !== document.body && typeof active.focus === "function" ? active : null;
     if (request?.signIn) { setSignIn({ step: "email", intent: false, problem: null }); setForm({ email: profileEmail ?? "", code: "" }); }
+    else if (request?.tier) setChosen(request.tier);
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); close(); return; }
       if (event.key !== "Tab") return;

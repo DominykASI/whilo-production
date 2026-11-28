@@ -1,8 +1,9 @@
-import { memo, useDeferredValue, useMemo, useState } from "react";
-import { Download, Library, Search } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Download, Library, Loader2, Plus, Search, Users } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { whiloText } from "@/lib/whilo-workflow-text";
+import { api } from "@/state/api";
+import { useStore } from "@/state/store";
 
 export interface LibraryItem {
   id: string;
@@ -13,194 +14,172 @@ export interface LibraryItem {
   installs?: number;
 }
 
-export interface LibraryPageProps {
-  items?: LibraryItem[];
-  onInstall?: (i: LibraryItem) => void;
-}
-
 const ALL_CATEGORY = "all";
-const CATEGORIES: readonly { id: string; label: string }[] = [
-  { id: ALL_CATEGORY, label: "whiloLibrary.all" },
-  { id: "productivity", label: "whiloLibrary.categoryProductivity" },
-  { id: "sales", label: "whiloLibrary.categorySales" },
-  { id: "support", label: "whiloLibrary.categorySupport" },
-  { id: "data", label: "whiloLibrary.categoryData" },
-];
 
-const DEFAULT_ITEMS: LibraryItem[] = [
-  {
-    id: "sdr",
-    name: "whiloLibrary.sample.sdrName",
-    description: "whiloLibrary.sample.sdrBody",
-    author: "Whilo Labs",
-    category: "sales",
-    installs: 4820,
-  },
-  {
-    id: "analyst",
-    name: "whiloLibrary.sample.analystName",
-    description: "whiloLibrary.sample.analystBody",
-    author: "Whilo Labs",
-    category: "data",
-    installs: 3160,
-  },
-  {
-    id: "support",
-    name: "whiloLibrary.sample.supportName",
-    description: "whiloLibrary.sample.supportBody",
-    author: "Whilo Labs",
-    category: "support",
-    installs: 2740,
-  },
-  {
-    id: "copy",
-    name: "whiloLibrary.sample.copyName",
-    description: "whiloLibrary.sample.copyBody",
-    author: "Whilo Labs",
-    category: "productivity",
-    installs: 5210,
-  },
-  {
-    id: "research",
-    name: "whiloLibrary.sample.researchName",
-    description: "whiloLibrary.sample.researchBody",
-    author: "Whilo Labs",
-    category: "data",
-    installs: 1980,
-  },
-  {
-    id: "scheduler",
-    name: "whiloLibrary.sample.schedulerName",
-    description: "whiloLibrary.sample.schedulerBody",
-    author: "Whilo Labs",
-    category: "productivity",
-    installs: 2350,
-  },
-];
-
-function formatInstalls(value: number): string {
-  return new Intl.NumberFormat("pt-BR").format(value);
+/** A community team from the app's own catalog: a whole team a person can add, from /api/team-library/catalog. */
+interface CatalogTeam {
+  slug: string;
+  name: string;
+  summary: string;
+  category: string;
+  members?: number;
+  skills?: string[];
+  requires?: { apps?: string[] };
 }
 
-const LibraryCard = memo(function LibraryCard({
-  item,
-  onInstall,
-}: {
-  item: LibraryItem;
-  onInstall?: (i: LibraryItem) => void;
-}) {
+interface Catalog { repositoryUrl: string; teams: CatalogTeam[] }
+
+/** A package the person's organization publishes, from /api/org-library. */
+interface OrgPackage { packageId: string; name: string; tagline: string; publisher: { name: string; self: boolean }; installed: unknown }
+interface OrgListing { organization: { id: string; name: string } | null; packages: OrgPackage[] }
+
+type Entry =
+  | { kind: "team"; id: string; name: string; description: string; category: string; author: string; meta: string; team: CatalogTeam }
+  | { kind: "org"; id: string; name: string; description: string; category: string; author: string; meta: string; pkg: OrgPackage };
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat(undefined, { notation: "compact" }).format(value);
+}
+
+function LibraryCard({ entry }: { entry: Entry }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-hairline bg-card transition-colors hover:bg-white/[0.02]">
       <div className="flex h-20 items-center justify-center bg-gradient-to-br from-accent/30 via-accent/10 to-transparent">
         <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-app/70">
-          <Library className="h-5 w-5 text-accent" strokeWidth={1.75} />
+          {entry.kind === "team" ? <Users className="h-5 w-5 text-accent" strokeWidth={1.75} /> : <Library className="h-5 w-5 text-accent" strokeWidth={1.75} />}
         </span>
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-sm font-bold text-ink">{whiloText(item.name)}</h3>
-          {item.category ? (
-            <span className="shrink-0 rounded-full border border-hairline bg-inset px-2 py-0.5 text-[11px] text-ink-secondary">
-              {whiloText(CATEGORIES.find((entry) => entry.id === item.category)?.label ?? item.category)}
-            </span>
-          ) : null}
+          <h3 className="text-sm font-bold text-ink">{entry.name}</h3>
+          <span className="shrink-0 rounded-full border border-hairline bg-inset px-2 py-0.5 text-[11px] text-ink-secondary">{entry.category}</span>
         </div>
-        <p className="line-clamp-2 text-sm text-ink-secondary">{whiloText(item.description)}</p>
+        <p className="line-clamp-2 text-sm text-ink-secondary">{entry.description}</p>
         <div className="mt-auto flex items-center justify-between gap-3 pt-3">
           <div className="flex min-w-0 flex-col">
-            {item.author ? <span className="truncate text-xs text-ink-secondary">{item.author}</span> : null}
-            {item.installs !== undefined ? (
-              <span className="flex items-center gap-1 text-xs text-ink-secondary">
-                <Download className="h-3 w-3" strokeWidth={1.75} />
-                {whiloText("whiloLibrary.installs", { count: formatInstalls(item.installs) })}
-              </span>
-            ) : null}
+            <span className="truncate text-xs text-ink-secondary">{entry.author}</span>
+            <span className="flex items-center gap-1 text-xs text-ink-secondary"><Download className="h-3 w-3" strokeWidth={1.75} />{entry.meta}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => onInstall?.(item)}
-            className="shrink-0 cursor-pointer rounded-full bg-accent px-3.5 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
-          >
-            {whiloText("whiloLibrary.add")}
-          </button>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-3 py-1.5 text-sm font-medium text-accent">
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add
+          </span>
         </div>
       </div>
     </article>
   );
-});
+}
 
-export function LibraryPage({ items, onInstall }: LibraryPageProps) {
-  const source = items ?? DEFAULT_ITEMS;
+/** The teams and packages a person can bring into this workspace, read from the app's own endpoints — the community team
+ * catalog and the organization's package library. Nothing here is a sample: what the endpoints return is what shows. */
+export function LibraryPage() {
+  const { state, dispatch } = useStore();
+  const [teams, setTeams] = useState<CatalogTeam[]>([]);
+  const [packages, setPackages] = useState<OrgPackage[]>([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>(ALL_CATEGORY);
   const deferredQuery = useDeferredValue(query);
 
+  useEffect(() => {
+    let active = true;
+    void Promise.allSettled([
+      api<Catalog>("/api/team-library/catalog", { background: true }).then((catalog) => { if (active && Array.isArray(catalog?.teams)) setTeams(catalog.teams); }),
+      api<OrgListing>("/api/org-library", { background: true }).then((listing) => { if (active && Array.isArray(listing?.packages)) setPackages(listing.packages); }),
+    ]).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const entries = useMemo<Entry[]>(() => {
+    const rows: Entry[] = [];
+    for (const team of teams) {
+      rows.push({
+        kind: "team", id: `team:${team.slug}`, name: team.name, description: team.summary,
+        category: team.category || "team", author: "Community teams",
+        meta: team.members ? `${formatCount(team.members)} members` : "Team", team,
+      });
+    }
+    for (const pkg of packages) {
+      rows.push({
+        kind: "org", id: `org:${pkg.packageId}`, name: pkg.name, description: pkg.tagline,
+        category: "team", author: pkg.publisher.self ? "Your organization" : pkg.publisher.name,
+        meta: pkg.installed ? "Installed" : "Package", pkg,
+      });
+    }
+    return rows;
+  }, [teams, packages]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    for (const entry of entries) set.add(entry.category);
+    return [ALL_CATEGORY, ...[...set].sort()];
+  }, [entries]);
+
   const filtered = useMemo(() => {
     const term = deferredQuery.trim().toLowerCase();
-    return source.filter((item) => {
-      const matchesCategory = category === ALL_CATEGORY || item.category === category;
-      if (!matchesCategory) return false;
+    return entries.filter((entry) => {
+      if (category !== ALL_CATEGORY && entry.category !== category) return false;
       if (term.length === 0) return true;
-      return (
-        whiloText(item.name).toLowerCase().includes(term) ||
-        whiloText(item.description).toLowerCase().includes(term) ||
-        (item.author?.toLowerCase().includes(term) ?? false)
-      );
+      return entry.name.toLowerCase().includes(term) || entry.description.toLowerCase().includes(term) || entry.author.toLowerCase().includes(term);
     });
-  }, [source, category, deferredQuery]);
+  }, [entries, category, deferredQuery]);
+
+  const openTeamLibrary = () => {
+    // The team library is where a team is actually added; it lives on the team map's surface.
+    dispatch({ type: "showTeamMap" });
+  };
 
   return (
     <div className="h-full overflow-y-auto bg-app text-ink">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-6 py-6">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-baseline gap-3">
-            <h1 className="text-xl font-semibold tracking-tight">{whiloText("whiloLibrary.title")}</h1>
-            <span className="rounded-full border border-hairline bg-inset px-2 py-0.5 text-xs text-ink-secondary">
-              {filtered.length}
-            </span>
+            <h1 className="text-xl font-semibold tracking-tight">Library</h1>
+            <span className="rounded-full border border-hairline bg-inset px-2 py-0.5 text-xs text-ink-secondary">{filtered.length}</span>
           </div>
-          <div className="flex w-full items-center gap-2 rounded-full border border-hairline bg-inset px-3 py-1.5 sm:w-72">
-            <Search className="h-4 w-4 shrink-0 text-ink-secondary" strokeWidth={1.75} />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={whiloText("whiloLibrary.search")}
-              className="w-full bg-transparent text-sm text-ink placeholder:text-ink-secondary focus:outline-none"
-            />
+          <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 rounded-full border border-hairline bg-inset px-3 py-1.5 sm:w-64">
+              <Search className="h-4 w-4 shrink-0 text-ink-secondary" strokeWidth={1.75} />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search the library"
+                className="w-full bg-transparent text-sm text-ink placeholder:text-ink-secondary focus:outline-none" />
+            </div>
+            <button type="button" onClick={openTeamLibrary} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-sm font-medium text-white transition-opacity hover:opacity-90">
+              <Plus className="h-3.5 w-3.5" />
+              Add a team
+            </button>
           </div>
         </header>
 
-        <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => setCategory(option.id)}
-              className={cn(
-                "cursor-pointer rounded-full px-3 py-1.5 text-sm transition-colors",
-                category === option.id
-                  ? "bg-accent font-medium text-white"
-                  : "border border-hairline bg-inset text-ink-secondary hover:text-ink",
-              )}
-            >
-              {whiloText(option.label)}
-            </button>
-          ))}
-        </div>
-
-        {filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-hairline bg-card py-16 text-center">
-            <Library className="h-6 w-6 text-ink-secondary" strokeWidth={1.5} />
-            <p className="text-sm font-medium">{whiloText("whiloLibrary.empty")}</p>
-            <p className="text-sm text-ink-secondary">{whiloText("whiloLibrary.emptyBody")}</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((item) => (
-              <LibraryCard key={item.id} item={item} onInstall={onInstall} />
+        {categories.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {categories.map((option) => (
+              <button key={option} type="button" onClick={() => setCategory(option)}
+                className={cn("rounded-full px-3 py-1.5 text-sm transition-colors", category === option ? "bg-accent text-white" : "border border-hairline bg-card text-ink-secondary hover:text-ink")}>
+                {option === ALL_CATEGORY ? "All" : option}
+              </button>
             ))}
           </div>
         )}
+
+        {loading ? (
+          <div className="flex items-center justify-center py-16 text-ink-secondary"><Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" /></div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-hairline bg-card px-6 py-16 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-hairline bg-inset"><Library className="h-6 w-6 text-accent" strokeWidth={1.5} /></span>
+            <p className="text-base font-medium">{entries.length === 0 ? "Nothing in the library yet" : "No match"}</p>
+            <p className="max-w-sm text-sm text-ink-secondary">
+              {entries.length === 0 ? "Community teams and your organization's packages show up here. Add a team to bring a whole crew of bots into this workspace." : "Try another word or another category."}
+            </p>
+            {entries.length === 0 && (
+              <button type="button" onClick={openTeamLibrary} className="mt-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">Browse teams</button>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {filtered.map((entry) => <LibraryCard key={entry.id} entry={entry} />)}
+          </div>
+        )}
+        {state.config?.cloudHome === true && <p className="text-[12px] text-ink-tertiary">On My Cloud, these teams come over with the one-time move.</p>}
       </div>
     </div>
   );
