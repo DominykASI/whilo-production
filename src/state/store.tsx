@@ -185,6 +185,10 @@ export interface Group extends Pick<WireGroup, "memberContext" | "queue"> {
   /** Every message pinned here, newest first; `pinnedMessageId` is the latest, kept for the bar and older clients. */
   pinnedMessageIds?: string[];
   section?: string;
+  /** Per-channel permission exceptions and access mode, persisted on the room (see `shared/channel-override.ts`). */
+  channelOverrides?: import("../../shared/channel-override").ChannelOverride[];
+  accessMode?: "public" | "private" | "roles";
+  audienceRoleIds?: string[];
   setupCompletedAt?: number | null;
   setupSkippedAt?: number | null;
   turnTimeoutMinutes?: number | null;
@@ -697,7 +701,7 @@ export type Action =
   | {
       type: "patchGroup";
       groupId: string;
-      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "pinnedMessageId" | "pinnedMessageIds" | "section">>;
+      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "channelOverrides" | "accessMode" | "audienceRoleIds">>;
     }
   | { type: "deleteGroup"; groupId: string }
   | { type: "newGroupTask"; groupId: string }

@@ -6,6 +6,7 @@ import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
 import type { TurnDigest } from "./digest.ts";
+import type { ChannelOverride } from "./channel-override.ts";
 import type { BotAvatarCrop, MascotFaceColor } from "./bot-avatar.ts";
 import type { BotBodyId } from "./bot-body.ts";
 import type { ReplyStyle } from "./reply-style.ts";
@@ -878,6 +879,15 @@ export interface WireGroup {
   /** Every message pinned in this room, newest first. `pinnedMessageId` stays the latest one for older clients and for
    * the bar; a room that only ever used one pin and never unpinned has this absent. */
   pinnedMessageIds?: string[];
+  /** Per-channel permission exceptions: what `post`, `talk_to_agents` and `manage_channels` mean here for
+   * `everyone`, a role, or one person, layered over the workspace's permissions. Resolution lives in
+   * `src/lib/channel-permissions.ts`; the server only stores and bounds the list. */
+  channelOverrides?: ChannelOverride[];
+  /** Who may join and see this channel: anyone (`public`), only who is added (`private`), or the people of
+   * `audienceRoleIds` (`roles`). Read and written through `src/lib/channel-access.ts`. */
+  accessMode?: "public" | "private" | "roles";
+  /** The role ids a `roles`-mode channel is limited to. */
+  audienceRoleIds?: string[];
   /** sidebar section heading this room is filed under. */
   section?: string;
   /** New user-created rooms start with setup pending. */

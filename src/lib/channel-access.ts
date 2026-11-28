@@ -9,18 +9,19 @@ export interface ChannelAccess {
   roleIds: string[];
 }
 
-/** The channel fields access is read from: a public flag, and the roles it is limited to. */
+/** The channel fields access is read from: its chosen mode, and the roles it is limited to. Whilo's rooms carry
+ * `accessMode` (not the bot-visibility `visibility`, which is a different axis: who may see a member bot). */
 export interface VisibleChannel {
-  visibility?: string;
+  accessMode?: string;
   audienceRoleIds?: readonly string[];
   seenAsAdmin?: boolean;
 }
 
-const limited = (channel: VisibleChannel) => channel.visibility === "private" && (channel.audienceRoleIds?.length ?? 0) > 0;
+const limited = (channel: VisibleChannel) => channel.accessMode === "roles" && (channel.audienceRoleIds?.length ?? 0) > 0;
 
 /** A channel's access: public, limited to roles, or private to those added. */
 export const accessOf = (channel: VisibleChannel): ChannelAccess => ({
-  mode: channel.visibility === "public" ? "public" : limited(channel) ? "roles" : "private",
+  mode: channel.accessMode === "public" ? "public" : limited(channel) ? "roles" : "private",
   roleIds: limited(channel) ? [...(channel.audienceRoleIds ?? [])] : [],
 });
 
@@ -28,17 +29,17 @@ export const accessOf = (channel: VisibleChannel): ChannelAccess => ({
 export const accessValid = (access: ChannelAccess): boolean => access.mode !== "roles" || access.roleIds.length > 0;
 
 /** What the server takes for it; a public channel drops its roles on its own. */
-export const accessInput = (access: ChannelAccess): { visibility: string; audienceRoleIds?: string[] } =>
+export const accessInput = (access: ChannelAccess): { accessMode: ChannelAccessMode; audienceRoleIds?: string[] } =>
   access.mode === "public"
-    ? { visibility: "public" }
-    : { visibility: "private", audienceRoleIds: access.mode === "roles" ? access.roleIds : [] };
+    ? { accessMode: "public" }
+    : { accessMode: access.mode, audienceRoleIds: access.mode === "roles" ? access.roleIds : [] };
 
 /**
  * Whether someone may join a channel they see and are not in: public, limited to roles the server shows only to
  * their people, or any for an administrator.
  */
 export const joinable = (channel: VisibleChannel & { isMember: boolean }): boolean =>
-  !channel.isMember && (channel.visibility === "public" || limited(channel) || channel.seenAsAdmin === true);
+  !channel.isMember && (channel.accessMode === "public" || limited(channel) || channel.seenAsAdmin === true);
 
 /** A short label key for the access mode, for the picker and the channel's row. */
 export const accessLabelKey = (mode: ChannelAccessMode): "access.public" | "access.roles" | "access.private" =>

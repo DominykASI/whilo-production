@@ -112,6 +112,7 @@ import { DataSheetRegistry } from "./data/sheet.ts";
 import { DataFailure } from "./data/types.ts";
 import { TeamComputers, teamComputerOwner, type TeamComputerRecord } from "./team-computers.ts";
 import { isEffortLevel, type CardAnswerer, type ResolvedSender, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
+import { CHANNEL_OVERRIDES_MAX, isChannelOverride, type ChannelOverride } from "../shared/channel-override.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../shared/ask-question.ts";
 import { parseToolScope } from "../shared/tool-scope.ts";
 import type { TeamComputersPayload } from "../shared/team-computer.ts";
@@ -3760,6 +3761,30 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
       else if (trimmed.length > 60) throw Object.assign(new Error("section must be at most 60 characters"), { status: 400 });
       else patch.section = trimmed;
     }
+  }
+  if (body.channelOverrides !== undefined) {
+    if (body.channelOverrides === null) patch.channelOverrides = undefined;
+    else if (!Array.isArray(body.channelOverrides)) throw Object.assign(new Error("channelOverrides must be a list"), { status: 400 });
+    else {
+      const list = body.channelOverrides as unknown[];
+      if (list.length > CHANNEL_OVERRIDES_MAX) throw Object.assign(new Error(`channelOverrides must be at most ${CHANNEL_OVERRIDES_MAX} entries`), { status: 400 });
+      for (const entry of list) {
+        if (!isChannelOverride(entry)) throw Object.assign(new Error("each channel override needs a target, id where required, and allow/deny keys"), { status: 400 });
+      }
+      patch.channelOverrides = list.length ? (list as ChannelOverride[]) : undefined;
+    }
+  }
+  if (body.accessMode !== undefined) {
+    if (body.accessMode !== "public" && body.accessMode !== "private" && body.accessMode !== "roles") {
+      throw Object.assign(new Error("accessMode must be public, private or roles"), { status: 400 });
+    }
+    patch.accessMode = body.accessMode;
+  }
+  if (body.audienceRoleIds !== undefined) {
+    if (body.audienceRoleIds === null) patch.audienceRoleIds = undefined;
+    else if (!Array.isArray(body.audienceRoleIds) || !body.audienceRoleIds.every((id) => typeof id === "string" && /^[\w-]+$/.test(id))) {
+      throw Object.assign(new Error("audienceRoleIds must be role ids"), { status: 400 });
+    } else patch.audienceRoleIds = [...new Set(body.audienceRoleIds as string[])].slice(0, 50);
   }
   // Admin-only, and the only way a room's floor widens; a Chief's PATCH never has it.
   const resetAudience = body.resetAudience !== undefined;
