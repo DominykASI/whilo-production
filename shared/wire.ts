@@ -840,6 +840,12 @@ export interface GroupTask {
 }
 
 /** A room as a client may see it: the record plus the computed working flag. */
+export interface ChannelCallerKeys {
+  post: boolean;
+  talk_to_agents: boolean;
+  manage_channels: boolean;
+}
+
 export interface WireGroup {
   /** Computed from the usage ledger, not stored in groups.json. */
   usage?: GroupThreadUsage | null;
@@ -886,6 +892,9 @@ export interface WireGroup {
   /** Who may join and see this channel: anyone (`public`), only who is added (`private`), or the people of
    * `audienceRoleIds` (`roles`). Read and written through `src/lib/channel-access.ts`. */
   accessMode?: "public" | "private" | "roles";
+  /** transient: the keys the caller holds here, after this channel's exceptions. Absent when the channel has
+   * no exceptions — a client then treats every key as held. */
+  callerKeys?: ChannelCallerKeys;
   /** The role ids a `roles`-mode channel is limited to. */
   audienceRoleIds?: string[];
   /** sidebar section heading this room is filed under. */

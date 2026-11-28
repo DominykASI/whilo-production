@@ -8,7 +8,7 @@ const roles: Array<{ id: string; kind: "custom" | "everyone"; holders: string[] 
 
 vi.mock("./team-roles.ts", () => ({ readRoles: () => roles }));
 
-const { channelAllows, channelRefusal, memberRoleIds, workspacePermissions } = await import("./channel-access-guard.ts");
+const { callerVerdict, channelAllows, channelRefusal, memberRoleIds, workspacePermissions } = await import("./channel-access-guard.ts");
 
 import type { GroupRecord } from "./store.ts";
 
@@ -112,5 +112,36 @@ describe("channelRefusal", () => {
   it("names the manage key in its own refusal", () => {
     const g = group([{ target: "person", id: "ana@team.test", allow: [], deny: ["manage_channels"] }]);
     expect(channelRefusal(g, member, "manage_channels")?.error).toContain("manage");
+  });
+});
+describe("callerVerdict", () => {
+  it("says nothing about a channel with no exceptions", () => {
+    expect(callerVerdict(group(undefined), member)).toBeUndefined();
+    expect(callerVerdict(group([]), member)).toBeUndefined();
+  });
+
+  it("reports every key for a configured channel", () => {
+    expect(callerVerdict(group([{ target: "everyone", allow: [], deny: ["post"] }]), member)).toEqual({
+      post: false,
+      talk_to_agents: true,
+      manage_channels: false,
+    });
+  });
+
+  it("tells an owner they still hold every key in a locked channel", () => {
+    const g = group([{ target: "everyone", allow: [], deny: ["post", "talk_to_agents", "manage_channels"] }]);
+    expect(callerVerdict(g, owner)).toEqual({ post: true, talk_to_agents: true, manage_channels: true });
+  });
+
+  it("agrees with channelAllows for each key", () => {
+    roles.push({ id: "design", kind: "custom", holders: ["ana@team.test"] });
+    const g = group([
+      { target: "everyone", allow: [], deny: ["post"] },
+      { target: "role", id: "design", allow: ["post"], deny: ["manage_channels"] },
+    ]);
+    const verdict = callerVerdict(g, member)!;
+    for (const key of ["post", "talk_to_agents", "manage_channels"] as const) {
+      expect(verdict[key]).toBe(channelAllows(g, member, key));
+    }
   });
 });

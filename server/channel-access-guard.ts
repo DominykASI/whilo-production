@@ -70,3 +70,21 @@ export function channelRefusal(
         : "this channel's permissions do not let you manage it",
   };
 }
+
+/**
+ * The keys a caller holds in this channel, so a client can hide the composer instead of failing on send. Absent
+ * from the wire when the channel has no exceptions at all: an unconﬁgured channel costs no extra field.
+ */
+export function callerVerdict(
+  group: GroupRecord,
+  authority: MemberAuthority,
+): Record<ChannelKey, boolean> | undefined {
+  if (!group.channelOverrides?.length) return undefined;
+  const workspace = workspacePermissions(authority);
+  const exceptions = channelExceptionsFor(group, authority.memberKey);
+  return {
+    post: channelMay(workspace, exceptions, "post"),
+    talk_to_agents: channelMay(workspace, exceptions, "talk_to_agents"),
+    manage_channels: channelMay(workspace, exceptions, "manage_channels"),
+  };
+}

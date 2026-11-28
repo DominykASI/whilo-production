@@ -2,11 +2,34 @@ import type { ComponentProps } from "react";
 
 import { Composer } from "../Composer";
 import { NewConversationInstead } from "../NewConversationInstead";
+import { RoomPostBlocked } from "./RoomPostBlocked";
 
-/** A room's composer, or, when this person can only view one of its bots, a line saying so: writing there makes every
- * bot in it answer. */
-export function RoomComposer(props: ComponentProps<typeof Composer>) {
+type ComposerProps = ComponentProps<typeof Composer>;
+
+/** What a room puts where its composer would be. */
+export type ComposerMode =
+  | { kind: "blocked" }
+  | { kind: "viewOnly"; bot: NonNullable<ComposerProps["members"]>[number] }
+  | { kind: "compose" };
+
+/**
+ * The one decision about the composer: whether this person may write here at all.
+ *
+ * A channel whose exceptions deny `post` is decided first and on its own, because it is the only case that cannot
+ * be worked around — the server refuses the send. A bot this person may only view comes next, since writing in the
+ * room would make every bot in it answer.
+ */
+export function composerMode(props: Pick<ComposerProps, "group" | "members">): ComposerMode {
+  if (props.group?.callerKeys?.post === false) return { kind: "blocked" };
   const viewOnly = props.members?.find((bot) => bot.yourAccess === "view");
-  if (viewOnly) return <NewConversationInstead bot={viewOnly} room onNew={() => {}} />;
+  if (viewOnly) return { kind: "viewOnly", bot: viewOnly };
+  return { kind: "compose" };
+}
+
+/** A room's composer, or the reason this person cannot use one. */
+export function RoomComposer(props: ComposerProps) {
+  const mode = composerMode(props);
+  if (mode.kind === "blocked") return <RoomPostBlocked />;
+  if (mode.kind === "viewOnly") return <NewConversationInstead bot={mode.bot} room onNew={() => {}} />;
   return <Composer {...props} />;
 }

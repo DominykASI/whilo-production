@@ -17,7 +17,7 @@ import { cancelledChatFollowup } from "../message-db.ts";
 import { messageTextRefusal } from "../message-text.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { promptWithReply, type PersonName } from "../replies.ts";
-import { channelRefusal } from "../channel-access-guard.ts";
+import { callerVerdict, channelRefusal } from "../channel-access-guard.ts";
 import type { MemberAuthority } from "../channel-authority.ts";
 import { clientGroupPatchViolation, requestSource, type RequestAuth } from "../request-auth.ts";
 import type { RoomContextTracker } from "../room-context.ts";
@@ -103,6 +103,15 @@ export interface ChannelRouteDeps {
 }
 
 const createGroupTaskRequestSchema = z.object({ title: z.string().optional() });
+
+/**
+ * Attach the caller's own keys to a channel on its way out. Only a channel with exceptions carries them, so the
+ * wire stays as it was for every channel nobody configured.
+ */
+function withCallerKeys<T extends WireGroup>(group: T, record: GroupRecord, authority: MemberAuthority): T {
+  const keys = callerVerdict(record, authority);
+  return keys ? { ...group, callerKeys: keys } : group;
+}
 
 export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
   const {
@@ -197,7 +206,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!switched) return json(res, 404, { error: "no such channel task" });
       deps.threadRead?.(auth, switched.threadId);
       readThreadNotifications(switched.threadId, broadcast, auth);
-      const switchedSettings = own(publicGroupState(switched));
+      const switchedSettings = withCallerKeys(own(publicGroupState(switched)), switched, memberAuthority(auth));
       // "0": settings only (no `messages` key); a positive page: that tail; omitted: the whole transcript.
       const responseGroup = requestedMessages === "0"
         ? switchedSettings

@@ -5127,6 +5127,7 @@
   "room.panel.access.intro": "Who may see this channel, and what its members may do here.",
   "channelAccess.mode": "Who can see this channel",
   "channelAccess.mode.hint": "Anyone in the team, only people added, or the people of some roles.",
+  "channelAccess.postBlocked": "This channel's permissions do not let you post here.",
   "channelPerm.title": "Permissions in this channel",
   "channelPerm.hint": "Each answer layers over the team's permissions. A person's own answer wins, then any role that allows, then everyone's.",
   "channelPerm.everyone": "Everyone",

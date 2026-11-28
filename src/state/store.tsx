@@ -189,6 +189,8 @@ export interface Group extends Pick<WireGroup, "memberContext" | "queue"> {
   channelOverrides?: import("../../shared/channel-override").ChannelOverride[];
   accessMode?: "public" | "private" | "roles";
   audienceRoleIds?: string[];
+  /** The keys this caller holds here, after the channel's exceptions. Absent = every key is held. */
+  callerKeys?: import("../../shared/wire").ChannelCallerKeys;
   setupCompletedAt?: number | null;
   setupSkippedAt?: number | null;
   turnTimeoutMinutes?: number | null;
