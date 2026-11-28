@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
+import { MessageChannels } from "./MessageChannels";
 import { PhoneSetupFlowView, usePhoneSetupController } from "./PhoneSetupFlow";
 
 type Recipient =
@@ -57,6 +58,7 @@ export function MessagesPage() {
           <div className="rounded-2xl border border-hairline/40 bg-card px-5 py-7">
             <PhoneSetupFlowView controller={c} />
           </div>
+          <MessageChannels onPairPhone={c.start} />
         </div>
       </div>
     );
@@ -122,6 +124,8 @@ function MessagesComposer({ paired, connectMore }: { paired: number; connectMore
             {paired > 1 ? t("messages.phone.manage") : t("messages.phone.connect")}
           </button>
         </header>
+
+        <MessageChannels onPairPhone={connectMore} />
 
         {recipients.length === 0 ? (
           <div className="flex flex-col items-center gap-3 rounded-2xl border border-hairline/40 bg-card px-6 py-16 text-center">
