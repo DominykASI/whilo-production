@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Gauge, Loader2, X } from "lucide-react";
 
 import type { CloudPlanBridge, CloudPlanSnapshot, CloudUpgradePreview, CloudUpgradeRefusal } from "../../electron/cloud-account.mjs";
@@ -8,6 +8,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { Card, SIMPLE_CARD } from "./SettingsPrimitives";
 import { localDesktopPage } from "./onboarding/WelcomeGate";
 import { cloudPlanLabel } from "@/lib/cloud-plan";
+import { upgradeCardDismissed, upgradeCardShown, upgradeConfirmed, upgradePreviewed } from "@/lib/funnel-events";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -72,10 +73,12 @@ const pending = (): UpgradeNote => ({ tone: "info", text: t("usageMeter.pending"
 export async function previewUpgrade(bridge: CloudPlanBridge, usage: CloudUsage, source: UpgradeSource, tier: string | undefined = nextPlan(usage)?.tier):
   Promise<{ preview: CloudUpgradePreview } | { note: UpgradeNote; upgraded?: string }> {
   if (upgradePath(usage) !== "app" || !tier || !bridge.upgradePreview) {
+    upgradePreviewed(tier, "browser", source);
     await bridge.manage();
     return { note: { tone: "info", text: t("usageMeter.browser") } };
   }
   const shown = await bridge.upgradePreview(tier, source);
+  upgradePreviewed(tier, shown.outcome, source);
   switch (shown.outcome) {
     case "preview": return { preview: shown.preview };
     case "settled": return shown.status === "upgraded" ? { note: done(shown.tier), upgraded: shown.tier } : { note: pending() };
@@ -87,8 +90,9 @@ export async function previewUpgrade(bridge: CloudPlanBridge, usage: CloudUsage,
 
 /** Security: only the confirm's own button calls this; nothing else sends a plan change. */
 export async function confirmUpgrade(bridge: CloudPlanBridge, preview: CloudUpgradePreview, source: UpgradeSource): Promise<UpgradeNote> {
-  if (!bridge.upgrade) return failed();
+  if (!bridge.upgrade) { upgradeConfirmed(preview.plan, "failed", source); return failed(); }
   const result = await bridge.upgrade(preview.plan, source);
+  upgradeConfirmed(preview.plan, result.outcome, source);
   switch (result.outcome) {
     case "upgraded": return done(result.tier);
     case "pending": return pending();
@@ -182,8 +186,18 @@ export function CloudUsageCard() {
   const [dismissed, setDismissed] = useState(readUsageCardDismissed);
   const upgrade = useUpgrade(bridge, usage, "app_usage");
   const view = usageCardView({ usage, teamHome, dismissed });
+  const shown = useRef<string | null>(null);
+  const dismissKey = view?.dismissKey ?? null, tier = usage?.tier ?? null, band = view?.band ?? null;
+  useEffect(() => {
+    if (!dismissKey || !tier || !band || shown.current === dismissKey) return;
+    shown.current = dismissKey;
+    upgradeCardShown(tier, band, "app_usage");
+  }, [dismissKey, tier, band]);
   if (!view || !usage) return null;
-  const hide = () => { rememberUsageCardDismissed(view.dismissKey); setDismissed(view.dismissKey); };
+  const hide = () => {
+    upgradeCardDismissed(usage.tier, view.band);
+    rememberUsageCardDismissed(view.dismissKey); setDismissed(view.dismissKey);
+  };
   return (
     <CloudUsageCardView usage={usage} meters={view.meters} band={view.band} upgrade={{ busy: upgrade.busy, note: upgrade.note, onUpgrade: upgrade.start }}
       onHide={hide} onSeeAll={() => dispatch({ type: "toggleAppSettings", open: true, section: advanced ? "general" : "usage" })}>

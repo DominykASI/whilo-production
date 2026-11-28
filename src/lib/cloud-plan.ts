@@ -4,14 +4,14 @@ import { planTeam, teamPlan } from "../../electron/cloud-team-plan.mjs";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
-const PLAN_LABEL: Record<string, string> = { starter: "Starter", personal: "Personal", pro: "Pro", max: "Max" };
+const PLAN_LABEL: Record<string, string> = { starter: "Starter", personal: "Personal", pro: "Pro+", max: "Max" };
 const CHEAPEST_FIRST: readonly string[] = ["starter", "personal", "pro", "max"];
 function switchesDown(tier: string | undefined, target: string): boolean {
   const below = CHEAPEST_FIRST.indexOf(target);
   return tier !== undefined && below >= 0 && CHEAPEST_FIRST.indexOf(tier) > below;
 }
 export function cloudPlanLabel(tier?: string): string {
-  return tier === undefined ? "Pro" : Object.hasOwn(PLAN_LABEL, tier) ? PLAN_LABEL[tier] : "Cloud";
+  return tier === undefined ? "Pro+" : Object.hasOwn(PLAN_LABEL, tier) ? PLAN_LABEL[tier] : "Cloud";
 }
 
 export type CloudPlanView =
@@ -145,6 +145,15 @@ export type CloudSource = (typeof CLOUD_SOURCES)[number];
 
 export function offerPlanLabel(plan: CloudOfferPlan): string {
   return Object.hasOwn(PLAN_LABEL, plan.tier) ? PLAN_LABEL[plan.tier]! : plan.label ?? cloudPlanLabel(plan.tier);
+}
+
+/** The Cloud tier a plan bought in the app lands on: Premium is the base Cloud, Agent Pro+ the Pro tier, Team a team Cloud.
+ * The sheet then opens with that plan already chosen instead of the Admin's recommended one. */
+export function cloudTierForPlan(planId: string): string | null {
+  if (planId === "premium") return "starter";
+  if (planId === "agent-pro-plus") return "pro";
+  if (planId === "team") return "max";
+  return null;
 }
 
 export function offerPlan(offer: CloudOffer, chosen?: string | null): CloudOfferPlan {
