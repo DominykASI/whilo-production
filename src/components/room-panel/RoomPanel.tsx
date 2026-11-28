@@ -18,6 +18,7 @@ import { buttonCls, Card, ColRow, NavRow, PageHeader, roundButtonCls, rowCls, Ro
 import { sidePanelCls } from "../bot-panel/side-panel";
 import { ResponderPage } from "./ResponderPage";
 import { RoomMembersColumn } from "./RoomMembersColumn";
+import { loadRoles, useMembersColumn } from "@/state/team-roles";
 
 type RoomPage = "responder" | "folder" | "members-column";
 
@@ -130,6 +131,10 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
   );
   const folder = roomWorkingFolder(group);
   const closeMembers = useCallback(() => setMembersOpen(false), []);
+  const column = useMembersColumn();
+  useEffect(() => {
+    void loadRoles();
+  }, []);
 
   const openPage = (next: RoomPage) => {
     setPage(next);
@@ -232,7 +237,7 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
               <span id="room-panel-title" className="sr-only">{group.name}</span>
               <PageHeader back={group.name} title={t(PAGES[page].title)} intro={t(PAGES[page].intro)} onBack={back} />
               <div className="mt-4 flex flex-col gap-3">
-                {page === "responder" ? <ResponderPage group={group} members={members} /> : page === "members-column" ? <RoomMembersColumn bots={members} roles={[]} /> : <RoomWorkingFolder group={group} heading={false} />}
+                {page === "responder" ? <ResponderPage group={group} members={members} /> : page === "members-column" ? <RoomMembersColumn bots={members} roles={column?.roles ?? []} people={column?.people} /> : <RoomWorkingFolder group={group} heading={false} />}
               </div>
             </div>
           )}

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 import { api } from "./api";
 import { currentTeamPeople, useTeamPeople } from "./team-people";
+import type { ChannelMember } from "@/lib/member-groups";
 import type { Member, Role } from "@/lib/roles";
 
 /** The stored role as the server sends it: the same shape `Role` has, minus the flags the viewer decides. */
@@ -98,6 +99,32 @@ export function membersFromTeam(roles: readonly StoredRole[]): Member[] {
       pictureUrl: person.pictureUrl,
     };
   });
+}
+
+/**
+ * The members column's roles and people: the hoisted roles the column groups by, and every teammate with their
+ * roles resolved. Null off a Team Cloud, where the column has only agents to show.
+ */
+export function useMembersColumn(): { roles: Role[]; people: Extract<ChannelMember, { kind: "person" }>[] } | null {
+  const stored = useStoredRoles();
+  const team = useTeamPeople();
+  if (!stored || !team) return null;
+  const me = (team.me?.email ?? "").toLowerCase();
+  const mine = stored.filter((role) => role.kind === "everyone" || role.holders.some((holder) => holder.toLowerCase() === me)).map((role) => role.id);
+  const myRank = stored.reduce((best, role) => (mine.includes(role.id) ? Math.min(best, role.position) : best), Number.POSITIVE_INFINITY);
+  return {
+    roles: stored.map((role) => drawRole(role, team.people.length, team.admin, myRank)),
+    people: team.people.map((person) => ({
+      kind: "person" as const,
+      userId: person.email,
+      name: person.name,
+      role: person.role === "owner" || person.role === "admin" ? person.role : person.role === "outside" ? "outside" : "member",
+      roleIds: stored
+        .filter((role) => role.kind === "everyone" || role.holders.some((holder) => holder.toLowerCase() === person.email.toLowerCase()))
+        .map((role) => role.id),
+      presence: person.role === "outside" ? ("offline" as const) : ("online" as const),
+    })),
+  };
 }
 
 /** A hook the Roles surface calls: the drawn roles, the members and the save path, or null where roles do not apply. */

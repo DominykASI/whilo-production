@@ -31,9 +31,16 @@ function PresenceDot({ presence }: { presence?: Presence }) {
  * A channel's members as the members column lists them: grouped by hoisted role, then the agents,
  * then everyone online, then whoever is off — each person's name in their highest role's mark.
  */
-export function RoomMembersColumn({ bots, roles }: { bots: Bot[]; roles: Role[] }) {
+export function RoomMembersColumn({
+  bots,
+  roles,
+  people = [],
+}: {
+  bots: Bot[];
+  roles: Role[];
+  people?: Extract<ChannelMember, { kind: "person" }>[];
+}) {
   const groups = useMemo(() => {
-    const people: Extract<ChannelMember, { kind: "person" }>[] = [];
     const agents: Extract<ChannelMember, { kind: "agent" }>[] = bots.map((bot) => ({
       kind: "agent",
       id: bot.id,
@@ -42,7 +49,7 @@ export function RoomMembersColumn({ bots, roles }: { bots: Bot[]; roles: Role[] 
       off: false,
     }));
     return memberGroups({ people, agents, roles });
-  }, [bots, roles]);
+  }, [bots, roles, people]);
 
   const total = memberCount(groups);
   if (total === 0) {
