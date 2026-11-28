@@ -3,7 +3,7 @@
 // exceptions cannot drift between what the UI edits and what the API persists.
 
 /** The keys a channel exception can decide. The workspace's other keys are not per-channel. */
-export const CHANNEL_KEYS = ["post", "talk_to_agents", "manage_channels"] as const;
+export const CHANNEL_KEYS = ["read", "post", "talk_to_agents", "manage_channels"] as const;
 export type ChannelKey = (typeof CHANNEL_KEYS)[number];
 
 export const isChannelKey = (value: unknown): value is ChannelKey =>

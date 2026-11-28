@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Group } from "@/state/store";
 import type { Role } from "@/lib/roles";
+import { CHANNEL_KEYS } from "../../../shared/channel-override";
 
 const fixture = vi.hoisted(() => ({ dispatch: vi.fn() }));
 vi.mock("@/state/store", async (importOriginal) => {
@@ -74,7 +75,9 @@ describe("ChannelAccessPage", () => {
 
   it("resolves every base key as allowed with no exceptions", () => {
     render(room());
-    expect(document.querySelectorAll("[data-channel-perm-resolved] .text-emerald-600")).toHaveLength(3);
+    expect(document.querySelectorAll("[data-channel-perm-resolved] .text-emerald-600")).toHaveLength(
+      CHANNEL_KEYS.length,
+    );
   });
 
   it("resolves a denied key as denied, live from the room's own exceptions", () => {

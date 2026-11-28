@@ -53,6 +53,7 @@ import { roomRetryRequest } from "@/lib/room-retry";
 import { botEngine, failedTurnCause } from "@/lib/failed-turn";
 import { CitationSelectionToolbar, SentCitations } from "./CitationUI";
 import { RoomComposer } from "./bot-access/RoomComposer";
+import { RoomReadBlocked } from "./bot-access/RoomReadBlocked";
 import { ChatErrorBanner, ChatNotice } from "./ChatErrorBanner";
 import { RoomContextWarnings } from "./ContextWarning";
 import { ChatFindBar } from "./ChatFindBar";
@@ -932,6 +933,7 @@ export function GroupView({ group }: { group: Group }) {
     () => group.memberIds.map((id) => state.bots.find((b) => b.id === id)).filter((b): b is Bot => Boolean(b)),
     [group.memberIds, state.bots],
   );
+
   const speaker = members.find((b) => b.id === group.busyBotId);
   const threadWorking = roomThreadWorking(group, group.threadId);
   const threadSpeakerId = roomThreadSpeakerId(group, group.threadId);
@@ -1021,6 +1023,8 @@ export function GroupView({ group }: { group: Group }) {
 
   useEffect(() => setFolderOpen(false), [group.id]);
   useEffect(() => setMembersOpen(false), [group.id]);
+
+  if (group.callerKeys?.read === false) return <RoomReadBlocked name={group.name} />;
 
   return (
     <main className="relative flex h-full min-w-0 flex-1 flex-col bg-app">

@@ -14,7 +14,7 @@ export type { MemberAuthority };
 
 /** Workspace permissions for a member: everyone posts and talks to agents; running the workspace adds admin keys. */
 export function workspacePermissions(authority: MemberAuthority): ReadonlySet<string> {
-  const keys = new Set<string>(["post", "talk_to_agents"]);
+  const keys = new Set<string>(["read", "post", "talk_to_agents"]);
   if (authority.ownerOrAdmin) {
     keys.add("administrator");
     keys.add("manage_channels");
@@ -63,7 +63,9 @@ export function channelRefusal(
   if (channelAllows(group, authority, key)) return null;
   return {
     status: 403,
-    error: key === "post"
+    error: key === "read"
+      ? "this channel's permissions do not let you read it"
+      : key === "post"
       ? "this channel's permissions do not let you post here"
       : key === "talk_to_agents"
         ? "this channel's permissions do not let you reach the agents here"
@@ -83,6 +85,7 @@ export function callerVerdict(
   const workspace = workspacePermissions(authority);
   const exceptions = channelExceptionsFor(group, authority.memberKey);
   return {
+    read: channelMay(workspace, exceptions, "read"),
     post: channelMay(workspace, exceptions, "post"),
     talk_to_agents: channelMay(workspace, exceptions, "talk_to_agents"),
     manage_channels: channelMay(workspace, exceptions, "manage_channels"),

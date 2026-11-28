@@ -27,12 +27,12 @@ afterEach(() => {
 });
 
 describe("workspacePermissions", () => {
-  it("gives every member post and talk_to_agents", () => {
-    expect([...workspacePermissions(member)].sort()).toEqual(["post", "talk_to_agents"]);
+  it("gives every member read, post and talk_to_agents", () => {
+    expect([...workspacePermissions(member)].sort()).toEqual(["post", "read", "talk_to_agents"]);
   });
 
   it("adds administrator and manage_channels for an owner", () => {
-    expect([...workspacePermissions(owner)].sort()).toEqual(["administrator", "manage_channels", "post", "talk_to_agents"]);
+    expect([...workspacePermissions(owner)].sort()).toEqual(["administrator", "manage_channels", "post", "read", "talk_to_agents"]);
   });
 });
 
@@ -113,6 +113,18 @@ describe("channelRefusal", () => {
     const g = group([{ target: "person", id: "ana@team.test", allow: [], deny: ["manage_channels"] }]);
     expect(channelRefusal(g, member, "manage_channels")?.error).toContain("manage");
   });
+
+  it("closes the transcript when read is denied", () => {
+    const g = group([{ target: "everyone", allow: [], deny: ["read"] }]);
+    const refusal = channelRefusal(g, member, "read");
+    expect(refusal?.status).toBe(403);
+    expect(refusal?.error).toContain("read");
+  });
+
+  it("never closes an owner out of reading", () => {
+    const g = group([{ target: "everyone", allow: [], deny: ["read"] }]);
+    expect(channelRefusal(g, owner, "read")).toBeNull();
+  });
 });
 describe("callerVerdict", () => {
   it("says nothing about a channel with no exceptions", () => {
@@ -122,6 +134,7 @@ describe("callerVerdict", () => {
 
   it("reports every key for a configured channel", () => {
     expect(callerVerdict(group([{ target: "everyone", allow: [], deny: ["post"] }]), member)).toEqual({
+      read: true,
       post: false,
       talk_to_agents: true,
       manage_channels: false,
@@ -129,8 +142,8 @@ describe("callerVerdict", () => {
   });
 
   it("tells an owner they still hold every key in a locked channel", () => {
-    const g = group([{ target: "everyone", allow: [], deny: ["post", "talk_to_agents", "manage_channels"] }]);
-    expect(callerVerdict(g, owner)).toEqual({ post: true, talk_to_agents: true, manage_channels: true });
+    const g = group([{ target: "everyone", allow: [], deny: ["read", "post", "talk_to_agents", "manage_channels"] }]);
+    expect(callerVerdict(g, owner)).toEqual({ read: true, post: true, talk_to_agents: true, manage_channels: true });
   });
 
   it("agrees with channelAllows for each key", () => {

@@ -23,14 +23,18 @@ import { Segmented, SegmentedRow } from "../bot-panel/rows";
 
 /** The three channel keys as a person would name them. */
 const KEY_LABEL: Record<ChannelKey, Parameters<typeof t>[0]> = {
+  read: "channelPerm.read",
   post: "channelPerm.post",
   talk_to_agents: "channelPerm.talkToAgents",
   manage_channels: "channelPerm.manageChannels",
 };
 
 /** The workspace's base permissions a channel layers over — the `everyone` role's keys. */
-const basePermissions = (roles: readonly Role[]): ReadonlySet<string> =>
-  new Set(roles.find((role) => role.kind === "everyone")?.permissions ?? []);
+const basePermissions = (roles: readonly Role[]): ReadonlySet<string> => {
+  const keys = new Set(roles.find((role) => role.kind === "everyone")?.permissions ?? []);
+  keys.add("read");
+  return keys;
+};
 
 type Verdict = "allow" | "deny" | "inherit";
 

@@ -26,25 +26,33 @@ const group = (callerKeys?: Group["callerKeys"]): Group =>
 const bot = (yourAccess?: "view" | "edit") => ({ id: "b1", name: "Ada", yourAccess }) as never;
 
 describe("composerMode", () => {
+  it("offers nothing where the channel's permissions deny read", () => {
+    expect(composerMode({ group: group({ read: false, post: true, talk_to_agents: true, manage_channels: false }), members: [] }).kind).toBe("noRead");
+  });
+
+  it("still decides read before post", () => {
+    expect(composerMode({ group: group({ read: false, post: false, talk_to_agents: true, manage_channels: false }), members: [] }).kind).toBe("noRead");
+  });
+
   it("composes in a channel with no exceptions", () => {
     expect(composerMode({ group: group(), members: [] }).kind).toBe("compose");
   });
 
   it("composes when the caller holds post", () => {
-    expect(composerMode({ group: group({ post: true, talk_to_agents: true, manage_channels: true }), members: [] }).kind).toBe("compose");
+    expect(composerMode({ group: group({ read: true, post: true, talk_to_agents: true, manage_channels: true }), members: [] }).kind).toBe("compose");
   });
 
   it("blocks when post is denied", () => {
-    expect(composerMode({ group: group({ post: false, talk_to_agents: true, manage_channels: true }), members: [] }).kind).toBe("blocked");
+    expect(composerMode({ group: group({ read: true, post: false, talk_to_agents: true, manage_channels: true }), members: [] }).kind).toBe("blocked");
   });
 
   it("blocks even when every other key is held, because post is the only one that decides writing", () => {
-    const mode = composerMode({ group: group({ post: false, talk_to_agents: true, manage_channels: true, }), members: [bot("edit")] });
+    const mode = composerMode({ group: group({ read: true, post: false, talk_to_agents: true, manage_channels: true, }), members: [bot("edit")] });
     expect(mode.kind).toBe("blocked");
   });
 
   it("lets a denied channel's refusal outrank a view-only bot: the channel is the harder reason", () => {
-    expect(composerMode({ group: group({ post: false, talk_to_agents: true, manage_channels: true }), members: [bot("view")] }).kind).toBe("blocked");
+    expect(composerMode({ group: group({ read: true, post: false, talk_to_agents: true, manage_channels: true }), members: [bot("view")] }).kind).toBe("blocked");
   });
 
   it("narrows to the bot when this person may only view it", () => {
@@ -53,7 +61,7 @@ describe("composerMode", () => {
   });
 
   it("composes when only managing is denied", () => {
-    expect(composerMode({ group: group({ post: true, talk_to_agents: false, manage_channels: false }), members: [] }).kind).toBe("compose");
+    expect(composerMode({ group: group({ read: true, post: true, talk_to_agents: false, manage_channels: false }), members: [] }).kind).toBe("compose");
   });
 
   it("treats a missing member list as nobody view-only", () => {
@@ -92,12 +100,12 @@ describe("RoomComposer", () => {
     );
 
   it("replaces the composer with the reason when post is denied", () => {
-    render(group({ post: false, talk_to_agents: true, manage_channels: false }));
+    render(group({ read: true, post: false, talk_to_agents: true, manage_channels: false }));
     expect(host.querySelector('[data-testid="post-blocked-composer"]')?.textContent).toContain("permissions");
   });
 
   it("does not render a textbox a denied caller could type into", () => {
-    render(group({ post: false, talk_to_agents: true, manage_channels: false }));
+    render(group({ read: true, post: false, talk_to_agents: true, manage_channels: false }));
     expect(host.querySelector("textarea, input[type=text]")).toBeNull();
   });
 });

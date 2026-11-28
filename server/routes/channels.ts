@@ -204,6 +204,8 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       const requestedMessages = url.searchParams.get("messages");
       const switchLimit = pageSize(requestedMessages);
       if (switchLimit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
+      const readRefused = channelRefusal(group, memberAuthority(auth), "read");
+      if (readRefused) return json(res, readRefused.status, { error: readRefused.error });
       const switched = store.switchGroupTask(group.id, m[2]);
       if (!switched) return json(res, 404, { error: "no such channel task" });
       deps.threadRead?.(auth, switched.threadId);

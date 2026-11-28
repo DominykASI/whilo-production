@@ -847,6 +847,7 @@ export interface GroupTask {
 
 /** A room as a client may see it: the record plus the computed working flag. */
 export interface ChannelCallerKeys {
+  read: boolean;
   post: boolean;
   talk_to_agents: boolean;
   manage_channels: boolean;
