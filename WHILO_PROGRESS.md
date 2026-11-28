@@ -83,3 +83,28 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
   `vitest.node.config.mts`. `npm run -s lint` clean of errors (129 pre-existing warnings in unrelated `unified-surface/`).
   Full `typecheck`/loop typecheck are not stable in this very dirty/large worktree (OOM/timeout); touched files follow
   existing typed patterns.
+
+## This cycle (verified) — 2026-11-04, Devin lanes E–H
+
+- **Messaging connections** (`b52ee41`) — `MessageChannels` on MessagesPage: iMessage/Telegram/WhatsApp/Discord/Slack
+  catalog (`src/lib/message-channels.ts`) with real connect/disconnect/pair actions; connectors via Composio
+  authorize, phone channels via paired phone + `messages` capability. iMessage = paired iPhone share-sheet path
+  (no desktop transport exists; a macOS AppleScript sidecar is the honest next build). Person-initiated phone send
+  route is the flagged next slice (phone jobs currently only spawn inside bot turns).
+- **Discord channel parity** (`8e703d3`) — always-visible pins button both headers, find+pins on simple header,
+  `room-mentions.ts` red mention-count pill + bold unread on room rows (client-side), thread-list test gaps closed.
+- **Mobile nav** (`06bc53d`) — MobileNavBar customize is now a bottom sheet: "All sections" grid (20 destinations),
+  tap-to-place reordering at 44px, slot autofill; SidebarPhoneBar tools popover synced (missions/drive/scheduled/
+  messages/inbox). 181 targeted tests green.
+- **Icons** (`de0be8e`) — HermesMark ink token, DiscordIcon 16px default, ProviderIcons letter fallback scales with
+  size; `reverse/openbot-icons/` archives OpenBot bloub avatars + provider marks + INDEX.md for review.
+- **Session recovery** — Command Code session 581cece1 jsonl exported to digest at
+  `make-marketing/WHILO_SESSION_581CECE1_DIGEST.md`; cmd CLI unusable (all providers 402/429/out of credits).
+
+### Next candidates
+- Server-side `mentionCount` wire field (exact badges vs client-side undercount on paginated history).
+- Header threads button with count (upstream `ChannelThreadsButton`).
+- macOS iMessage bridge sidecar (AppleScript/JXA) — enables true desktop iMessage send/receive.
+- Person-initiated phone send route (`/api/phones/jobs` enqueue + capability check).
+- Archive freeze seams: bots/webhooks/person-replies/queued messages can still post to archived channels.
+- SSE broadcast for mission StoreChange events and scheduled-list push.
