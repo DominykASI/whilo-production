@@ -701,6 +701,7 @@ export type Action =
     }
   | { type: "deleteGroup"; groupId: string }
   | { type: "newGroupTask"; groupId: string }
+  | { type: "startTaskFromMessage"; groupId: string; title: string; seed: string; mentionIds?: string[] }
   | { type: "switchGroupTask"; groupId: string; threadId: string }
   | { type: "renameGroupTask"; groupId: string; threadId: string; title: string }
   | { type: "pinGroupTask"; groupId: string; threadId: string; pinned: boolean; title: string }
@@ -1735,6 +1736,8 @@ export function reducer(state: AppState, action: Action): AppState {
     case "switchGroupTask":
       return state.selectedId === action.groupId && state.activeView === "chat" ? closeTrayUnlessShown(state, action.groupId, action.threadId) : state;
     case "newGroupTask":
+      return state.selectedId === action.groupId && state.activeView === "chat" ? closeUnpinnedTray(state) : state;
+    case "startTaskFromMessage":
       return state.selectedId === action.groupId && state.activeView === "chat" ? closeUnpinnedTray(state) : state;
     case "deleteTask":
     case "deleteGroupTask":
@@ -2879,6 +2882,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         case "newGroupTask":
           api<{ group?: Partial<Group> & { id: string } }>(`/api/groups/${action.groupId}/tasks`, { method: "POST", body: "{}" })
             .then(roomAnswer(action.groupId, true))
+            .catch(showError);
+          break;
+        case "startTaskFromMessage":
+          api<{ group?: Partial<Group> & { id: string }; task?: { threadId: string } }>(`/api/groups/${action.groupId}/tasks`, { method: "POST", body: JSON.stringify({ title: action.title }) })
+            .then((r) => {
+              roomAnswer(action.groupId, true)(r);
+              const threadId = r?.task?.threadId;
+              if (threadId && action.seed.trim()) {
+                dispatch({ type: "sendGroup", groupId: action.groupId, text: action.seed, threadId, mentions: action.mentionIds });
+              }
+            })
             .catch(showError);
           break;
         case "switchGroupTask":

@@ -40,6 +40,7 @@ import { CopyButton, MESSAGE_ROW, MessageActions, messageActionClass, ReplyActio
 import { ReactAction, ReactionChips, useCanReact } from "./Reactions";
 import { ClusterLabel } from "./RoomClusterLabel";
 import { roomPin, useBotMessageMenu, userMessageMenu } from "./message-menu";
+import { canStartTask, taskSeedFrom, taskTitleFrom } from "@/lib/task-from-message";
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
 import { SpeakButton } from "./SpeakButton";
 import { useSpeech } from "@/lib/tts/useSpeech";
@@ -172,6 +173,14 @@ function RoomTextMessage({
   const speakerBot = members.find((member) => member.id === m.from?.botId);
   const botText = rawText; const teammates = useTeammates(); const peers = useMemo(() => [...members, ...teammates.peers], [members, teammates]);
   const pin = roomPin(group, m, dispatch);
+  const startable = canStartTask(m, { dm: Boolean(group.dm), remote: Boolean(window.ogb?.remoteClient?.active) });
+  const task = startable ? {
+    hint: t("chat.startTaskHint"),
+    onStart: () => {
+      const author = user ? t("chat.you") : speaker || t("chat.aTeammate");
+      dispatch({ type: "startTaskFromMessage", groupId: group.id, title: taskTitleFrom(m), seed: taskSeedFrom(m, author) });
+    },
+  } : undefined;
   const botMenu = useBotMessageMenu({
     text: botText,
     botId: speakerBot?.id,
@@ -183,6 +192,7 @@ function RoomTextMessage({
     viewRaw,
     onToggleRaw: () => setViewRaw((raw) => !raw),
     pin,
+    task,
   });
   const replyGroup = useMemo(() => !user && botText.trim() ? replyAttachmentGroup(botText, m.attachments) : null, [user, botText, m.attachments]);
   const blocks = useMemo(() => simple && !user && !viewRaw && botText.trim() ? splitReplyBlocks(botText) : null, [simple, user, viewRaw, botText]);
@@ -201,7 +211,7 @@ function RoomTextMessage({
       {speaker && <div className="mb-0.5 px-1 text-[12px] font-medium text-ink-secondary">{speaker}</div>}
       <div className={cn("flex w-full items-end gap-1.5", user ? "justify-end" : "justify-start")}>
         {user && (
-          <MessageActions side="user" menu={userMessageMenu({ messageId: m.id, pin })}>
+          <MessageActions side="user" menu={userMessageMenu({ messageId: m.id, pin, task })}>
             <ReplyAction onReply={() => onReply(m)} />
             {Boolean(display.trim()) && <CopyButton text={display} className={messageActionClass} />}
           </MessageActions>

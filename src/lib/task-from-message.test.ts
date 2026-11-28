@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { TASK_TITLE_CHARS, canStartTask, taskSeedFrom, taskTitleFrom } from "@/lib/task-from-message";
+import type { Message } from "@/state/store";
+
+const msg = (text: string, extra: Partial<Message> = {}): Message => ({ id: "m1", role: "user", text, at: 1, ...extra } as Message);
+
+describe("taskTitleFrom", () => {
+  it("takes the first sentence", () => {
+    expect(taskTitleFrom(msg("Ship the pricing page. Then fix the meter."))).toBe("Ship the pricing page.");
+  });
+
+  it("collapses whitespace and newlines", () => {
+    expect(taskTitleFrom(msg("  Ship\n\n the pricing   page  "))).toBe("Ship the pricing page");
+  });
+
+  it("trims a long unbroken line to the cap with an ellipsis", () => {
+    const title = taskTitleFrom(msg("x".repeat(300)));
+    expect(title.length).toBeLessThanOrEqual(TASK_TITLE_CHARS);
+    expect(title.endsWith("…")).toBe(true);
+  });
+
+  it("does not add an ellipsis when the first sentence already fits", () => {
+    expect(taskTitleFrom(msg("Short one."))).toBe("Short one.");
+  });
+
+  it("returns an empty title for an empty message", () => {
+    expect(taskTitleFrom(msg("   "))).toBe("");
+  });
+});
+
+describe("taskSeedFrom", () => {
+  it("quotes the origin message under who said it", () => {
+    const seed = taskSeedFrom(msg("We need a pricing page"), "Ryan");
+    expect(seed).toContain("Ryan said:");
+    expect(seed).toContain("> We need a pricing page");
+  });
+
+  it("quotes every line so a multi-line message stays inside the blockquote", () => {
+    const seed = taskSeedFrom(msg("line one\nline two"), "Ryan");
+    expect(seed).toContain("> line one\n> line two");
+  });
+
+  it("falls back to a neutral lead when there is no author", () => {
+    expect(taskSeedFrom(msg("hello"), "")).toContain("From the channel:");
+  });
+
+  it("returns nothing for an empty message", () => {
+    expect(taskSeedFrom(msg("   "), "Ryan")).toBe("");
+  });
+});
+
+describe("canStartTask", () => {
+  it("allows a message with text in a channel", () => {
+    expect(canStartTask(msg("hello"), { dm: false, remote: false })).toBe(true);
+  });
+
+  it("allows an attachment-only message", () => {
+    expect(canStartTask(msg("", { attachments: [{ kind: "image", path: "p", mime: "image/png" }] }), { dm: false, remote: false })).toBe(true);
+  });
+
+  it("refuses an empty message", () => {
+    expect(canStartTask(msg("  "), { dm: false, remote: false })).toBe(false);
+  });
+
+  it("refuses a bot-to-bot DM channel", () => {
+    expect(canStartTask(msg("hello"), { dm: true, remote: false })).toBe(false);
+  });
+
+  it("refuses when the channel is remote-controlled", () => {
+    expect(canStartTask(msg("hello"), { dm: false, remote: true })).toBe(false);
+  });
+});
