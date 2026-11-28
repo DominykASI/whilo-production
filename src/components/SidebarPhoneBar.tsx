@@ -1,7 +1,8 @@
-import { BarChart3, FolderOpen, LayoutGrid, Puzzle, Search, Sheet, UsersRound, X, Zap } from "lucide-react";
+import { BarChart3, CalendarClock, Flag, FolderOpen, HardDrive, Inbox, LayoutGrid, MessageSquare, Puzzle, Search, Sheet, UsersRound, X, Zap } from "lucide-react";
 
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
+import { openInbox, useInboxSupport } from "@/state/inbox";
 import { useStore } from "@/state/store";
 
 import { CloudRoomCard } from "./CloudRoomCard";
@@ -15,6 +16,7 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
   const { state, dispatch } = useStore();
   const automationsNeedYou = useAutomationsNeedYou();
   const filesReady = useCloudFilesReady();
+  const inboxSupport = useInboxSupport();
   const items: SidebarMenuItem[] = [
     {
       key: "automations",
@@ -52,6 +54,40 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
       active: state.activeView === "whilo-data",
       onSelect: () => dispatch({ type: "showSurface", surface: "whilo-data" }),
     },
+    {
+      key: "missions",
+      label: t("sidebar.nav.missions"),
+      icon: <Flag size={18} />,
+      active: state.activeView === "missions",
+      onSelect: () => dispatch({ type: "showSurface", surface: "missions" }),
+    },
+    {
+      key: "drive",
+      label: t("sidebar.nav.drive"),
+      icon: <HardDrive size={18} />,
+      active: state.activeView === "drive",
+      onSelect: () => dispatch({ type: "showSurface", surface: "drive" }),
+    },
+    {
+      key: "scheduled",
+      label: t("sidebar.nav.scheduled"),
+      icon: <CalendarClock size={18} />,
+      active: state.activeView === "scheduled",
+      onSelect: () => dispatch({ type: "showSurface", surface: "scheduled" }),
+    },
+    {
+      key: "messages",
+      label: t("messages.title"),
+      icon: <MessageSquare size={18} />,
+      active: state.activeView === "messages",
+      onSelect: () => dispatch({ type: "showSurface", surface: "messages" }),
+    },
+    ...(inboxSupport !== "no" ? [{
+      key: "inbox",
+      label: t("inbox.panel.title"),
+      icon: <Inbox size={18} />,
+      onSelect: () => openInbox(),
+    }] : []),
     ...(filesReady ? [{
       key: "files",
       label: t("sidebar.nav.files"),

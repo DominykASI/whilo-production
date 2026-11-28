@@ -4,6 +4,8 @@ import type { LocaleKey } from "@/locales";
 
 export type MobileNavItemId =
   | "chat"
+  | "messages"
+  | "inbox"
   | "workflows"
   | "tasks"
   | "usage"
@@ -28,6 +30,8 @@ export const MOBILE_NAV_KEY = "whilo.mobileNav.v1";
 
 export const MOBILE_NAV_CATALOG: readonly MobileNavItemId[] = [
   "chat",
+  "messages",
+  "inbox",
   "workflows",
   "tasks",
   "usage",
@@ -53,6 +57,10 @@ export function mobileNavLabelKey(id: MobileNavItemId): LocaleKey {
   switch (id) {
     case "chat":
       return "mobileNav.chat";
+    case "messages":
+      return "messages.title";
+    case "inbox":
+      return "inbox.panel.title";
     case "plans":
       return "mobileNav.plans";
     case "store":

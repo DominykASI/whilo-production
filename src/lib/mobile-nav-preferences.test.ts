@@ -12,7 +12,7 @@ import { MARKETPLACE_TABS } from "@/lib/marketplace";
 
 describe("mobile nav catalog", () => {
   it("offers every surface the sidebar has, plus the two panel entries", () => {
-    for (const id of ["chat", "workflows", "tasks", "usage", "library", "server-cloud", "plans", "marketplace", "files", "apps", "store"]) {
+    for (const id of ["chat", "messages", "inbox", "workflows", "tasks", "usage", "library", "server-cloud", "plans", "marketplace", "files", "apps", "store", "missions", "drive", "scheduled"]) {
       expect(MOBILE_NAV_CATALOG).toContain(id);
     }
     expect(MOBILE_NAV_CATALOG).not.toContain("agenda");
@@ -26,6 +26,11 @@ describe("mobile nav catalog", () => {
   it("starts with four reachable slots, all of them in the catalog", () => {
     expect(MOBILE_NAV_DEFAULT).toHaveLength(MOBILE_NAV_MAX_ITEMS);
     for (const id of MOBILE_NAV_DEFAULT) expect(MOBILE_NAV_CATALOG).toContain(id);
+  });
+
+  it("parses the companion surfaces and the new surfaces", () => {
+    expect(parseMobileNav(JSON.stringify(["chat", "messages", "inbox", "missions", "drive"])))
+      .toEqual(["chat", "messages", "inbox", "missions"]);
   });
 
   it("parses a stored choice, keeps at most four and drops unknown ids", () => {

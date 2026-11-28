@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BarChart3, Bot as BotIcon, CalendarClock, ChevronRight, Flag, FolderOpen, Gauge, HardDrive, Library, ListTodo, Package, Puzzle, Server, Sheet, Sparkles, Store, UsersRound, Workflow, Zap } from "lucide-react";
+import { createPortal } from "react-dom";
+import { BarChart3, Bot as BotIcon, CalendarClock, Ellipsis, Flag, FolderOpen, Gauge, HardDrive, Inbox, Library, ListTodo, MessageSquare, Package, Puzzle, Server, Sheet, Sparkles, Store, UsersRound, Workflow, X, Zap } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { useStore } from "@/state/store";
+import { openInbox, useInboxPanel, useInboxSupport, useInboxView } from "@/state/inbox";
+import { waitingCount } from "./inbox/inbox-view";
 import {
   MOBILE_NAV_CATALOG,
   MOBILE_NAV_MAX_ITEMS,
   mobileNavLabelKey,
   moveMobileNav,
   setMobileNav,
+  swapMobileNav,
   useMobileNav,
   type MobileNavItemId,
 } from "@/lib/mobile-nav-preferences";
@@ -19,6 +23,8 @@ import { useWhiloMode, toolAllowedInMode } from "@/lib/whilo-mode";
 
 const ICONS: Record<MobileNavItemId, typeof Store> = {
   chat: BotIcon,
+  messages: MessageSquare,
+  inbox: Inbox,
   workflows: Workflow,
   tasks: ListTodo,
   usage: Gauge,
@@ -50,12 +56,16 @@ interface NavAction {
 function useNavActions(): Record<MobileNavItemId, NavAction> {
   const { state, dispatch } = useStore();
   const automationsNeedYou = useAutomationsNeedYou();
+  const inboxPanel = useInboxPanel();
+  const inboxView = useInboxView();
   const face = (id: MobileNavItemId): ReactNode => {
     const Icon = ICONS[id];
     return <Icon size={19} aria-hidden="true" />;
   };
   return {
     chat: { key: "chat", label: t(mobileNavLabelKey("chat")), icon: face("chat"), active: state.activeView === "chat", run: () => dispatch({ type: "showChat" }) },
+    messages: { key: "messages", label: t(mobileNavLabelKey("messages")), icon: face("messages"), active: state.activeView === "messages", run: () => dispatch({ type: "showSurface", surface: "messages" }) },
+    inbox: { key: "inbox", label: t(mobileNavLabelKey("inbox")), icon: face("inbox"), active: inboxPanel.open, attention: waitingCount(inboxView) > 0, run: () => openInbox() },
     workflows: { key: "workflows", label: t("sidebar.nav.workflows"), icon: face("workflows"), active: state.activeView === "workflows", run: () => dispatch({ type: "showSurface", surface: "workflows" }) },
     tasks: { key: "tasks", label: t("sidebar.nav.tasks"), icon: face("tasks"), active: state.activeView === "tasks", run: () => dispatch({ type: "showSurface", surface: "tasks" }) },
     usage: { key: "usage", label: t("sidebar.nav.usage"), icon: face("usage"), active: state.activeView === "usage", run: () => dispatch({ type: "showSurface", surface: "usage" }) },
@@ -85,22 +95,30 @@ export function MobileNavBar() {
   const mode = useWhiloMode();
   const actions = useNavActions();
   const filesReady = useCloudFilesReady();
-  const [picking, setPicking] = useState(false);
+  const inboxSupport = useInboxSupport();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [dragId, setDragId] = useState<MobileNavItemId | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
   const visibleForMode = useCallback((id: MobileNavItemId) => {
-    if (id === "chat" || id === "store" || id === "apps") return true;
+    if (id === "chat" || id === "store" || id === "apps" || id === "messages") return true;
+    if (id === "inbox") return inboxSupport !== "no";
     if (id === "automations") return toolAllowedInMode("automations", mode);
     if (id === "files") return toolAllowedInMode("files", mode) && filesReady;
     if (id === "workflows" || id === "tasks" || id === "usage" || id === "library" || id === "server-cloud" || id === "plans" || id === "marketplace" || id === "sheets" || id === "whilo-data" || id === "team-map" || id === "missions" || id === "drive" || id === "scheduled") {
       return toolAllowedInMode(id, mode);
     }
     return mode === "dots";
-  }, [filesReady, mode]);
-  const slotsBase = rawItems.filter(visibleForMode);
-  const slots = (slotsBase.length ? slotsBase : rawItems.filter((id) => id === "chat" || id === "marketplace" || id === "plans" || id === "store")).slice(0, MOBILE_NAV_MAX_ITEMS);
+  }, [filesReady, inboxSupport, mode]);
   const catalog = availableCatalog(filesReady).filter(visibleForMode);
+  const slotsBase = rawItems.filter(visibleForMode);
+  // Mode filtering can hide saved slots (Pets hides the Dots-only tools): fill the empty ones from the catalog so the
+  // bar never collapses to a couple of items. Filled ids persist only if the person edits the bar afterwards.
+  const slots = [...slotsBase];
+  for (const id of catalog) {
+    if (slots.length >= MOBILE_NAV_MAX_ITEMS) break;
+    if (!slots.includes(id)) slots.push(id);
+  }
 
   const apply = useCallback((next: readonly MobileNavItemId[]) => {
     const hidden = rawItems.filter((id) => !visibleForMode(id) && !next.includes(id));
@@ -113,6 +131,11 @@ export function MobileNavBar() {
     const next = moveMobileNav(slots, dragId, index);
     if (next.join() !== slots.join()) apply(next);
   };
+
+  const go = useCallback((id: MobileNavItemId) => {
+    actions[id].run();
+    setSheetOpen(false);
+  }, [actions]);
 
   return (
     <nav
@@ -156,52 +179,48 @@ export function MobileNavBar() {
       <button
         type="button"
         data-mobile-nav-edit
-        aria-expanded={picking}
-        aria-controls="mobile-nav-picker"
-        aria-label={t("mobileNav.customize")}
-        title={t("mobileNav.customize")}
-        onClick={() => setPicking((open) => !open)}
+        aria-expanded={sheetOpen}
+        aria-controls="mobile-nav-sheet"
+        aria-label={t("mobileNav.menu")}
+        title={t("mobileNav.menu")}
+        onClick={() => setSheetOpen((open) => !open)}
         className={cn(
           "flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-colors",
-          picking ? "bg-accent/15 text-accent" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
+          sheetOpen ? "bg-accent/15 text-accent" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
         )}
       >
-        <ChevronRight size={20} aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", picking && "rotate-180")} />
+        <Ellipsis size={20} aria-hidden="true" />
       </button>
-      {picking && (
-        <NavPicker
+      {sheetOpen && (
+        <NavSheet
           catalog={catalog}
           actions={actions}
           slots={slots}
-          onSlot={(id) => apply([...slots.slice(0, -1), id])}
-          onSwap={(id, index) => {
-            const next = [...slots];
-            next[index] = id;
-            apply(next);
-          }}
-          onClose={() => setPicking(false)}
+          onNavigate={go}
+          onApply={apply}
+          onClose={() => setSheetOpen(false)}
         />
       )}
     </nav>
   );
 }
 
-function NavPicker({
+function NavSheet({
   catalog,
   actions,
   slots,
-  onSlot,
-  onSwap,
+  onNavigate,
+  onApply,
   onClose,
 }: {
   catalog: readonly MobileNavItemId[];
   actions: Record<MobileNavItemId, NavAction>;
   slots: readonly MobileNavItemId[];
-  onSlot: (id: MobileNavItemId) => void;
-  onSwap: (id: MobileNavItemId, index: number) => void;
+  onNavigate: (id: MobileNavItemId) => void;
+  onApply: (next: readonly MobileNavItemId[]) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [target, setTarget] = useState(0);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -209,62 +228,112 @@ function NavPicker({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  const [target, setTarget] = useState(0);
-  return (
-    <div
-      id="mobile-nav-picker"
-      ref={ref}
-      role="dialog"
-      aria-label={t("mobileNav.customize")}
-      className="absolute bottom-full left-2 right-2 z-50 mb-2 overflow-hidden rounded-2xl border border-hairline bg-menu p-3 shadow-2xl shadow-black/50"
-    >
-      <p className="px-1 pb-2 text-[12px] font-medium text-ink-secondary">{t("mobileNav.pickHint", { count: MOBILE_NAV_MAX_ITEMS })}</p>
-      <div role="radiogroup" aria-label={t("mobileNav.slotAria")} className="mb-2 flex items-center gap-1.5 px-0.5">
-        {Array.from({ length: MOBILE_NAV_MAX_ITEMS }, (_, index) => {
-          const id = slots[index];
-          const action = id ? actions[id] : null;
-          return (
-            <button
-              key={index}
-              type="button"
-              role="radio"
-              aria-checked={target === index}
-              aria-label={action ? action.label : t("mobileNav.slotEmpty", { number: index + 1 })}
-              onClick={() => setTarget(index)}
-              className={cn(
-                "flex size-9 items-center justify-center rounded-xl border text-ink transition-colors",
-                target === index ? "border-accent bg-accent/10" : "border-hairline hover:bg-raised",
-              )}
-            >
-              {action ? action.icon : <span className="text-[11px] text-ink-tertiary">{index + 1}</span>}
-            </button>
-          );
-        })}
+  const slotCount = Math.max(slots.length, 1);
+  const place = (id: MobileNavItemId) => {
+    const bounded = Math.min(target, slotCount - 1);
+    const usedAt = slots.indexOf(id);
+    onApply(usedAt === -1 ? swapMobileNav(slots, id, bounded) : moveMobileNav(slots, id, bounded));
+  };
+  return createPortal(
+    <div className="fixed inset-0 z-50 md:hidden">
+      <div aria-hidden="true" onClick={onClose} className="absolute inset-0 bg-black/50" />
+      <div
+        id="mobile-nav-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("mobileNav.menu")}
+        className="absolute inset-x-0 bottom-0 flex max-h-[80dvh] flex-col overflow-hidden rounded-t-2xl border-t border-hairline bg-panel pb-[max(env(safe-area-inset-bottom),0.75rem)] shadow-2xl shadow-black/50"
+      >
+        <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-ink/15" />
+        <div className="flex items-center justify-between px-4 pb-1 pt-2">
+          <p className="text-[13px] font-medium text-ink">{t("mobileNav.menu")}</p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("sidebar.searchClose")}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-2">
+          <p className="px-1 pb-2 pt-1 text-[12px] font-medium text-ink-secondary">{t("mobileNav.allSections")}</p>
+          <div className="grid grid-cols-4 gap-1.5">
+            {catalog.map((id) => {
+              const action = actions[id];
+              const onBar = slots.includes(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-mobile-nav-sheet-item={id}
+                  data-on-bar={onBar ? "" : undefined}
+                  onClick={() => onNavigate(id)}
+                  aria-current={action.active ? "page" : undefined}
+                  className={cn(
+                    "relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition-colors",
+                    action.active ? "bg-raised text-ink" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
+                  )}
+                >
+                  <span className="relative flex size-6 items-center justify-center">
+                    {action.icon}
+                    {action.attention && <span aria-hidden className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-danger ring-2 ring-panel" />}
+                    {onBar && <span aria-hidden className="absolute -bottom-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-accent" />}
+                  </span>
+                  <span className="w-full truncate text-[11px] font-medium leading-4">{action.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mx-1 my-3 h-px bg-hairline/60" />
+          <p className="px-1 pb-2 text-[12px] font-medium text-ink-secondary">{t("mobileNav.editBar")}</p>
+          <div role="radiogroup" aria-label={t("mobileNav.slotAria")} className="mb-2 flex items-center gap-1.5 px-0.5">
+            {Array.from({ length: slotCount }, (_, index) => {
+              const id = slots[index];
+              const action = id ? actions[id] : null;
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  role="radio"
+                  aria-checked={target === index}
+                  aria-label={action ? action.label : t("mobileNav.slotEmpty", { number: index + 1 })}
+                  onClick={() => setTarget(index)}
+                  className={cn(
+                    "flex size-11 items-center justify-center rounded-xl border text-ink transition-colors",
+                    target === index ? "border-accent bg-accent/10" : "border-hairline hover:bg-raised",
+                  )}
+                >
+                  {action ? action.icon : <span className="text-[11px] text-ink-tertiary">{index + 1}</span>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="px-1 pb-2 text-[12px] leading-4 text-ink-tertiary">{t("mobileNav.placeHint", { count: MOBILE_NAV_MAX_ITEMS })}</p>
+          <div className="grid grid-cols-4 gap-1.5">
+            {catalog.map((id) => {
+              const action = actions[id];
+              const usedAt = slots.indexOf(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => place(id)}
+                  aria-pressed={usedAt !== -1}
+                  className={cn(
+                    "flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition-colors",
+                    usedAt !== -1 ? "bg-raised text-ink" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
+                  )}
+                >
+                  <span className="flex size-6 items-center justify-center">{action.icon}</span>
+                  <span className="w-full truncate text-[10px] leading-3">{action.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
-      <div className="grid max-h-[52vh] grid-cols-4 gap-1.5 overflow-y-auto">
-        {catalog.map((id) => {
-          const action = actions[id];
-          const usedAt = slots.indexOf(id);
-          return (
-            <button
-              key={id}
-              type="button"
-              draggable
-              onDragStart={(event) => event.dataTransfer.setData("text/whilo-nav", id)}
-              onDragEnd={() => undefined}
-              onClick={() => (usedAt === -1 ? onSwap(id, target) : onSlot(id))}
-              aria-pressed={usedAt !== -1}
-              className={cn(
-                "flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center transition-colors",
-                usedAt !== -1 ? "bg-raised text-ink" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
-              )}
-            >
-              <span className="flex size-6 items-center justify-center">{action.icon}</span>
-              <span className="w-full truncate text-[10px] leading-3">{action.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
