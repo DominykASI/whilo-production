@@ -5,6 +5,7 @@ import { api } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useCopyFeedback } from "@/lib/copy-text";
+import { seatsAdded } from "@/lib/funnel-events";
 import { formatUsd, hasFiniteCost } from "@/lib/usage";
 import { readMembership, type Membership } from "../lib/membership";
 import { readSessionState, type SessionState } from "../lib/session";
@@ -252,7 +253,9 @@ export function PeopleSection({ simple = false, startOpen = false }: { simple?: 
       setError(t("remote.signInAccess.invalid"));
       return;
     }
+    const already = [...lists.admins, ...lists.members].includes(entry);
     await save(withEntry(lists, entry, role));
+    if (!already) seatsAdded(1, lists.admins.length + lists.members.length + 1);
     setDraft("");
     setLink(inviteLink(base, entry));
   };

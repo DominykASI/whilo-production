@@ -4,6 +4,7 @@ import type { CloudPlanBridge, CloudPlanSnapshot } from "../../electron/cloud-ac
 import type { CloudTrialState } from "../../electron/cloud-home.mjs";
 import type { CloudTrialView } from "@/lib/cloud-plan";
 import { t } from "@/lib/i18n";
+import { noteTrial } from "@/lib/trial-transitions";
 import { NoticeCard, NotNowButton, PRIMARY_BUTTON } from "./NoticeCard";
 
 export const CLOUD_PLAN_REFRESH_MS = 5 * 60_000;
@@ -16,7 +17,7 @@ export function useCloudPlanSnapshot(bridge: CloudPlanBridge | undefined): Cloud
     if (!bridge) return;
     let active = true;
     const stop = () => { active = false; unsubscribe?.(); clearInterval(timer); window.removeEventListener?.("focus", read); window.removeEventListener?.(PLAN_CHANGED, read); };
-    const read = () => { void bridge.state().then(next => { if (active) setPlan(next); }, () => { if (active) setPlan({ status: "none" }); stop(); }); };
+    const read = () => { void bridge.state().then(next => { if (active) { setPlan(next); noteTrial(next?.trial); } }, () => { if (active) setPlan({ status: "none" }); stop(); }); };
     const unsubscribe = window.ogb?.cloudAccount?.onState(read);
     const timer = setInterval(read, CLOUD_PLAN_REFRESH_MS);
     window.addEventListener?.("focus", read);
