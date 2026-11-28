@@ -12,6 +12,7 @@ import { canPairDevices } from "./ServerPairingCard";
 import { normalizeAccessEntry, withEntry, withoutEntry, type SignInLists } from "./SignInAccessCard";
 import { Card, SettingRow } from "./SettingsPrimitives";
 import { Select } from "./Select";
+import { TeamRolesSection } from "./TeamRolesSection";
 
 export type Role = "admin" | "member";
 
@@ -292,6 +293,9 @@ export function PeopleSection({ simple = false, startOpen = false }: { simple?: 
         />
       </div>
       {!simple && <p className="mt-3 text-[12px] leading-relaxed text-ink-secondary">{t("people.note")}</p>}
+      <div className="mt-4">
+        <TeamRolesSection onClose={() => setOpen(false)} />
+      </div>
     </>
   );
   if (simple) {
