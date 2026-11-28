@@ -42,12 +42,23 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 
 ## Known gaps
 
-1. **`channelOverrides` is not enforced on read.** `post` is now refused on both send paths and the client hides
-   the composer when `callerKeys.post` is false, but a reader can still see messages in a category they cannot
-   `read`. There is no `read` key in the resolver's vocabulary, so closing this needs a new key, not a filter.
-2. **Group message routes have no route-level test.** `channels.ts` pulls dozens of deps; the withdrawal
-   predicate is covered in `lib/message-withdrawal.ts` and the bot-chat route in `bot-messages.test.ts`.
+1. **`channels.ts` has no route-level test.** The refusal math, the withdrawal predicate and the read key are all
+   covered in libs and in `channel-access-guard.test.ts`, but the route wiring itself is only exercised by
+   `tsc`. A small harness over `channels.ts` is the remaining hole.
 
 ## Next
 
-Add a `read` channel key and filter thread loads by it (gap 1). Then a `channels.ts` test harness.
+1. A `channels.ts` route harness (the last untested seam).
+2. Keep porting the reference surface: per-message "copy link", channel slow-mode, and channel-level
+   notification overrides are the next Discord features not yet present.
+
+## This cycle (verified)
+
+- **`read` channel key** — `shared/channel-override.ts` CHANNEL_KEYS, base permission for everyone, resolved
+  through the same precedence as the other keys. `server/channel-access-guard.ts` returns a 403 from the
+  channel-task switch when read is denied; `callerVerdict` now reports `read`.
+- **Client enforcement** — `RoomComposer` gained a `noRead` mode (returns nothing, no transcript to write under)
+  and `GroupView` renders `RoomReadBlocked` in place of the conversation when `callerKeys.read === false`.
+- Tests: `server/channel-access-guard.test.ts` (21) and `RoomComposer.dom.test.tsx` (12) cover the new key and
+  both denial orders; `ChannelAccessPage.dom.test.tsx` counts against `CHANNEL_KEYS.length` instead of a
+  hardcoded 3. Client + server typecheck and oxlint clean.

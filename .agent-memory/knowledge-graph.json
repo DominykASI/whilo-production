@@ -1,17 +1,17 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T17:17:31.007634+00:00",
+  "generatedAt": "2026-11-28T18:51:38.205060+00:00",
   "root": "whilo/app",
   "stats": {
-    "entities": 2455,
-    "relations": 5267,
+    "entities": 2467,
+    "relations": 5282,
     "byKind": {
-      "module": 534,
-      "test": 875,
-      "component": 655,
-      "library": 348,
+      "module": 535,
+      "test": 880,
+      "component": 658,
+      "library": 350,
       "locale": 17,
-      "state": 26
+      "state": 27
     }
   },
   "entities": [
@@ -2330,6 +2330,12 @@
       "kind": "module",
       "module": "..",
       "imports": 0
+    },
+    {
+      "id": "../shared/channel-permissions.ts",
+      "kind": "module",
+      "module": "..",
+      "imports": 1
     },
     {
       "id": "../shared/claude-endpoint.ts",
@@ -5155,7 +5161,7 @@
       "id": "components/GroupView.tsx",
       "kind": "component",
       "module": "components",
-      "imports": 57
+      "imports": 58
     },
     {
       "id": "components/GroupView.unread-divider.test.ts",
@@ -8266,10 +8272,28 @@
       "imports": 1
     },
     {
+      "id": "components/bot-access/RoomComposer.dom.test.tsx",
+      "kind": "test",
+      "module": "bot-access",
+      "imports": 1
+    },
+    {
       "id": "components/bot-access/RoomComposer.tsx",
       "kind": "component",
       "module": "bot-access",
-      "imports": 2
+      "imports": 3
+    },
+    {
+      "id": "components/bot-access/RoomPostBlocked.tsx",
+      "kind": "component",
+      "module": "bot-access",
+      "imports": 0
+    },
+    {
+      "id": "components/bot-access/RoomReadBlocked.tsx",
+      "kind": "component",
+      "module": "bot-access",
+      "imports": 0
     },
     {
       "id": "components/bot-access/ShareBotButton.tsx",
@@ -9661,10 +9685,22 @@
       "id": "components/room-panel/ChannelAccessPage.dom.test.tsx",
       "kind": "test",
       "module": "room-panel",
-      "imports": 1
+      "imports": 2
     },
     {
       "id": "components/room-panel/ChannelAccessPage.tsx",
+      "kind": "component",
+      "module": "room-panel",
+      "imports": 1
+    },
+    {
+      "id": "components/room-panel/ChannelLifecyclePage.dom.test.ts",
+      "kind": "test",
+      "module": "room-panel",
+      "imports": 1
+    },
+    {
+      "id": "components/room-panel/ChannelLifecyclePage.tsx",
       "kind": "component",
       "module": "room-panel",
       "imports": 1
@@ -9691,7 +9727,7 @@
       "id": "components/room-panel/RoomPanel.tsx",
       "kind": "component",
       "module": "room-panel",
-      "imports": 11
+      "imports": 12
     },
     {
       "id": "components/routines/CalendarEventCard.test.ts",
@@ -10939,7 +10975,7 @@
       "id": "lib/channel-permissions.ts",
       "kind": "library",
       "module": "lib",
-      "imports": 1
+      "imports": 2
     },
     {
       "id": "lib/channel-pins.test.ts",
@@ -12340,6 +12376,18 @@
       "imports": 0
     },
     {
+      "id": "lib/message-withdrawal.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/message-withdrawal.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 1
+    },
+    {
       "id": "lib/mobile-nav-preferences.test.ts",
       "kind": "test",
       "module": "lib",
@@ -13720,6 +13768,18 @@
       "imports": 0
     },
     {
+      "id": "lib/trial-transitions.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/trial-transitions.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/tts/index.test.ts",
       "kind": "test",
       "module": "tts",
@@ -14404,6 +14464,18 @@
       "imports": 1
     },
     {
+      "id": "state/channel-presence.test.ts",
+      "kind": "test",
+      "module": "state",
+      "imports": 1
+    },
+    {
+      "id": "state/channel-presence.ts",
+      "kind": "state",
+      "module": "state",
+      "imports": 1
+    },
+    {
       "id": "state/chat-error.test.ts",
       "kind": "test",
       "module": "state",
@@ -14659,7 +14731,7 @@
       "id": "state/team-roles.ts",
       "kind": "state",
       "module": "state",
-      "imports": 2
+      "imports": 3
     },
     {
       "id": "state/thread-edits.ts",
@@ -20000,6 +20072,11 @@
     {
       "from": "../shared/bot-limit.ts",
       "to": "../shared/default-bot.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "../shared/channel-permissions.ts",
+      "to": "../shared/channel-override.ts",
       "rel": "importa"
     },
     {
@@ -25470,6 +25547,11 @@
     {
       "from": "components/GroupView.tsx",
       "to": "components/bot-access/RoomComposer.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/GroupView.tsx",
+      "to": "components/bot-access/RoomReadBlocked.tsx",
       "rel": "importa"
     },
     {
@@ -31713,6 +31795,11 @@
       "rel": "importa"
     },
     {
+      "from": "components/bot-access/RoomComposer.dom.test.tsx",
+      "to": "components/bot-access/RoomComposer.tsx",
+      "rel": "importa"
+    },
+    {
       "from": "components/bot-access/RoomComposer.tsx",
       "to": "components/Composer.tsx",
       "rel": "importa"
@@ -31720,6 +31807,11 @@
     {
       "from": "components/bot-access/RoomComposer.tsx",
       "to": "components/NewConversationInstead.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/bot-access/RoomComposer.tsx",
+      "to": "components/bot-access/RoomPostBlocked.tsx",
       "rel": "importa"
     },
     {
@@ -34589,11 +34681,26 @@
     },
     {
       "from": "components/room-panel/ChannelAccessPage.dom.test.tsx",
+      "to": "../shared/channel-override.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/ChannelAccessPage.dom.test.tsx",
       "to": "components/room-panel/ChannelAccessPage.tsx",
       "rel": "importa"
     },
     {
       "from": "components/room-panel/ChannelAccessPage.tsx",
+      "to": "components/bot-panel/rows.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/ChannelLifecyclePage.dom.test.ts",
+      "to": "components/room-panel/ChannelLifecyclePage.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/ChannelLifecyclePage.tsx",
       "to": "components/bot-panel/rows.tsx",
       "rel": "importa"
     },
@@ -34665,6 +34772,11 @@
     {
       "from": "components/room-panel/RoomPanel.tsx",
       "to": "components/room-panel/ChannelAccessPage.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/RoomPanel.tsx",
+      "to": "components/room-panel/ChannelLifecyclePage.tsx",
       "rel": "importa"
     },
     {
@@ -36328,6 +36440,11 @@
       "rel": "importa"
     },
     {
+      "from": "lib/channel-permissions.ts",
+      "to": "../shared/channel-permissions.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/channel-pins.test.ts",
       "to": "lib/channel-pins.ts",
       "rel": "importa"
@@ -37828,6 +37945,16 @@
       "rel": "importa"
     },
     {
+      "from": "lib/message-withdrawal.test.ts",
+      "to": "lib/message-withdrawal.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/message-withdrawal.ts",
+      "to": "../shared/wire.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/model-choices.test.ts",
       "to": "lib/model-choices.ts",
       "rel": "importa"
@@ -39293,6 +39420,11 @@
       "rel": "importa"
     },
     {
+      "from": "lib/trial-transitions.test.ts",
+      "to": "lib/trial-transitions.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/tts/index.test.ts",
       "to": "../server/tts/speech-text.ts",
       "rel": "importa"
@@ -40198,6 +40330,16 @@
       "rel": "importa"
     },
     {
+      "from": "state/channel-presence.test.ts",
+      "to": "state/channel-presence.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "state/channel-presence.ts",
+      "to": "state/api.ts",
+      "rel": "importa"
+    },
+    {
       "from": "state/chat-error.test.ts",
       "to": "state/chat-error.ts",
       "rel": "importa"
@@ -40795,6 +40937,11 @@
     {
       "from": "state/team-roles.ts",
       "to": "state/api.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "state/team-roles.ts",
+      "to": "state/channel-presence.ts",
       "rel": "importa"
     },
     {

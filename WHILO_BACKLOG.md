@@ -5,14 +5,13 @@ State of the port is in `WHILO_PROGRESS.md`.
 
 ## P0 — correctness of what is already shipped
 
-### 1. Enforce `channelOverrides` on the server read path
-`lib/channel-permissions.ts` resolves a verdict per person and is fully tested, and `ChannelAccessPage`
-writes overrides through `PUT` on the group. Nothing on the server reads them back to filter a thread.
+### ~~1. Enforce `channelOverrides` on the server read path~~ — done (`43d0c6a`, `08c7885`)
+The resolver lives in `shared/channel-override.ts` + `server/channel-access-guard.ts`, which refuses a denied send
+(403) and now a denied read, and the channel wire carries `callerKeys` so the client
+hides the composer (`RoomComposer` `blocked`/`noRead`) and the transcript (`RoomReadBlocked`).
 
-- `server/`: when a member loads a thread, compute their verdict from `group.channelOverrides` +
-  their role ids and drop messages in categories they cannot `read`.
-- Return the verdict alongside the thread so the client can hide the composer instead of failing on send.
-- Tests: a denied member sees no messages from that category; an allowed one does; `administrator` bypasses.
+`read` is a full key: base for everyone, overridable per role/person, an owner keeps it. A `deny` on `read`
+closes the transcript instead of returning an empty conversation.
 
 ### ~~2. Presence directory~~ — done (`89d511c`)
 `shared/presence-directory.ts` + `GET /api/presence/channel/:id`, gated by channel visibility; read by
