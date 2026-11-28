@@ -1,4 +1,4 @@
-export function DiscordIcon({ size = 18, className }: { size?: number; className?: string }) {
+export function DiscordIcon({ size = 16, className }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
