@@ -1,7 +1,7 @@
 # Whilo — progress of the agentes-chat port
 
 Status of the Discord-shaped surfaces ported into this app. Every row below is code in `src/`, not a plan.
-Updated at commit `f4108be`.
+Updated at commit `5b32435`.
 
 ## What is ported and wired
 
@@ -20,6 +20,10 @@ Updated at commit `f4108be`.
 | Task from a message | `lib/task-from-message.ts` | message menu → new group task | 20 |
 | Inbox source filter | `components/inbox/inbox-view.ts` | Inbox source chips | 9 |
 | Commercial funnel events | `lib/funnel-events.ts` | usage meter, price pages, cancel plan | 15 |
+| Presence directory | `shared/presence-directory.ts`, `server/routes/presence.ts` | `GET /api/presence/channel/:id` → `RoomMembersColumn` | 42 |
+| Message withdraw + history | `lib/message-withdrawal.ts` | message menu → withdraw; tombstone in `GroupView` / `ChatView` | 22 + 26 route |
+| Seat expansion event | `lib/funnel-events.ts` `seatsAdded` | `PeopleSection` invite | in 15 |
+| Trial transitions | `lib/trial-transitions.ts` | `useCloudPlanSnapshot` | 10 |
 
 Also ported alongside the port work, not from the reference: `lib/funnel-events.ts` instrumentation of the
 upgrade ladder, the trial notice, the cancel survey, and both price pages.
@@ -32,16 +36,18 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 - **Unread / mentions**: `lib/unread-divider.ts`, `lib/mentions.ts`, `lib/bot-unread.ts`,
   `lib/shown-chat-unread.ts` (via `hooks/use-read-shown-chat.ts`).
 - **Pins**: `components/ChannelPins.tsx`.
+- **Categories + reorder**: `Sidebar.tsx` sections (pinned/channels/bot-chats/bots), `lib/sidebar-layout.ts`,
+  `lib/sidebar-bot-drop.ts`, `lib/pinned-circle-order.ts`.
+- **Messages surface**: `MessagesPage.tsx` with `PhonePairingQr`, `PairedPhones`, `ServerPairingCard`.
 
 ## Known gaps
 
-1. **Server has no presence directory.** `presence-client` posts, but nothing exposes who else is online to a
-   channel member. Presence shows local turns only.
-2. **`channelOverrides` is validated but not enforced on read.** The permission resolver in `lib/channel-permissions.ts`
-   is correct and tested; the server does not yet filter a thread's messages by the resolved verdict.
-3. **No seat/plan-quantity event.** `seat_expansion` is absent from the funnel inventory.
-4. **`trial_started` / `trial_converted`** exist only as `app_snapshot.cloud_trial` booleans.
+1. **`channelOverrides` is not enforced on read.** `post` is now refused on both send paths and the client hides
+   the composer when `callerKeys.post` is false, but a reader can still see messages in a category they cannot
+   `read`. There is no `read` key in the resolver's vocabulary, so closing this needs a new key, not a filter.
+2. **Group message routes have no route-level test.** `channels.ts` pulls dozens of deps; the withdrawal
+   predicate is covered in `lib/message-withdrawal.ts` and the bot-chat route in `bot-messages.test.ts`.
 
 ## Next
 
-Enforce `channelOverrides` on the server read path (gap 2), then add the presence directory (gap 1).
+Add a `read` channel key and filter thread loads by it (gap 1). Then a `channels.ts` test harness.

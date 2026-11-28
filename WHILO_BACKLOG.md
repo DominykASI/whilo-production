@@ -14,35 +14,33 @@ writes overrides through `PUT` on the group. Nothing on the server reads them ba
 - Return the verdict alongside the thread so the client can hide the composer instead of failing on send.
 - Tests: a denied member sees no messages from that category; an allowed one does; `administrator` bypasses.
 
-### 2. Presence directory
-`hooks/use-presence.ts` posts `POST /api/presence/active`; no route tells a member who else is online.
-
-- `server/routes/presence.ts`: keep last-seen per member key, expose `GET /api/presence/channel/:groupId`.
-- Expire after 2× `PRESENCE_MIN_INTERVAL_MS`.
-- Feed `RoomMembersColumn` so the role groups show real online dots rather than local turns.
-- Tests: fresh ping counts, stale ping expires, a member never sees a channel they cannot access.
+### ~~2. Presence directory~~ — done (`89d511c`)
+`shared/presence-directory.ts` + `GET /api/presence/channel/:id`, gated by channel visibility; read by
+`state/channel-presence.ts` and fed into `RoomMembersColumn`. 42 tests over the directory, route, and hook.
 
 ## P1 — commercial
 
-### 3. `seat_expansion` event
-`ManageMembersPanel` already emits `room_members_changed {members, added, removed}`. Add a plan-quantity
-event so seat growth is measurable against MRR, through `lib/funnel-events.ts`.
+### ~~3. `seat_expansion` event~~ — done (`6943e29`)
+`PeopleSection` says `seats_added` on an invite that was not already on the list.
 
-### 4. `trial_started` / `trial_converted` / `trial_ended`
-Trial state exists in `lib/cloud-plan.ts` (`trialRunning`, `CloudTrialView`). Emit transitions once per
-state change, keyed on `resetsAt` so a restart does not double-count.
+### ~~4. `trial_started` / `trial_converted` / `trial_ended`~~ — done (`6943e29`)
+`lib/trial-transitions.ts` says each transition once, keyed on the trial's `endsAt`, from
+`useCloudPlanSnapshot`. 10 tests.
 
 ## P2 — deeper Discord parity
 
-### 5. Message editing and deletion, with history
-Reference has edit history; Whilo has neither edit nor delete on a sent message.
+### ~~5. Message withdraw, with history~~ — done (`5b32435`)
+Edit already existed. Withdraw is now a tombstone: the words leave storage, the row stays in the tree so
+replies never dangle, and `editHistory` / `deletedAt` are on the wire. Routes for bot chats and channels;
+`mayWithdraw` hides the action on rows that cannot be taken back. 26 route tests + 22 lib tests.
 
-### 6. Channel categories
-Group channels into collapsible categories in the sidebar. Purely client-side against the existing
-group list — no server change needed.
+### ~~6. Channel categories~~ — already shipped
+`Sidebar.tsx` groups into pinned/channels/bot-chats/bots with `sidebar.section.*` labels and a move-to
+menu. Nothing to port.
 
-### 7. Drag-to-reorder channels
-Persist an `order` on the group, following the `sidebar-sections` pattern.
+### ~~7. Drag-to-reorder channels~~ — already shipped
+`lib/sidebar-layout.ts` + `lib/sidebar-bot-drop.ts` persist placement; `lib/pinned-circle-order.ts`
+orders the pinned circle. Nothing to port.
 
 ## Do not rebuild
 
