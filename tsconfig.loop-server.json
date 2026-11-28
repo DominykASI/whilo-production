@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "types": ["vite/client", "node"],
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] },
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsc-loop2.tsbuildinfo"
+  },
+  "include": [
+    "server/channel-access-guard.ts",
+    "server/channel-access-guard.test.ts",
+    "server/channel-authority.ts",
+    "server/routes/channels.ts",
+    "shared/channel-permissions.ts",
+    "shared/channel-override.ts"
+  ]
+}

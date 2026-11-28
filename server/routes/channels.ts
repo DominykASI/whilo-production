@@ -17,6 +17,8 @@ import { cancelledChatFollowup } from "../message-db.ts";
 import { messageTextRefusal } from "../message-text.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { promptWithReply, type PersonName } from "../replies.ts";
+import { channelRefusal } from "../channel-access-guard.ts";
+import type { MemberAuthority } from "../channel-authority.ts";
 import { clientGroupPatchViolation, requestSource, type RequestAuth } from "../request-auth.ts";
 import type { RoomContextTracker } from "../room-context.ts";
 import { parseConversationTurnTimeout } from "../room-turn-timeout.ts";
@@ -96,6 +98,8 @@ export interface ChannelRouteDeps {
   revokeInternalCapabilitiesForThread(threadId: string): void;
   stagedSkillCleanupsForThread(threadId: string): Array<{ botId: string; stagedId: string }>;
   rejectDeletedThreadSkillStages(cleanups: Array<{ botId: string; stagedId: string }>): void;
+  /** The caller's standing in the workspace, from which a channel's exceptions are resolved. */
+  memberAuthority(auth: RequestAuth): MemberAuthority;
 }
 
 const createGroupTaskRequestSchema = z.object({ title: z.string().optional() });
@@ -107,7 +111,7 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
     groupWithThread, updateChannel, groupIsWorking, groupThreadIsWorking, readCursor, pageSize, messagePage,
     resolveReplyTarget, runningTurnInstance, startGroupTurn, engineSteersImages, applyRoomHoldsFromMessage, cancelGroupTurnOperations,
     drainQueuedChannelSends, clearTurnDigestState, closeOpenApprovals, revokeInternalCapabilitiesForThread,
-    stagedSkillCleanupsForThread, rejectDeletedThreadSkillStages,
+    stagedSkillCleanupsForThread, rejectDeletedThreadSkillStages, memberAuthority,
   } = deps;
   const DESKTOP_MANAGED = deps.desktopManaged;
   const deleteRefusal = (auth: RequestAuth, groupId: string, threadId: string): { status: 403 | 404 | 409; error: string } | null => {
@@ -323,6 +327,8 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!text) return json(res, 400, { error: "text required" });
       const group = store.group(m[1]);
       if (!group) return json(res, 404, { error: "no such group" });
+      const refused = channelRefusal(group, memberAuthority(auth), "post");
+      if (refused) return json(res, refused.status, { error: refused.error });
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") {
         return json(res, 400, { error: "mode must be chat or goal" });
       }
