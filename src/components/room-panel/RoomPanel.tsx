@@ -17,12 +17,14 @@ import { RoomWorkingFolder, roomWorkingFolder } from "../RoomWorkingFolder";
 import { buttonCls, Card, ColRow, NavRow, PageHeader, roundButtonCls, rowCls, RowText } from "../bot-panel/rows";
 import { sidePanelCls } from "../bot-panel/side-panel";
 import { ResponderPage } from "./ResponderPage";
+import { RoomMembersColumn } from "./RoomMembersColumn";
 
-type RoomPage = "responder" | "folder";
+type RoomPage = "responder" | "folder" | "members-column";
 
 const PAGES: Record<RoomPage, { title: LocaleKey; intro: LocaleKey }> = {
   responder: { title: "room.panel.whoResponds", intro: "room.panel.responder.intro" },
   folder: { title: "room.folder.title", intro: "room.folder.detail" },
+  "members-column": { title: "room.panel.members", intro: "room.panel.members.intro" },
 };
 
 function RoomHero({ group, members }: { group: Group; members: Bot[] }) {
@@ -216,6 +218,13 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
                   value={String(members.length)}
                   onClick={() => setMembersOpen(true)}
                 />
+                <NavRow
+                  data-panel-page="members-column"
+                  icon={Users}
+                  title={t("room.panel.membersByRole")}
+                  value={String(members.length)}
+                  onClick={() => openPage("members-column")}
+                />
               </Card>
             </>
           ) : (
@@ -223,7 +232,7 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
               <span id="room-panel-title" className="sr-only">{group.name}</span>
               <PageHeader back={group.name} title={t(PAGES[page].title)} intro={t(PAGES[page].intro)} onBack={back} />
               <div className="mt-4 flex flex-col gap-3">
-                {page === "responder" ? <ResponderPage group={group} members={members} /> : <RoomWorkingFolder group={group} heading={false} />}
+                {page === "responder" ? <ResponderPage group={group} members={members} /> : page === "members-column" ? <RoomMembersColumn bots={members} roles={[]} /> : <RoomWorkingFolder group={group} heading={false} />}
               </div>
             </div>
           )}
