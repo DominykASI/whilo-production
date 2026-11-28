@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TASK_TITLE_CHARS, canStartTask, taskSeedFrom, taskTitleFrom } from "@/lib/task-from-message";
+import { TASK_TITLE_CHARS, canStartTask, taskRangeFor, taskSeedFrom, taskSeedFromRange, taskTitleFrom } from "@/lib/task-from-message";
 import type { Message } from "@/state/store";
 
 const msg = (text: string, extra: Partial<Message> = {}): Message => ({ id: "m1", role: "user", text, at: 1, ...extra } as Message);
@@ -68,5 +68,48 @@ describe("canStartTask", () => {
 
   it("refuses when the channel is remote-controlled", () => {
     expect(canStartTask(msg("hello"), { dm: false, remote: true })).toBe(false);
+  });
+});
+describe("taskRangeFor", () => {
+  const at = (minutes: number) => Date.parse("2026-11-28T10:00:00Z") + minutes * 60_000;
+  const msg = (id: string, minutes: number, text = "hi") => ({ id, at: at(minutes), text, role: "user", kind: "text" }) as never;
+
+  it("carries the clicked message and the conversation that follows it", () => {
+    const list = [msg("a", 0), msg("b", 5), msg("c", 9)];
+    expect(taskRangeFor(list, "a")).toEqual(["a", "b", "c"]);
+  });
+
+  it("stops at a long pause", () => {
+    const list = [msg("a", 0), msg("b", 5), msg("c", 40)];
+    expect(taskRangeFor(list, "a")).toEqual(["a", "b"]);
+  });
+
+  it("falls back to the clicked message when it is not in the list", () => {
+    expect(taskRangeFor([msg("a", 0)], "zzz")).toEqual(["zzz"]);
+  });
+});
+
+describe("taskSeedFromRange", () => {
+  const message = (id: string, text: string, role: "user" | "bot" = "user") => ({ id, text, role }) as never;
+
+  it("attributes every message in the range, in order", () => {
+    const seed = taskSeedFromRange(
+      [message("a", "first"), message("b", "second", "bot")],
+      { ids: ["a", "b"] },
+      (m) => (m.role === "user" ? "You" : "Nova"),
+    );
+    expect(seed).toContain("**You** — first");
+    expect(seed).toContain("**Nova** — second");
+    expect(seed.indexOf("first")).toBeLessThan(seed.indexOf("second"));
+  });
+
+  it("keeps only the included rows", () => {
+    const seed = taskSeedFromRange([message("a", "kept"), message("b", "dropped")], { ids: ["a"] }, () => "You");
+    expect(seed).toContain("kept");
+    expect(seed).not.toContain("dropped");
+  });
+
+  it("is empty when nothing in the range says anything", () => {
+    expect(taskSeedFromRange([message("a", "  ")], { ids: ["a"] }, () => "You")).toBe("");
   });
 });

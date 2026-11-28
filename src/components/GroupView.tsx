@@ -40,7 +40,7 @@ import { CopyButton, MESSAGE_ROW, MessageActions, messageActionClass, ReplyActio
 import { ReactAction, ReactionChips, useCanReact } from "./Reactions";
 import { ClusterLabel } from "./RoomClusterLabel";
 import { roomPin, useBotMessageMenu, userMessageMenu } from "./message-menu";
-import { canStartTask, taskSeedFrom, taskTitleFrom } from "@/lib/task-from-message";
+import { canStartTask, taskRangeFor, taskSeedFrom, taskSeedFromRange, taskTitleFrom } from "@/lib/task-from-message";
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
 import { SpeakButton } from "./SpeakButton";
 import { useSpeech } from "@/lib/tts/useSpeech";
@@ -177,8 +177,13 @@ function RoomTextMessage({
   const task = startable ? {
     hint: t("chat.startTaskHint"),
     onStart: () => {
-      const author = user ? t("chat.you") : speaker || t("chat.aTeammate");
-      dispatch({ type: "startTaskFromMessage", groupId: group.id, title: taskTitleFrom(m), seed: taskSeedFrom(m, author) });
+      const authorOf = (candidate: typeof m) =>
+        candidate.role === "user" ? t("chat.you") : (members.find((member) => member.id === candidate.from?.botId)?.name ?? speaker ?? t("chat.aTeammate"));
+      const ids = taskRangeFor(group.messages, m.id);
+      const seed = ids.length > 1
+        ? taskSeedFromRange(group.messages, { ids }, authorOf)
+        : taskSeedFrom(m, authorOf(m));
+      dispatch({ type: "startTaskFromMessage", groupId: group.id, title: taskTitleFrom(m), seed });
     },
   } : undefined;
   const botMenu = useBotMessageMenu({

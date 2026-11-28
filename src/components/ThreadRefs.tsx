@@ -6,6 +6,7 @@ import { useShowThreads } from "@/lib/thread-preferences";
 import { useStoreRef } from "@/state/store-ref";
 import { t } from "@/lib/i18n";
 import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
+import { resolveChannelRef, splitChannelRefs } from "@/lib/channel-refs";
 
 export interface ThreadRefsValue {
   threads: ThreadRefCandidate[];
@@ -130,14 +131,51 @@ export function ThreadRefText({ text, peers, everyone = false }: {
 }) {
   const { threads, currentBotId } = useThreadRefs();
   const spans = useMemo(() => splitThreadRefsForDisplay(text, threads, currentBotId), [text, threads, currentBotId]);
-  const plain = (run: string, key: number) =>
-    peers ? <MentionText key={key} text={run} peers={peers} everyone={everyone} /> : <Fragment key={key}>{run}</Fragment>;
+  const plain = (run: string, key: number) => (
+    <ChannelRefRun key={key} text={run} peers={peers} everyone={everyone} />
+  );
   if (!spans.some((span) => span.ref)) return plain(text, 0);
   return (
     <>
       {spans.map((span, index) => (span.ref
         ? <ThreadLink key={index} target={span.ref} ambiguous={span.ref.ambiguous}>{span.text}</ThreadLink>
         : plain(span.text, index)))}
+    </>
+  );
+}
+
+/**
+ * A run of ordinary text: its `#channel` references become links that open that channel, the rest keeps its
+ * mentions. Only a channel the reader can see becomes a link; a name that matches nothing stays plain words.
+ */
+function ChannelRefRun({ text, peers, everyone }: { text: string; peers?: readonly MentionPeer[]; everyone?: boolean }) {
+  const { state, dispatch } = useStore();
+  const channels = useMemo(
+    () => state.groups.filter((group) => !group.dm).map((group) => ({ id: group.id, name: group.name })),
+    [state.groups],
+  );
+  const parts = useMemo(() => splitChannelRefs(text), [text]);
+  const plainText = (run: string, key: number) =>
+    peers ? <MentionText key={key} text={run} peers={peers} everyone={everyone} /> : <Fragment key={key}>{run}</Fragment>;
+  if (!parts.some((part) => part.name)) return plainText(text, 0);
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (!part.name) return plainText(part.text, index);
+        const hit = resolveChannelRef(part.name, undefined, channels);
+        if (!hit) return plainText(part.text, index);
+        return (
+          <button
+            key={index}
+            type="button"
+            className="inline font-medium text-[var(--accent)] hover:underline"
+            data-channel-ref={hit.id}
+            onClick={() => dispatch({ type: "select", id: hit.id })}
+          >
+            {part.text}
+          </button>
+        );
+      })}
     </>
   );
 }
