@@ -43,6 +43,8 @@ import { ReactAction, ReactionChips, useCanReact } from "./Reactions";
 import { ClusterLabel } from "./RoomClusterLabel";
 import { roomPin, useBotMessageMenu, userMessageMenu } from "./message-menu";
 import { canStartTask, taskRangeFor, taskSeedFrom, taskSeedFromRange, taskTitleFrom } from "@/lib/task-from-message";
+import { messageLink } from "@/lib/message-permalink";
+import { copyText } from "@/lib/copy-text";
 import { RawMarkdownView, RawToggleAction } from "./RawMarkdownToggle";
 import { SpeakButton } from "./SpeakButton";
 import { useSpeech } from "@/lib/tts/useSpeech";
@@ -193,6 +195,9 @@ function RoomTextMessage({
       dispatch({ type: "startTaskFromMessage", groupId: group.id, title: taskTitleFrom(m), seed });
     },
   } : undefined;
+  const link = group.threadId
+    ? { copy: () => { void copyText(messageLink({ groupId: group.id, threadId: group.threadId, messageId: m.id })); } }
+    : undefined;
   const botMenu = useBotMessageMenu({
     text: botText,
     botId: speakerBot?.id,
@@ -205,6 +210,7 @@ function RoomTextMessage({
     onToggleRaw: () => setViewRaw((raw) => !raw),
     pin,
     task,
+    link,
   });
   const replyGroup = useMemo(() => !user && botText.trim() ? replyAttachmentGroup(botText, m.attachments) : null, [user, botText, m.attachments]);
   const blocks = useMemo(() => simple && !user && !viewRaw && botText.trim() ? splitReplyBlocks(botText) : null, [simple, user, viewRaw, botText]);
@@ -223,7 +229,7 @@ function RoomTextMessage({
       {speaker && <div className="mb-0.5 px-1 text-[12px] font-medium text-ink-secondary">{speaker}</div>}
       <div className={cn("flex w-full items-end gap-1.5", user ? "justify-end" : "justify-start")}>
         {user && (
-          <MessageActions side="user" menu={userMessageMenu({ messageId: m.id, onWithdraw: withdraw, pin, task })}>
+          <MessageActions side="user" menu={userMessageMenu({ messageId: m.id, onWithdraw: withdraw, pin, task, link })}>
             <ReplyAction onReply={() => onReply(m)} />
             {Boolean(display.trim()) && <CopyButton text={display} className={messageActionClass} />}
           </MessageActions>

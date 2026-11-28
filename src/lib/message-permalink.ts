@@ -68,3 +68,27 @@ export function parseMessageLink(input: string): MessagePermalink | null {
 export function sameMessage(a: MessagePermalink, b: MessagePermalink): boolean {
   return a.groupId === b.groupId && a.threadId === b.threadId && a.messageId === b.messageId;
 }
+
+const MESSAGE_KEYS = [GROUP_KEY, THREAD_KEY, MESSAGE_KEY];
+
+/**
+ * A message link in the address bar, consumed: returns the target and the address with the three keys stripped, so a
+ * reload does not reopen it. Null when the address carries no message link. Only the fragment is read, so an unrelated
+ * `?query` a page sets for its own use is left alone.
+ */
+export function takeMessageLink(href: string): { permalink: MessagePermalink; rest: string } | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  const params = new URLSearchParams(url.hash.slice(1));
+  if (!MESSAGE_KEYS.some((key) => params.has(key))) return null;
+  const permalink = parseMessageLink(url.hash);
+  if (!permalink) return null;
+  for (const key of MESSAGE_KEYS) params.delete(key);
+  const fragment = params.toString();
+  url.hash = fragment ? `#${fragment}` : "";
+  return { permalink, rest: `${url.pathname}${url.search}${url.hash}` };
+}

@@ -66,6 +66,7 @@ import { botCycleStep, shouldOpenKeyboardShortcuts } from "@/lib/keyboard-shortc
 import { effectiveLanguage, useLanguageChoice, usePageLanguage } from "@/lib/language-preference";
 import { botUnreadCount, showBrowserUnread } from "@/lib/bot-unread";
 import { phonePairingSettingsAction, takePhonePairingRequest } from "@/lib/phone-pairing"; import { takeConnectRequest } from "@/lib/connect-link";
+import { takeMessageLink } from "@/lib/message-permalink";
 import { useDesktopNotificationOpens, useExternalChatLinks } from "@/hooks/use-external-chat-links";
 import { useUsageSnapshot } from "@/hooks/use-usage-snapshot";
 import { useReadShownChatOnFocus } from "@/hooks/use-read-shown-chat";
@@ -134,6 +135,17 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     url.searchParams.delete("api");
     window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
     dispatch({ type: "openCloudAdd", source: "app_pages" });
+  }, [dispatch]);
+  useEffect(() => {
+    // "Copy link to message" builds `/app#group=…&thread=…&message=…`. Following one opens that channel, switches to its
+    // thread, and scrolls to the row; the fragment is then cleared so a reload does not reopen it.
+    const taken = takeMessageLink(window.location.href);
+    if (!taken) return;
+    window.history.replaceState(null, "", taken.rest);
+    const { groupId, threadId, messageId } = taken.permalink;
+    dispatch({ type: "select", id: groupId });
+    dispatch({ type: "switchGroupTask", groupId, threadId });
+    dispatch({ type: "focusMessage", threadId, messageId });
   }, [dispatch]);
   useEffect(() => {
     const rest = takePhonePairingRequest(window.location.href);

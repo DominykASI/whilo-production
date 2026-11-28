@@ -2516,6 +2516,8 @@
   "inspector.run.response": "Response recorded",
   "chat.copyMessage": "Copy message",
   "chat.copyMessageId": "Copy message ID",
+  "chat.copyMessageLink": "Copy link to message",
+  "chat.copyMessageLinkHint": "Copy a link that opens this channel scrolled to the message",
   "chat.copyMessageDone": "Copied",
   "chat.copyMessageFailed": "Copy failed",
   "chat.showRawMarkdown": "Show raw markdown",
@@ -10185,5 +10187,5 @@
   "settings.noticeCategories.routines.title": "Routines",
   "settings.noticeCategories.routines.subtitle": "A routine failed or was deferred.",
   "settings.noticeCategories.spend.title": "Spend warnings",
-  "settings.noticeCategories.spend.subtitle": "This workspace crossed a spend warning or reached its cap."
+  "settings.noticeCategories.spend.subtitle": "Your installation crossed a spend warning or reached its cap."
 }

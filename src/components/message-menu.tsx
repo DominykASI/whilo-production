@@ -1,4 +1,4 @@
-import { Code, Copy, Eye, ListTodo, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "lucide-react";
+import { Code, Copy, Eye, Link, ListTodo, Pencil, Pin, PinOff, RefreshCw, Square, Trash2, Volume2 } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { togglePin } from "@/lib/channel-pins";
@@ -8,10 +8,17 @@ import { useSpeakAction } from "@/components/SpeakButton";
 
 export type PinAction = { pinned: boolean; onToggle: () => void; hint?: string };
 export type TaskAction = { onStart: () => void; hint?: string };
+export type LinkAction = { copy: () => void };
 
 function taskItem(task: TaskAction | undefined): MessageMenuItem[] {
   if (!task) return [];
   return [{ key: "start-task", icon: <ListTodo {...ACTION_ICON} />, label: t("chat.startTaskFromMessage"), title: task.hint ?? t("chat.startTaskHint"), onSelect: task.onStart, idleOnly: true }];
+}
+
+/** "Copy link to message" — a deep link that reopens this channel scrolled to this row. */
+function linkItem(link: LinkAction | undefined): MessageMenuItem[] {
+  if (!link) return [];
+  return [{ key: "copy-link", icon: <Link {...ACTION_ICON} />, label: t("chat.copyMessageLink"), title: t("chat.copyMessageLinkHint"), onSelect: link.copy }];
 }
 
 export function roomPin(group: Group, message: Message, dispatch: ReturnType<typeof useStore>["dispatch"]): PinAction | undefined {
@@ -56,6 +63,7 @@ export function useBotMessageMenu({
   onRegenerate,
   pin,
   task,
+  link,
 }: {
   text: string;
   botId?: string;
@@ -69,6 +77,7 @@ export function useBotMessageMenu({
   onRegenerate?: () => void;
   pin?: PinAction;
   task?: TaskAction;
+  link?: LinkAction;
 }): MessageMenuItem[] {
   const speak = useSpeakAction({ text, botId, messageId, voiceId, tts, localVoice });
   const items: MessageMenuItem[] = [];
@@ -91,16 +100,17 @@ export function useBotMessageMenu({
     });
   }
   if (onRegenerate) items.push({ key: "regenerate", icon: <RefreshCw {...ACTION_ICON} />, label: t("chat.regenerate"), onSelect: onRegenerate });
-  items.push(...pinItem(pin), ...taskItem(task), idItem(messageId));
+  items.push(...pinItem(pin), ...taskItem(task), ...linkItem(link), idItem(messageId));
   return items;
 }
 
-export function userMessageMenu({ messageId, onEdit, onWithdraw, pin, task }: { messageId: string; onEdit?: () => void; onWithdraw?: () => void; pin?: PinAction; task?: TaskAction }): MessageMenuItem[] {
+export function userMessageMenu({ messageId, onEdit, onWithdraw, pin, task, link }: { messageId: string; onEdit?: () => void; onWithdraw?: () => void; pin?: PinAction; task?: TaskAction; link?: LinkAction }): MessageMenuItem[] {
   return [
     ...(onEdit ? [{ key: "edit", icon: <Pencil {...ACTION_ICON} />, label: t("chat.editMessage"), onSelect: onEdit, idleOnly: true }] : []),
     ...(onWithdraw ? [{ key: "withdraw", icon: <Trash2 {...ACTION_ICON} />, label: t("chat.withdrawMessage"), onSelect: onWithdraw, idleOnly: true }] : []),
     ...pinItem(pin),
     ...taskItem(task),
+    ...linkItem(link),
     idItem(messageId),
   ];
 }

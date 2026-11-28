@@ -2386,6 +2386,8 @@
   "inspector.run.response": "Resposta registrada",
   "chat.copyMessage": "Copiar mensagem",
   "chat.copyMessageId": "Copiar ID da mensagem",
+  "chat.copyMessageLink": "Copiar link da mensagem",
+  "chat.copyMessageLinkHint": "Copia um link que abre este canal rolado até a mensagem",
   "chat.copyMessageDone": "Copiado",
   "chat.copyMessageFailed": "Não foi possível copiar",
   "chat.showRawMarkdown": "Mostrar o markdown bruto",

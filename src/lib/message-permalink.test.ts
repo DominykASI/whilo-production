@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { messageLink, parseMessageLink, sameMessage, type MessagePermalink } from "@/lib/message-permalink";
+import { messageLink, parseMessageLink, sameMessage, takeMessageLink, type MessagePermalink } from "@/lib/message-permalink";
 
 const ids: MessagePermalink = { groupId: "g1", threadId: "t1", messageId: "m1" };
 
@@ -88,5 +88,41 @@ describe("round trip", () => {
 
   it("keeps ids with /, &, #, =, spaces and unicode unchanged", () => {
     for (const permalink of nasty) expect(parseMessageLink(messageLink(permalink))).toEqual(permalink);
+  });
+});
+
+describe("takeMessageLink", () => {
+  it("reads the link and clears the three keys from the address", () => {
+    expect(takeMessageLink("https://host/app#group=g1&thread=t1&message=m1")).toEqual({ permalink: ids, rest: "/app" });
+  });
+
+  it("keeps an unrelated fragment key", () => {
+    expect(takeMessageLink("https://host/app#group=g1&thread=t1&message=m1&tab=files")).toEqual({
+      permalink: ids,
+      rest: "/app#tab=files",
+    });
+  });
+
+  it("leaves the query string alone", () => {
+    expect(takeMessageLink("https://host/app?signup=1#group=g1&thread=t1&message=m1")).toMatchObject({ rest: "/app?signup=1" });
+  });
+
+  it("is null when the address carries no message link", () => {
+    expect(takeMessageLink("https://host/app")).toBeNull();
+    expect(takeMessageLink("https://host/app?signup=1")).toBeNull();
+    expect(takeMessageLink("https://host/app#group=g1&thread=t1")).toBeNull();
+  });
+
+  it("is null when the percent encoding is malformed", () => {
+    expect(takeMessageLink("https://host/app#group=g1&thread=t1&message=100%")).toBeNull();
+  });
+
+  it("is null for an address that cannot be parsed", () => {
+    expect(takeMessageLink("::::not a url")).toBeNull();
+  });
+
+  it("round-trips the link messageLink builds", () => {
+    const taken = takeMessageLink(`https://host${messageLink({ groupId: "a/b", threadId: "x&y", messageId: "#1" })}`);
+    expect(taken?.permalink).toEqual({ groupId: "a/b", threadId: "x&y", messageId: "#1" });
   });
 });
