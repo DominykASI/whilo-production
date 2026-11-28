@@ -1,0 +1,125 @@
+// Leaving a channel, and the archive of everything left. This is the channel menu's leave flow plus the archived
+// list, built over `src/lib/channel-lifecycle.ts` — the same rules the reference uses: a room anyone may rejoin
+// leaves with an undo window, one they cannot get back into asks first, and the archive is searchable and
+// restorable. What is shown is exactly what `leaveKindFor` and `restorableArchived` would decide.
+
+import { useMemo, useState } from "react";
+import { ArchiveRestore, LogOut, Search } from "lucide-react";
+
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import {
+  canUndoLeave,
+  leaveKindFor,
+  restorableArchived,
+  undoWindowLabel,
+  type ArchivedItem,
+} from "@/lib/channel-lifecycle";
+import { useStore, type Group } from "@/state/store";
+import { buttonCls, Card, RowText } from "../bot-panel/rows";
+
+/** Every archived task, as the archive list reads it: one row per thread the person put away. */
+function archivedRows(groups: readonly Group[]): ArchivedItem[] {
+  const rows: ArchivedItem[] = [];
+  for (const group of groups) {
+    for (const task of group.tasks ?? []) {
+      if (task.archivedAt === null || task.archivedAt === undefined) continue;
+      rows.push({ groupId: group.id, name: task.title, archivedAt: task.archivedAt });
+    }
+  }
+  return rows;
+}
+
+export function ChannelLifecyclePage({ group }: { group: Group }) {
+  const { state, dispatch } = useStore();
+  const [query, setQuery] = useState("");
+  const [leavingAt, setLeavingAt] = useState<number | null>(null);
+
+  const kind = leaveKindFor({ accessMode: group.accessMode ?? "public", isMember: true });
+  const archived = useMemo(() => restorableArchived(archivedRows(state.groups), query), [state.groups, query]);
+  const canUndo = leavingAt !== null && canUndoLeave({ at: leavingAt }, Date.now());
+
+  const leave = () => {
+    if (kind === "immediate") return;
+    if (kind === "undo") {
+      setLeavingAt(Date.now());
+      dispatch({ type: "deleteGroup", groupId: group.id });
+    }
+  };
+
+  return (
+    <div data-channel-lifecycle className="flex flex-col gap-3">
+      <Card>
+        <div className="flex items-center gap-2 px-3.5 py-2.5">
+          <LogOut size={15} className="text-ink-secondary" />
+          <RowText title={t("channelLifecycle.leave")} hint={t(`channelLifecycle.leave.${kind}`)} />
+        </div>
+        <div className="px-3.5 pb-3">
+          <button
+            type="button"
+            data-channel-leave
+            disabled={kind === "immediate"}
+            onClick={leave}
+            className={cn(buttonCls, "w-full justify-center text-red-600 disabled:opacity-50")}
+          >
+            {t("channelLifecycle.leave.action")}
+          </button>
+          {kind === "undo" && (
+            <p className="mt-1.5 text-center text-[11px] text-ink-secondary">
+              {t("channelLifecycle.leave.undoHint", { seconds: undoWindowLabel() })}
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {canUndo && (
+        <div data-channel-leave-undo className="rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-[12px] text-ink">
+          {t("channelLifecycle.leave.undoAvailable")}
+        </div>
+      )}
+
+      <Card>
+        <div className="flex items-center gap-2 px-3.5 py-2.5">
+          <ArchiveRestore size={15} className="text-ink-secondary" />
+          <RowText title={t("channelLifecycle.archive")} hint={t("channelLifecycle.archive.hint")} />
+        </div>
+        <div className="relative px-3.5 pb-1.5">
+          <Search size={13} className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 text-ink-secondary" />
+          <input
+            data-channel-archive-search
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t("channelLifecycle.archive.search")}
+            className="w-full rounded-lg bg-black/[0.04] py-1.5 pl-7 pr-2.5 text-[12px] text-ink outline-none placeholder:text-ink-secondary dark:bg-white/[0.06]"
+          />
+        </div>
+        <div data-channel-archive-list className="flex flex-col px-3.5 pb-2">
+          {archived.length === 0 ? (
+            <p className="py-2 text-[12px] text-ink-secondary">{t("channelLifecycle.archive.empty")}</p>
+          ) : (
+            archived.map((item) => (
+              <div key={`${item.groupId}:${item.name}:${item.archivedAt}`} className="flex items-center justify-between gap-2 border-t border-ink/5 py-2 first:border-t-0">
+                <span className="min-w-0 truncate text-[12px] text-ink">{item.name}</span>
+                <button
+                  type="button"
+                  data-channel-restore={item.groupId}
+                  onClick={() =>
+                    dispatch({
+                      type: "archiveGroupTask",
+                      groupId: item.groupId,
+                      threadId: (state.groups.find((g) => g.id === item.groupId)?.tasks ?? []).find((task) => task.title === item.name && task.archivedAt === item.archivedAt)?.threadId ?? "",
+                      archivedAt: null,
+                    })
+                  }
+                  className="shrink-0 text-[11px] font-medium text-blue-600"
+                >
+                  {t("channelLifecycle.archive.restore")}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}

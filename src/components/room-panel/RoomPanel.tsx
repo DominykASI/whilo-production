@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, FileText, Folder, MessagesSquare, ShieldCheck, Users, X } from "lucide-react";
+import { ChevronRight, FileText, Folder, LogOut, MessagesSquare, ShieldCheck, Users, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -20,15 +20,17 @@ import { sidePanelCls } from "../bot-panel/side-panel";
 import { ResponderPage } from "./ResponderPage";
 import { RoomMembersColumn } from "./RoomMembersColumn";
 import { ChannelAccessPage } from "./ChannelAccessPage";
+import { ChannelLifecyclePage } from "./ChannelLifecyclePage";
 import { loadRoles, useMembersColumn } from "@/state/team-roles";
 
-type RoomPage = "responder" | "folder" | "members-column" | "access";
+type RoomPage = "responder" | "folder" | "members-column" | "access" | "lifecycle";
 
 const PAGES: Record<RoomPage, { title: LocaleKey; intro: LocaleKey }> = {
   responder: { title: "room.panel.whoResponds", intro: "room.panel.responder.intro" },
   folder: { title: "room.folder.title", intro: "room.folder.detail" },
   "members-column": { title: "room.panel.members", intro: "room.panel.members.intro" },
   access: { title: "room.panel.access", intro: "room.panel.access.intro" },
+  lifecycle: { title: "room.panel.lifecycle", intro: "room.panel.lifecycle.intro" },
 };
 
 function RoomHero({ group, members }: { group: Group; members: Bot[] }) {
@@ -240,6 +242,12 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
                   value={t(accessLabelKey(accessOf(group).mode))}
                   onClick={() => openPage("access")}
                 />
+                <NavRow
+                  data-panel-page="lifecycle"
+                  icon={LogOut}
+                  title={t("room.panel.lifecycle")}
+                  onClick={() => openPage("lifecycle")}
+                />
               </Card>
             </>
           ) : (
@@ -247,7 +255,7 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
               <span id="room-panel-title" className="sr-only">{group.name}</span>
               <PageHeader back={group.name} title={t(PAGES[page].title)} intro={t(PAGES[page].intro)} onBack={back} />
               <div className="mt-4 flex flex-col gap-3">
-                {page === "responder" ? <ResponderPage group={group} members={members} /> : page === "members-column" ? <RoomMembersColumn bots={members} roles={column?.roles ?? []} people={column?.people} /> : page === "access" ? <ChannelAccessPage group={group} roles={column?.roles ?? []} /> : <RoomWorkingFolder group={group} heading={false} />}
+                {page === "responder" ? <ResponderPage group={group} members={members} /> : page === "members-column" ? <RoomMembersColumn bots={members} roles={column?.roles ?? []} people={column?.people} /> : page === "access" ? <ChannelAccessPage group={group} roles={column?.roles ?? []} /> : page === "lifecycle" ? <ChannelLifecyclePage group={group} /> : <RoomWorkingFolder group={group} heading={false} />}
               </div>
             </div>
           )}

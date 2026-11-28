@@ -49,6 +49,8 @@ export async function loadRoles(): Promise<void> {
   try {
     const answer = await api<{ roles?: StoredRole[] }>("/api/team/roles", { background: true });
     publish(Array.isArray(answer?.roles) ? answer.roles : []);
+  } catch {
+    publish(null);
   } finally {
     needsRefresh = false;
   }

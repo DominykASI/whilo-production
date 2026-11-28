@@ -10153,5 +10153,19 @@
   "marketplace.banks.connectedSuccess": "{name} conectado pela Pluggy. A conexão foi criada para esta sessão.",
   "marketplace.banks.connectError": "Não foi possível abrir o Pluggy Connect: {reason}",
   "marketplace.banks.errorUnknown": "erro desconhecido",
-  "marketplace.banks.connectDisabledHint": "A Pluggy ainda não está configurada neste servidor. Adicione as credenciais da Pluggy no backend para habilitar conexões."
+  "marketplace.banks.connectDisabledHint": "A Pluggy ainda não está configurada neste servidor. Adicione as credenciais da Pluggy no backend para habilitar conexões.",
+  "room.panel.lifecycle": "Ciclo de vida do canal",
+  "room.panel.lifecycle.intro": "Saia deste canal e traga de volta o que voce arquivou.",
+  "channelLifecycle.leave": "Sair do canal",
+  "channelLifecycle.leave.immediate": "Voce nao esta neste canal.",
+  "channelLifecycle.leave.undo": "Voce pode voltar sozinho, entao sair pode ser desfeito por um instante.",
+  "channelLifecycle.leave.confirm": "Voce nao pode voltar sozinho, entao sair pede confirmacao.",
+  "channelLifecycle.leave.action": "Sair",
+  "channelLifecycle.leave.undoHint": "Desfazer fica disponivel por {seconds} segundos.",
+  "channelLifecycle.leave.undoAvailable": "Voce saiu. Desfazer ainda esta disponivel por um instante.",
+  "channelLifecycle.archive": "Arquivados",
+  "channelLifecycle.archive.hint": "Tudo que voce arquivou, mais recente primeiro.",
+  "channelLifecycle.archive.search": "Buscar nos arquivados",
+  "channelLifecycle.archive.empty": "Nada arquivado ainda.",
+  "channelLifecycle.archive.restore": "Restaurar"
 }

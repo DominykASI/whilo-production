@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T08:39:13.958179+00:00",
+  "generatedAt": "2026-11-28T17:17:31.007634+00:00",
   "root": "whilo/app",
   "stats": {
-    "entities": 2440,
-    "relations": 5252,
+    "entities": 2455,
+    "relations": 5267,
     "byKind": {
-      "module": 533,
-      "test": 867,
-      "component": 653,
-      "library": 344,
+      "module": 534,
+      "test": 875,
+      "component": 655,
+      "library": 348,
       "locale": 17,
       "state": 26
     }
@@ -2326,6 +2326,12 @@
       "imports": 0
     },
     {
+      "id": "../shared/channel-override.ts",
+      "kind": "module",
+      "module": "..",
+      "imports": 0
+    },
+    {
       "id": "../shared/claude-endpoint.ts",
       "kind": "module",
       "module": "..",
@@ -3061,7 +3067,7 @@
       "id": "../shared/wire.ts",
       "kind": "module",
       "module": "..",
-      "imports": 41
+      "imports": 42
     },
     {
       "id": "../shared/workspace-backup-client.ts",
@@ -7642,6 +7648,12 @@
       "imports": 1
     },
     {
+      "id": "components/ThreadRefs.dom.test.tsx",
+      "kind": "test",
+      "module": "components",
+      "imports": 1
+    },
+    {
       "id": "components/ThreadRefs.test.ts",
       "kind": "test",
       "module": "components",
@@ -7649,6 +7661,18 @@
     },
     {
       "id": "components/ThreadRefs.tsx",
+      "kind": "component",
+      "module": "components",
+      "imports": 1
+    },
+    {
+      "id": "components/ThreadsPage.dom.test.ts",
+      "kind": "test",
+      "module": "components",
+      "imports": 1
+    },
+    {
+      "id": "components/ThreadsPage.tsx",
       "kind": "component",
       "module": "components",
       "imports": 1
@@ -9214,6 +9238,12 @@
       "imports": 6
     },
     {
+      "id": "components/inbox/inbox-sources.test.ts",
+      "kind": "test",
+      "module": "inbox",
+      "imports": 2
+    },
+    {
       "id": "components/inbox/inbox-view.test.ts",
       "kind": "test",
       "module": "inbox",
@@ -9319,7 +9349,7 @@
       "id": "components/lazy-screens.tsx",
       "kind": "component",
       "module": "components",
-      "imports": 32
+      "imports": 33
     },
     {
       "id": "components/library/LibraryPage.tsx",
@@ -9628,6 +9658,18 @@
       "imports": 0
     },
     {
+      "id": "components/room-panel/ChannelAccessPage.dom.test.tsx",
+      "kind": "test",
+      "module": "room-panel",
+      "imports": 1
+    },
+    {
+      "id": "components/room-panel/ChannelAccessPage.tsx",
+      "kind": "component",
+      "module": "room-panel",
+      "imports": 1
+    },
+    {
       "id": "components/room-panel/ResponderPage.tsx",
       "kind": "component",
       "module": "room-panel",
@@ -9649,7 +9691,7 @@
       "id": "components/room-panel/RoomPanel.tsx",
       "kind": "component",
       "module": "room-panel",
-      "imports": 10
+      "imports": 11
     },
     {
       "id": "components/routines/CalendarEventCard.test.ts",
@@ -10876,6 +10918,18 @@
       "imports": 0
     },
     {
+      "id": "lib/channel-lifecycle.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/channel-lifecycle.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/channel-permissions.test.ts",
       "kind": "test",
       "module": "lib",
@@ -10885,7 +10939,7 @@
       "id": "lib/channel-permissions.ts",
       "kind": "library",
       "module": "lib",
-      "imports": 0
+      "imports": 1
     },
     {
       "id": "lib/channel-pins.test.ts",
@@ -11734,6 +11788,18 @@
       "imports": 2
     },
     {
+      "id": "lib/funnel-events.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/funnel-events.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
       "id": "lib/github-refs.test.ts",
       "kind": "test",
       "module": "lib",
@@ -12257,6 +12323,18 @@
     },
     {
       "id": "lib/menu-keys.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/message-permalink.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 0
+    },
+    {
+      "id": "lib/message-permalink.ts",
       "kind": "library",
       "module": "lib",
       "imports": 0
@@ -13516,6 +13594,18 @@
       "imports": 0
     },
     {
+      "id": "lib/thread-list.test.ts",
+      "kind": "test",
+      "module": "lib",
+      "imports": 1
+    },
+    {
+      "id": "lib/thread-list.ts",
+      "kind": "library",
+      "module": "lib",
+      "imports": 1
+    },
+    {
       "id": "lib/thread-preferences.test.ts",
       "kind": "test",
       "module": "lib",
@@ -14527,7 +14617,7 @@
       "id": "state/store.tsx",
       "kind": "state",
       "module": "state",
-      "imports": 51
+      "imports": 52
     },
     {
       "id": "state/task-folder-navigation.test.ts",
@@ -20320,6 +20410,11 @@
     {
       "from": "../shared/wire.ts",
       "to": "../shared/bot-body.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "../shared/wire.ts",
+      "to": "../shared/channel-override.ts",
       "rel": "importa"
     },
     {
@@ -30568,6 +30663,11 @@
       "rel": "importa"
     },
     {
+      "from": "components/ThreadRefs.dom.test.tsx",
+      "to": "components/ThreadRefs.tsx",
+      "rel": "importa"
+    },
+    {
       "from": "components/ThreadRefs.test.ts",
       "to": "components/ThreadRefs.tsx",
       "rel": "importa"
@@ -30575,6 +30675,16 @@
     {
       "from": "components/ThreadRefs.tsx",
       "to": "components/MentionText.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/ThreadsPage.dom.test.ts",
+      "to": "components/ThreadsPage.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/ThreadsPage.tsx",
+      "to": "components/Avatar.tsx",
       "rel": "importa"
     },
     {
@@ -33723,6 +33833,16 @@
       "rel": "importa"
     },
     {
+      "from": "components/inbox/inbox-sources.test.ts",
+      "to": "../shared/inbox.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "components/inbox/inbox-sources.test.ts",
+      "to": "components/inbox/inbox-view.ts",
+      "rel": "importa"
+    },
+    {
       "from": "components/inbox/inbox-view.test.ts",
       "to": "components/inbox/inbox-view.ts",
       "rel": "importa"
@@ -34005,6 +34125,11 @@
     {
       "from": "components/lazy-screens.tsx",
       "to": "components/TeamMapPage.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/lazy-screens.tsx",
+      "to": "components/ThreadsPage.tsx",
       "rel": "importa"
     },
     {
@@ -34463,6 +34588,16 @@
       "rel": "importa"
     },
     {
+      "from": "components/room-panel/ChannelAccessPage.dom.test.tsx",
+      "to": "components/room-panel/ChannelAccessPage.tsx",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/ChannelAccessPage.tsx",
+      "to": "components/bot-panel/rows.tsx",
+      "rel": "importa"
+    },
+    {
       "from": "components/room-panel/ResponderPage.tsx",
       "to": "components/Avatar.tsx",
       "rel": "importa"
@@ -34525,6 +34660,11 @@
     {
       "from": "components/room-panel/RoomPanel.tsx",
       "to": "components/bot-panel/side-panel.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "components/room-panel/RoomPanel.tsx",
+      "to": "components/room-panel/ChannelAccessPage.tsx",
       "rel": "importa"
     },
     {
@@ -36183,6 +36323,11 @@
       "rel": "importa"
     },
     {
+      "from": "lib/channel-permissions.ts",
+      "to": "../shared/channel-override.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/channel-pins.test.ts",
       "to": "lib/channel-pins.ts",
       "rel": "importa"
@@ -37165,6 +37310,11 @@
     {
       "from": "lib/friendly-activity.ts",
       "to": "lib/live-activity.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/funnel-events.test.ts",
+      "to": "lib/funnel-events.ts",
       "rel": "importa"
     },
     {
@@ -39063,6 +39213,16 @@
       "rel": "importa"
     },
     {
+      "from": "lib/thread-list.test.ts",
+      "to": "../shared/wire.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "lib/thread-list.ts",
+      "to": "../shared/wire.ts",
+      "rel": "importa"
+    },
+    {
       "from": "lib/thread-preferences.test.ts",
       "to": "lib/thread-preferences.ts",
       "rel": "importa"
@@ -40350,6 +40510,11 @@
     {
       "from": "state/store.tsx",
       "to": "../shared/bot-owner.ts",
+      "rel": "importa"
+    },
+    {
+      "from": "state/store.tsx",
+      "to": "../shared/channel-override.ts",
       "rel": "importa"
     },
     {

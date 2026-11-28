@@ -10153,5 +10153,19 @@
   "marketplace.banks.connectedSuccess": "{name} connected through Pluggy. The connection was created for this session.",
   "marketplace.banks.connectError": "Could not open Pluggy Connect: {reason}",
   "marketplace.banks.errorUnknown": "unknown error",
-  "marketplace.banks.connectDisabledHint": "Pluggy is not configured on this server yet. Add Pluggy credentials on the backend to enable connections."
+  "marketplace.banks.connectDisabledHint": "Pluggy is not configured on this server yet. Add Pluggy credentials on the backend to enable connections.",
+  "room.panel.lifecycle": "Channel lifecycle",
+  "room.panel.lifecycle.intro": "Leave this channel, and bring back anything you archived.",
+  "channelLifecycle.leave": "Leave channel",
+  "channelLifecycle.leave.immediate": "You are not in this channel.",
+  "channelLifecycle.leave.undo": "You can rejoin on your own, so leaving can be undone for a moment.",
+  "channelLifecycle.leave.confirm": "You cannot rejoin on your own, so leaving asks first.",
+  "channelLifecycle.leave.action": "Leave",
+  "channelLifecycle.leave.undoHint": "Undo stays available for {seconds} seconds.",
+  "channelLifecycle.leave.undoAvailable": "You left. Undo is still available for a moment.",
+  "channelLifecycle.archive": "Archive",
+  "channelLifecycle.archive.hint": "Everything you put away, newest first.",
+  "channelLifecycle.archive.search": "Search the archive",
+  "channelLifecycle.archive.empty": "Nothing archived yet.",
+  "channelLifecycle.archive.restore": "Restore"
 }
