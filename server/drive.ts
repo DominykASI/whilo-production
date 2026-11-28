@@ -138,6 +138,10 @@ export class DriveDocs {
   }
 }
 
+export function createDriveDocs(dir: string): DriveDocs {
+  return new DriveDocs(dir);
+}
+
 export interface DriveRouteDeps {
   docs: DriveDocs;
   /** The name a session-less caller's documents carry. */
