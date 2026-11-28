@@ -92,4 +92,43 @@ describe("channel lifecycle page", () => {
     await mount({}, group());
     expect(text()).toContain("Nothing archived yet");
   });
+
+  it("archives the open channel through the store", async () => {
+    await mount({}, group());
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>("[data-channel-archive-toggle]")!.click();
+    });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "patchGroup",
+      groupId: "g1",
+      patch: { archivedAt: expect.any(Number) },
+    });
+  });
+
+  it("offers unarchive on a channel that is already archived", async () => {
+    await mount({}, group({ archivedAt: 5 }));
+    await act(async () => {
+      document.querySelector<HTMLButtonElement>("[data-channel-archive-toggle]")!.click();
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "patchGroup", groupId: "g1", patch: { archivedAt: null } });
+  });
+
+  it("keeps the archive action off a bot-to-bot channel", async () => {
+    await mount({}, group({ dm: true }));
+    expect(document.querySelector("[data-channel-archive-toggle]")).toBeNull();
+  });
+
+  it("lists archived channels newest first and restores them", async () => {
+    const open = group();
+    const live = group({ id: "g-live", name: "Live room" });
+    const old = group({ id: "g-old", name: "Old room", archivedAt: 10 });
+    const recent = group({ id: "g-new", name: "New room", archivedAt: 20 });
+    await mount({ groups: [open, live, old, recent] }, open);
+    const restore = [...document.querySelectorAll<HTMLButtonElement>("[data-archived-channel-restore]")];
+    expect(restore.map((button) => button.dataset.archivedChannelRestore)).toEqual(["g-new", "g-old"]);
+    await act(async () => {
+      restore[0]!.click();
+    });
+    expect(dispatch).toHaveBeenCalledWith({ type: "patchGroup", groupId: "g-new", patch: { archivedAt: null } });
+  });
 });

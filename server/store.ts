@@ -32,10 +32,10 @@ import type { HandedState } from "./delta-context.ts";
 import type { AgentPart, PartPair, RoomPart } from "./package-parts.ts";
 import type {
   BotActivity, GroupDefaultResponder, GroupTask as GroupTaskRecord,
-  TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot, WireGroup,
+  TaskClosedBy, TaskOpenedBy, TaskUsage, WireBot, WireGroup, WireMission,
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../shared/wire.ts";
-import { movesThreadToTop, nextOpenThread } from "../shared/wire.ts";
+import { isMissionStatus, movesThreadToTop, nextOpenThread } from "../shared/wire.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal, type DefaultBotIntro } from "./default-bot.ts";
@@ -45,7 +45,7 @@ export type {
   BotActivity, GroupDefaultResponder, OptionCardData,
   SecretRequestCardData, Surface, TaskClosedBy, TaskOpenedBy, TaskUsage,
 } from "../shared/wire.ts";
-export type { GroupTask as GroupTaskRecord, BotProject as BotProjectRecord } from "../shared/wire.ts";
+export type { GroupTask as GroupTaskRecord, BotProject as BotProjectRecord, MissionStatus, WireMission } from "../shared/wire.ts";
 export type { InstalledPlaybook, InstalledPackageMetadata, MausColor, MausExpression } from "../shared/wire.ts";
 
 export type Message = WireMessage;
@@ -67,6 +67,17 @@ export const groupWireProjectionIsExact: GroupWireProjectionIsExact = true;
 const projectEmojiPattern = new RegExp("^(?!\\p{Emoji_Component}$)(?:\\p{RGI_Emoji}|[\\p{Emoji}--\\p{Emoji_Component}])$", "v");
 export function isProjectEmoji(value: unknown): value is string {
   return typeof value === "string" && value.length <= 64 && projectEmojiPattern.exec(value)?.[0] === value;
+}
+
+export type MissionRecord = WireMission;
+export type MissionPatch = Partial<Pick<MissionRecord, "title" | "goal" | "status" | "taskIds">>;
+
+function isStoredMission(value: unknown): value is MissionRecord {
+  if (typeof value !== "object" || value === null) return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.id === "string" && typeof row.title === "string" && isMissionStatus(row.status) &&
+    Array.isArray(row.taskIds) && row.taskIds.every((id) => typeof id === "string") &&
+    typeof row.createdAt === "number" && typeof row.updatedAt === "number";
 }
 
 export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
@@ -134,7 +145,9 @@ export type StoreChange =
   /** The fleet was reordered as a whole; the broadcast carries every id in its new place. */
   | { type: "bots.order" }
   | { type: "group"; groupId: string }
-  | { type: "group.deleted"; groupId: string };
+  | { type: "group.deleted"; groupId: string }
+  | { type: "mission"; missionId: string }
+  | { type: "mission.deleted"; missionId: string };
 
 export const UNTITLED_TASK = "New task";
 export const UNTITLED_THREAD = "New thread";
@@ -192,6 +205,7 @@ export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 const GROUPS_FILE = join(DATA_DIR, "groups.json");
+const MISSIONS_FILE = join(DATA_DIR, "missions.json");
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
@@ -287,6 +301,7 @@ function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string }
 export class Store {
   bots: BotRecord[] = [];
   groups: GroupRecord[] = [];
+  missions: MissionRecord[] = [];
   private threads = new ThreadCache(() => this.busyThreadIds());
   private defaultSelection: () => ModelSelection;
   private completeNewBotSelection: (selection: ModelSelection) => ModelSelection;
@@ -296,6 +311,7 @@ export class Store {
   private listeners = new Set<(change: StoreChange) => void>();
   private registeringInitialSections = true;
   private readonly botsFile = new OwnedFile(BOTS_FILE, { mode: 0o600 }); private readonly groupsFile = new OwnedFile(GROUPS_FILE, { mode: 0o600 });
+  private readonly missionsFile = new OwnedFile(MISSIONS_FILE, { mode: 0o600 });
   /** Clearing this slot must not clear a concurrently running task's activity. */
   private legacyActivities = new Map<string, BotActivity>();
 
@@ -315,7 +331,7 @@ export class Store {
     this.initialLanguage = initialLanguage;
     this.personName = personName;
     mkdirSync(DATA_DIR, { recursive: true });
-    for (const file of [BOTS_FILE, GROUPS_FILE]) tightenRegistryFile(file);
+    for (const file of [BOTS_FILE, GROUPS_FILE, MISSIONS_FILE]) tightenRegistryFile(file);
     // An unreadable bots.json must never read as "every member was deleted".
     let botsLoaded = false;
     try {
@@ -327,6 +343,14 @@ export class Store {
       const text = readFileSync(GROUPS_FILE, "utf8"); this.groups = JSON.parse(text); this.groupsFile.loaded(text);
     } catch {
       this.groups = [];
+    }
+    try {
+      const text = readFileSync(MISSIONS_FILE, "utf8");
+      const parsed: unknown = JSON.parse(text);
+      this.missions = Array.isArray(parsed) ? parsed.filter(isStoredMission) : [];
+      this.missionsFile.loaded(text);
+    } catch {
+      this.missions = [];
     }
     this.rememberSections([...this.bots, ...this.groups].map((record) => record.section));
     let botsMigrated = false;
@@ -707,6 +731,10 @@ export class Store {
     }))));
   }
 
+  private saveMissions(missions: MissionRecord[] = this.missions) {
+    this.missionsFile.write(JSON.stringify(missions));
+  }
+
   get sections(): string[] { return readSections(); }
 
   private rememberSections(names: (string | undefined)[]) {
@@ -884,7 +912,7 @@ export class Store {
     );
   }
 
-  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "holds" | "heldMessages" | "channelOverrides" | "accessMode" | "audienceRoleIds">>): GroupRecord | null {
+  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "holds" | "heldMessages" | "channelOverrides" | "accessMode" | "audienceRoleIds" | "slowmodeSeconds" | "archivedAt">>): GroupRecord | null {
     const group = this.group(id);
     if (!group) return null;
     if (Object.prototype.hasOwnProperty.call(patch, "section")) {
@@ -900,6 +928,9 @@ export class Store {
       Object.assign(group, stored);
       if (Object.prototype.hasOwnProperty.call(stored, "turnTimeoutMinutes") && stored.turnTimeoutMinutes == null) {
         delete group.turnTimeoutMinutes;
+      }
+      if (Object.prototype.hasOwnProperty.call(stored, "archivedAt") && stored.archivedAt == null) {
+        delete group.archivedAt;
       }
       if (!group.dm && Object.prototype.hasOwnProperty.call(stored, "pinnedMessageId")) {
         const active = this.activeGroupTask(group.id);
@@ -2295,6 +2326,66 @@ export class Store {
     for (const id of deleted) this.deleteThreadRecord(id, true);
     this.emit({ type: "bot", botId });
     return { bot, deleted, missing };
+  }
+
+  /** A mission's taskIds name threads; a thread is known when a bot or a room owns it. */
+  private knownThreadId(threadId: string): boolean {
+    return this.bots.some((bot) => bot.threadId === threadId || bot.tasks?.some((task) => task.threadId === threadId)) ||
+      this.groups.some((group) => group.threadId === threadId || group.tasks?.some((task) => task.threadId === threadId));
+  }
+
+  mission(id: string): MissionRecord | null {
+    return this.missions.find((mission) => mission.id === id) ?? null;
+  }
+
+  missionList(): MissionRecord[] {
+    return [...this.missions].sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
+  }
+
+  createMission(input: { title: string; goal?: string; status?: MissionRecord["status"]; taskIds?: string[] }): MissionRecord | null {
+    const title = input.title.trim();
+    if (!title) return null;
+    const taskIds = [...new Set(input.taskIds ?? [])];
+    if (taskIds.some((threadId) => !this.knownThreadId(threadId))) return null;
+    const at = Date.now();
+    const mission: MissionRecord = {
+      id: newId(), title, status: input.status ?? "active", taskIds, createdAt: at, updatedAt: at,
+      ...(input.goal?.trim() ? { goal: input.goal.trim() } : {}),
+    };
+    this.missions = [mission, ...this.missions];
+    this.saveMissions();
+    this.emit({ type: "mission", missionId: mission.id });
+    return mission;
+  }
+
+  patchMission(id: string, patch: MissionPatch): MissionRecord | null {
+    const mission = this.mission(id);
+    if (!mission) return null;
+    if (patch.title !== undefined && !patch.title.trim()) return null;
+    if (patch.taskIds !== undefined) {
+      const taskIds = [...new Set(patch.taskIds)];
+      if (taskIds.some((threadId) => !this.knownThreadId(threadId))) return null;
+      mission.taskIds = taskIds;
+    }
+    if (patch.title !== undefined) mission.title = patch.title.trim();
+    if (patch.goal !== undefined) {
+      const goal = patch.goal.trim();
+      if (goal) mission.goal = goal; else delete mission.goal;
+    }
+    if (patch.status !== undefined) mission.status = patch.status;
+    mission.updatedAt = Date.now();
+    this.saveMissions();
+    this.emit({ type: "mission", missionId: mission.id });
+    return mission;
+  }
+
+  deleteMission(id: string): boolean {
+    const index = this.missions.findIndex((mission) => mission.id === id);
+    if (index === -1) return false;
+    this.missions = this.missions.filter((mission) => mission.id !== id);
+    this.saveMissions();
+    this.emit({ type: "mission.deleted", missionId: id });
+    return true;
   }
 
   needsSeed() { return this.bots.length === 0; }

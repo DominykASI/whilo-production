@@ -17,7 +17,7 @@ import { cancelledChatFollowup } from "../message-db.ts";
 import { messageTextRefusal } from "../message-text.ts";
 import type { PhoneSecretSubmissionRegistry } from "../phone-secret.ts";
 import { promptWithReply, type PersonName } from "../replies.ts";
-import { callerVerdict, channelRefusal } from "../channel-access-guard.ts";
+import { archiveRefusal, callerVerdict, channelRefusal, slowmodeRefusal } from "../channel-access-guard.ts";
 import type { MemberAuthority } from "../channel-authority.ts";
 import { clientGroupPatchViolation, requestSource, type RequestAuth } from "../request-auth.ts";
 import type { RoomContextTracker } from "../room-context.ts";
@@ -342,6 +342,14 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       if (!group) return json(res, 404, { error: "no such group" });
       const refused = channelRefusal(group, memberAuthority(auth), "post");
       if (refused) return json(res, refused.status, { error: refused.error });
+      // An archived channel is frozen for everyone, managers included; it outranks slow mode because no window
+      // reopens it. `body.threadId` names a task inside this same channel, so this check covers its threads too.
+      const archived = archiveRefusal(group);
+      if (archived) return json(res, archived.status, { error: archived.error });
+      // Slow mode holds one person, measured from their own last line here; whoever may manage the channel is
+      // never held, and the clock is per channel, not per thread.
+      const slowRefusal = slowmodeRefusal(group, memberAuthority(auth), store.messagesFor(group.threadId));
+      if (slowRefusal) return json(res, 429, slowRefusal);
       if (body.mode !== undefined && body.mode !== "chat" && body.mode !== "goal") {
         return json(res, 400, { error: "mode must be chat or goal" });
       }

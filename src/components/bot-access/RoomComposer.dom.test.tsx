@@ -67,6 +67,26 @@ describe("composerMode", () => {
   it("treats a missing member list as nobody view-only", () => {
     expect(composerMode({ group: group(), members: undefined }).kind).toBe("compose");
   });
+
+  it("marks an archived channel archived even when every permission key is held", () => {
+    const archived = { ...group({ read: true, post: true, talk_to_agents: true, manage_channels: true }), archivedAt: 1_000 };
+    expect(composerMode({ group: archived, members: [] }).kind).toBe("archived");
+  });
+
+  it("still reports noRead before archived: there is no transcript to freeze-view either", () => {
+    const archived = { ...group({ read: false, post: true, talk_to_agents: true, manage_channels: true }), archivedAt: 1_000 };
+    expect(composerMode({ group: archived, members: [] }).kind).toBe("noRead");
+  });
+
+  it("lets archived outrank a per-caller post denial and a view-only bot", () => {
+    const denied = { ...group({ read: true, post: false, talk_to_agents: true, manage_channels: false }), archivedAt: 1_000 };
+    expect(composerMode({ group: denied, members: [bot("view")] }).kind).toBe("archived");
+  });
+
+  it("composes once archivedAt clears back to null", () => {
+    const restored = { ...group(), archivedAt: null };
+    expect(composerMode({ group: restored, members: [] }).kind).toBe("compose");
+  });
 });
 
 describe("RoomComposer", () => {
@@ -106,6 +126,17 @@ describe("RoomComposer", () => {
 
   it("does not render a textbox a denied caller could type into", () => {
     render(group({ read: true, post: false, talk_to_agents: true, manage_channels: false }));
+    expect(host.querySelector("textarea, input[type=text]")).toBeNull();
+  });
+
+  it("replaces the composer with the archived notice in an archived channel", () => {
+    render({ ...group(), archivedAt: 1_000 });
+    expect(host.querySelector('[data-testid="archived-composer"]')?.textContent).toContain("archived");
+  });
+
+  it("does not render a textbox in an archived channel, even for a manager", () => {
+    render({ ...group({ read: true, post: true, talk_to_agents: true, manage_channels: true }), archivedAt: 1_000 });
+    expect(host.querySelector('[data-testid="archived-composer"]')).not.toBeNull();
     expect(host.querySelector("textarea, input[type=text]")).toBeNull();
   });
 });

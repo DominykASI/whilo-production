@@ -6,6 +6,7 @@
 
 import { channelMay, overridesFor } from "../shared/channel-permissions.ts";
 import type { ChannelKey, ChannelOverride } from "../shared/channel-override.ts";
+import { lastOwnMessageAt, slowmodeWaitLabel, slowmodeWaitMs } from "../shared/channel-slowmode.ts";
 import type { MemberAuthority } from "./channel-authority.ts";
 import type { GroupRecord } from "./store.ts";
 import { readRoles } from "./team-roles.ts";
@@ -43,15 +44,20 @@ export function channelExceptionsFor(group: GroupRecord, memberKey: string | nul
   return overridesFor(overrides, memberKey ?? "", memberRoleIds(memberKey));
 }
 
-/** Whether this caller may use a channel key here, after the channel's exceptions narrow their workspace rights. */
+/**
+ * Whether this caller may use a channel key here, after the channel's exceptions narrow their workspace rights.
+ * An exception can only narrow what the workspace already grants, so both halves must agree.
+ */
 export function channelAllows(
   group: GroupRecord,
   authority: MemberAuthority,
   key: ChannelKey,
 ): boolean {
+  const workspace = workspacePermissions(authority);
+  if (!workspace.has(key)) return false;
   const exceptions = channelExceptionsFor(group, authority.memberKey);
   if (exceptions.length === 0) return true;
-  return channelMay(workspacePermissions(authority), exceptions, key);
+  return channelMay(workspace, exceptions, key);
 }
 
 /** The refusal a route returns when a channel exception denies the key, or `null` to let the request through. */
@@ -89,5 +95,41 @@ export function callerVerdict(
     post: channelMay(workspace, exceptions, "post"),
     talk_to_agents: channelMay(workspace, exceptions, "talk_to_agents"),
     manage_channels: channelMay(workspace, exceptions, "manage_channels"),
+  };
+}
+
+/**
+ * The refusal a send returns while this channel is archived, or `null` to let it through. Archiving freezes the
+ * transcript for everyone — whoever may manage the channel included — so unlike slow mode there is no exemption;
+ * only unarchiving reopens the composer. Task threads inside the channel share the channel's `archivedAt`, so
+ * this one check covers every thread a `threadId` can name.
+ */
+export function archiveRefusal(group: GroupRecord): { status: 403; error: string } | null {
+  if (group.archivedAt == null) return null;
+  return { status: 403, error: "this channel is archived — restore it to post again" };
+}
+
+/**
+ * The refusal a send returns while a person is still inside this channel's slow-mode window, or `null` to let it
+ * through. The window is measured from that person's own newest line in the channel; whoever may manage the
+ * channel is never held, since they are the ones who set the mode.
+ */
+export function slowmodeRefusal(
+  group: GroupRecord,
+  authority: MemberAuthority,
+  messages: readonly { sender?: { id?: string } | null; createdAt?: number }[],
+  now: number = Date.now(),
+): { error: string; retryAfterSeconds: number } | null {
+  const wait = slowmodeWaitMs({
+    seconds: group.slowmodeSeconds,
+    lastSentAt: lastOwnMessageAt(messages, authority.memberKey),
+    now,
+    exempt: channelAllows(group, authority, "manage_channels"),
+  });
+  if (wait <= 0) return null;
+  const label = slowmodeWaitLabel(wait);
+  return {
+    error: `slow mode: wait ${label} before posting again`,
+    retryAfterSeconds: Math.ceil(wait / 1000),
   };
 }

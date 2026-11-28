@@ -904,6 +904,13 @@ export interface WireGroup {
   callerKeys?: ChannelCallerKeys;
   /** The role ids a `roles`-mode channel is limited to. */
   audienceRoleIds?: string[];
+  /** How long one person must wait between two messages of their own here, in seconds; absent or `0` is off.
+   * The math lives in `shared/channel-slowmode.ts`; whoever may manage the channel is never held by it. */
+  slowmodeSeconds?: number;
+  /** Epoch ms while this channel is archived: it leaves the sidebar and keeps its transcript, members and tasks;
+   * absent or null is live. Always sent (null when live) so a client's shallow merge clears a stale value, and
+   * cleared by patching `archivedAt: null`. */
+  archivedAt?: number | null;
   /** sidebar section heading this room is filed under. */
   section?: string;
   /** New user-created rooms start with setup pending. */
@@ -1025,3 +1032,87 @@ export type ServerFrame =
   | { kind: "device.job"; phone: string; id: string }
   /** The config status object spread flat into the frame. */
   | ({ kind: "config" } & Record<string, unknown>);
+
+/** A mission groups a bot's or room's work threads toward one goal (the upstream
+ * missions surface: agent workstreams with a status). `taskIds` are thread ids —
+ * thread ids are UUIDs, unique across bots and rooms. */
+export type MissionStatus = "active" | "blocked" | "done";
+
+export const MISSION_STATUSES: readonly MissionStatus[] = ["active", "blocked", "done"];
+
+export function isMissionStatus(value: unknown): value is MissionStatus {
+  return typeof value === "string" && (MISSION_STATUSES as readonly string[]).includes(value);
+}
+
+export interface WireMission {
+  id: string;
+  title: string;
+  /** What the mission is for; absent when the title says it. */
+  goal?: string;
+  status: MissionStatus;
+  /** Thread ids of the tasks doing the work, in the order they were linked. */
+  taskIds: string[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Where a scheduled message lands: a bot's one-to-one or task thread, or a room's channel or task thread. */
+export type ScheduledMessageKind = "bot" | "group";
+
+export type ScheduledMessageStatus = "pending" | "sent" | "canceled";
+
+/** Who a late message is attributed to: the same two kinds a live send may carry (a signed-in person, or the
+ * machine's owner). Stored with the record because the sweep has no request to resolve one from. */
+export type ScheduledMessageTrigger =
+  | { kind: "user"; email?: string; label?: string }
+  | { kind: "owner"; email?: string };
+
+/** A message a person asked the server to send later ("send later"). The sweep in server/scheduled-messages.ts
+ * delivers a `pending` record through the same send path a live message takes, then marks it `sent`; a person can
+ * still `cancel` one until then. */
+export interface ScheduledMessage {
+  id: string;
+  kind: ScheduledMessageKind;
+  /** Set for `kind: "bot"`; `threadId` may name one of the bot's task threads. */
+  botId?: string;
+  /** Set for `kind: "group"`; `threadId` may name one of the room's task threads. */
+  groupId?: string;
+  threadId: string;
+  text: string;
+  replyToId?: string;
+  /** Bot ids the person picked from the @ list, as a live room send carries them. */
+  mentions?: string[];
+  /** Epoch ms at which the server sends it. */
+  sendAt: number;
+  status: ScheduledMessageStatus;
+  /** The opaque key of whoever scheduled it (actorKey of their session), for cancel rights. */
+  createdBy: string;
+  createdAt: number;
+  sentAt?: number;
+  /** Failed delivery attempts; the sweep cancels a record that keeps failing instead of retrying forever. */
+  attempts?: number;
+  sender?: ResolvedSender;
+  trigger?: ScheduledMessageTrigger;
+}
+
+/** The Drive: the workspace's document library — reports, org charts, tables and diffs people and agents leave
+ * behind (the upstream Drive's artifact surface, minus folders, blobs and sharing). `content` is markdown source,
+ * rendered read-only by the viewer. */
+export const DRIVE_DOC_KINDS = ["document", "report", "table", "diff", "diagram"] as const;
+export type DriveDocKind = (typeof DRIVE_DOC_KINDS)[number];
+
+export interface DriveDocAuthor {
+  type: "person" | "agent";
+  id: string;
+  name: string;
+}
+
+export interface WireDriveDoc {
+  id: string;
+  title: string;
+  kind: DriveDocKind;
+  content: string;
+  author: DriveDocAuthor;
+  createdAt: number;
+  updatedAt: number;
+}

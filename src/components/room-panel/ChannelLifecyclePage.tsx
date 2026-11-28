@@ -4,10 +4,11 @@
 // restorable. What is shown is exactly what `leaveKindFor` and `restorableArchived` would decide.
 
 import { useMemo, useState } from "react";
-import { ArchiveRestore, LogOut, Search } from "lucide-react";
+import { Archive, ArchiveRestore, LogOut, Search } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { archivedChannels, canArchiveChannel, channelArchived } from "@/lib/channel-archive";
 import {
   canUndoLeave,
   leaveKindFor,
@@ -37,6 +38,9 @@ export function ChannelLifecyclePage({ group }: { group: Group }) {
 
   const kind = leaveKindFor({ accessMode: group.accessMode ?? "public", isMember: true });
   const archived = useMemo(() => restorableArchived(archivedRows(state.groups), query), [state.groups, query]);
+  const archivedRooms = useMemo(() => archivedChannels(state.groups), [state.groups]);
+  const archivable = canArchiveChannel(group);
+  const archivedNow = channelArchived(group);
   const canUndo = leavingAt !== null && canUndoLeave({ at: leavingAt }, Date.now());
 
   const leave = () => {
@@ -77,6 +81,60 @@ export function ChannelLifecyclePage({ group }: { group: Group }) {
           {t("channelLifecycle.leave.undoAvailable")}
         </div>
       )}
+
+      {archivable && (
+        <Card>
+          <div className="flex items-center gap-2 px-3.5 py-2.5">
+            <Archive size={15} className="text-ink-secondary" />
+            <RowText
+              title={t(archivedNow ? "channelArchive.unarchive" : "channelArchive.archive")}
+              hint={t(archivedNow ? "channelArchive.unarchive.hint" : "channelArchive.archive.hint")}
+            />
+          </div>
+          <div className="px-3.5 pb-3">
+            <button
+              type="button"
+              data-channel-archive-toggle
+              onClick={() =>
+                dispatch({
+                  type: "patchGroup",
+                  groupId: group.id,
+                  patch: { archivedAt: archivedNow ? null : Date.now() },
+                })
+              }
+              className={cn(buttonCls, "w-full justify-center")}
+            >
+              {t(archivedNow ? "channelArchive.unarchive.action" : "channelArchive.archive.action")}
+            </button>
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <div className="flex items-center gap-2 px-3.5 py-2.5">
+          <ArchiveRestore size={15} className="text-ink-secondary" />
+          <RowText title={t("channelArchive.title")} hint={t("channelArchive.hint")} />
+        </div>
+        <div data-archived-channels className="flex flex-col px-3.5 pb-2">
+          {archivedRooms.length === 0 ? (
+            <p className="py-2 text-[12px] text-ink-secondary">{t("channelArchive.empty")}</p>
+          ) : (
+            archivedRooms.map((room) => (
+              <div key={room.id} className="flex items-center justify-between gap-2 border-t border-ink/5 py-2 first:border-t-0">
+                <span className="min-w-0 truncate text-[12px] text-ink">{room.name}</span>
+                <button
+                  type="button"
+                  data-archived-channel-restore={room.id}
+                  onClick={() => dispatch({ type: "patchGroup", groupId: room.id, patch: { archivedAt: null } })}
+                  className="shrink-0 text-[11px] font-medium text-blue-600"
+                >
+                  {t("channelArchive.restore")}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </Card>
 
       <Card>
         <div className="flex items-center gap-2 px-3.5 py-2.5">

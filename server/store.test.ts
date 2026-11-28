@@ -131,6 +131,23 @@ describe("Store", () => {
     expect(new Store(selection).group(room.id)?.memberIds).toEqual([ada.id, cleo.id]);
   });
 
+  it("archives and restores a room, persisting the flag across restarts", () => {
+    const store = new Store(selection);
+    const bot = store.createBot({});
+    const room = store.createGroup("Ops", [bot.id], false);
+    const changes: unknown[] = [];
+    store.onChange((change) => changes.push(change));
+
+    store.patchGroup(room.id, { archivedAt: 1_700_000_000_000 });
+    expect(store.group(room.id)?.archivedAt).toBe(1_700_000_000_000);
+    expect(changes).toContainEqual({ type: "group", groupId: room.id });
+    expect(new Store(selection).group(room.id)?.archivedAt).toBe(1_700_000_000_000);
+
+    store.patchGroup(room.id, { archivedAt: null });
+    expect(store.group(room.id)).not.toHaveProperty("archivedAt");
+    expect(new Store(selection).group(room.id)).not.toHaveProperty("archivedAt");
+  });
+
   it("finishes bot erasure if the room registry cannot persist, then repairs it on restart", () => {
     const store = new Store(selection);
     const [ada, ben] = [store.createBot({}), store.createBot({})];
