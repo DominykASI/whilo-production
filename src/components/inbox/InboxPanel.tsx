@@ -10,7 +10,7 @@ import { InboxActive } from "./InboxActive";
 import { InboxReading } from "./InboxReading";
 import { InboxRowItem } from "./InboxRow";
 import { matchesSearch, nextAfter } from "./inbox-answer";
-import { listedRows, waitingCount } from "./inbox-view";
+import { listedRows, presentSources, rowsOfSource, waitingCount, type InboxSource } from "./inbox-view";
 import { useInboxActions } from "./use-inbox-actions";
 
 const BAR_BUTTON = "flex size-7 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink pointer-coarse:size-9";
@@ -22,6 +22,7 @@ export function InboxPanel() {
   const { run } = useInboxActions(view);
   const [now, setNow] = useState(() => Date.now());
   const [query, setQuery] = useState("");
+  const [source, setSource] = useState<InboxSource | null>(null);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
@@ -34,7 +35,8 @@ export function InboxPanel() {
   };
   const reading = panel.reading ? view?.rows.find((row) => row.id === panel.reading) : undefined;
   const open = (row: InboxRow) => { readInboxRow(row); readInboxLine(row.id); };
-  const rows = listedRows(view).filter((row) => matchesSearch(row, query));
+  const sources = presentSources(view);
+  const rows = rowsOfSource(listedRows(view), source).filter((row) => matchesSearch(row, query));
   const ids = rows.map((row) => row.id);
   const at = reading ? ids.indexOf(reading.id) : -1;
 
@@ -89,6 +91,25 @@ export function InboxPanel() {
                 <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("inbox.search")} aria-label={t("inbox.search")}
                   className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden" />
               </label>
+              {sources.length > 1 && (
+                <div data-inbox-sources role="group" aria-label={t("inbox.sources.label")} className="flex flex-wrap gap-1 px-2.5 pb-1.5">
+                  {sources.map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      data-inbox-source={key}
+                      aria-pressed={source === key}
+                      onClick={() => setSource((current) => (current === key ? null : key))}
+                      className={cn(
+                        "h-6 rounded-full px-2.5 text-[12px] font-medium ring-[0.5px] transition-colors",
+                        source === key ? "bg-ink text-app ring-ink" : "bg-ink/[0.045] text-ink-secondary ring-ink/[0.12] hover:text-ink",
+                      )}
+                    >
+                      {t(`inbox.source.${key}`)}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div role="list" data-inbox-list aria-label={t("inbox.panel.title")} className="space-y-0.5 px-1.5 pb-1.5">
                 {rows.length === 0
                   ? <p className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t(query.trim() && listedRows(view).length ? "inbox.noMatch" : "inbox.empty")}</p>

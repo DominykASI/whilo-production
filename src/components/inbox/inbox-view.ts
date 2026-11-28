@@ -21,6 +21,32 @@ export function tabCounts(view: InboxView | null): Record<InboxTab, number> {
   return counts;
 }
 
+/** Where a line came from, at the level a person filters by: an agent, a teammate, an app asking to connect, a
+ * routine's report, or a notice. A row can be more than one (an agent relaying an app's ask), so this is a list. */
+export type InboxSource = "agents" | "people" | "apps" | "results" | "notices";
+
+export function sourcesOf(row: InboxRow): InboxSource[] {
+  const sources: InboxSource[] = [];
+  if (row.connector) sources.push("apps");
+  if (row.kind === "result") sources.push("results");
+  if (row.kind === "notice") sources.push("notices");
+  if (row.from.botId || row.workingFor) sources.push("agents");
+  else if (row.from.email) sources.push("people");
+  return sources;
+}
+
+/** The sources the inbox actually holds, in a stable order, so the filter only offers what is there. */
+export function presentSources(view: InboxView | null): InboxSource[] {
+  const order: InboxSource[] = ["people", "agents", "apps", "results", "notices"];
+  const seen = new Set<InboxSource>();
+  for (const row of listedRows(view)) for (const source of sourcesOf(row)) seen.add(source);
+  return order.filter((source) => seen.has(source));
+}
+
+/** The rows of a source, or every row when no source is picked. */
+export const rowsOfSource = (rows: readonly InboxRow[], source: InboxSource | null): InboxRow[] =>
+  source ? rows.filter((row) => sourcesOf(row).includes(source)) : [...rows];
+
 /** What the Inbox row counts: every line waiting on the person, and news they have not read. */
 export const waitingCount = (view: InboxView | null): number => (view?.rows ?? []).filter((row) => row.tab === "needs-you" || (row.tab === "info" && row.unread)).length;
 
