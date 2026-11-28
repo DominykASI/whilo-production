@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 
 import { api } from "./api";
+import { presenceOf, useChannelPresence } from "./channel-presence";
 import { currentTeamPeople, useTeamPeople } from "./team-people";
 import type { ChannelMember } from "@/lib/member-groups";
 import type { Member, Role } from "@/lib/roles";
@@ -107,9 +108,10 @@ export function membersFromTeam(roles: readonly StoredRole[]): Member[] {
  * The members column's roles and people: the hoisted roles the column groups by, and every teammate with their
  * roles resolved. Null off a Team Cloud, where the column has only agents to show.
  */
-export function useMembersColumn(): { roles: Role[]; people: Extract<ChannelMember, { kind: "person" }>[] } | null {
+export function useMembersColumn(groupId?: string | null): { roles: Role[]; people: Extract<ChannelMember, { kind: "person" }>[] } | null {
   const stored = useStoredRoles();
   const team = useTeamPeople();
+  const present = useChannelPresence(groupId ?? null);
   if (!stored || !team) return null;
   const me = (team.me?.email ?? "").toLowerCase();
   const mine = stored.filter((role) => role.kind === "everyone" || role.holders.some((holder) => holder.toLowerCase() === me)).map((role) => role.id);
@@ -124,7 +126,7 @@ export function useMembersColumn(): { roles: Role[]; people: Extract<ChannelMemb
       roleIds: stored
         .filter((role) => role.kind === "everyone" || role.holders.some((holder) => holder.toLowerCase() === person.email.toLowerCase()))
         .map((role) => role.id),
-      presence: person.role === "outside" ? ("offline" as const) : ("online" as const),
+      presence: presenceOf(present, person.email.trim().toLowerCase(), person.role === "outside"),
     })),
   };
 }

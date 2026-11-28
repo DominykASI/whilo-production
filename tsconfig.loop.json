@@ -42,6 +42,15 @@
     "src/lib/thread-list.test.ts",
     "src/lib/message-permalink.ts",
     "src/lib/channel-lifecycle.ts",
-    "src/novnc.d.ts"
+    "src/novnc.d.ts",
+    "src/components/bot-access/RoomComposer.tsx",
+    "src/components/bot-access/RoomPostBlocked.tsx",
+    "src/components/bot-access/RoomComposer.dom.test.tsx",
+    "src/components/GroupView.tsx",
+    "src/state/channel-presence.ts",
+    "src/state/channel-presence.test.ts",
+    "src/state/team-roles.ts",
+    "src/components/room-panel/RoomPanel.tsx",
+    "src/components/room-panel/RoomMembersColumn.tsx"
   ]
 }

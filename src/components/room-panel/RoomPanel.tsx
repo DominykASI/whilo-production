@@ -136,7 +136,7 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
   );
   const folder = roomWorkingFolder(group);
   const closeMembers = useCallback(() => setMembersOpen(false), []);
-  const column = useMembersColumn();
+  const column = useMembersColumn(group.id);
   useEffect(() => {
     void loadRoles();
   }, []);
