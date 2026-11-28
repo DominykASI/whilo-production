@@ -875,6 +875,9 @@ export interface WireGroup {
   cwd?: string;
   pinnedCwd?: string | null;
   pinnedMessageId?: string;
+  /** Every message pinned in this room, newest first. `pinnedMessageId` stays the latest one for older clients and for
+   * the bar; a room that only ever used one pin and never unpinned has this absent. */
+  pinnedMessageIds?: string[];
   /** sidebar section heading this room is filed under. */
   section?: string;
   /** New user-created rooms start with setup pending. */

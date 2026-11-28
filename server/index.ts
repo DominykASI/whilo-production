@@ -3740,6 +3740,16 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
       patch.pinnedMessageId = body.pinnedMessageId;
     } else throw Object.assign(new Error("pinnedMessageId must be a message id"), { status: 400 });
   }
+  if (body.pinnedMessageIds !== undefined) {
+    if (body.pinnedMessageIds === null) patch.pinnedMessageIds = undefined;
+    else if (
+      Array.isArray(body.pinnedMessageIds)
+      && body.pinnedMessageIds.every((id) => typeof id === "string" && /^[\w-]+$/.test(id))
+    ) {
+      // Deduped, newest first; capped so a channel cannot grow an unbounded pin list through the API.
+      patch.pinnedMessageIds = [...new Set(body.pinnedMessageIds as string[])].slice(0, 50);
+    } else throw Object.assign(new Error("pinnedMessageIds must be message ids"), { status: 400 });
+  }
   if (body.section !== undefined) {
     if (body.section === null) patch.section = undefined;
     else if (typeof body.section !== "string") throw Object.assign(new Error("section must be a string"), { status: 400 });

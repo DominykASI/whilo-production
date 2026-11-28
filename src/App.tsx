@@ -14,16 +14,19 @@ import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { initAnalytics } from "@/lib/analytics";
 import { parseComputerHelp } from "@/lib/computer-control";
 import { Sidebar } from "@/components/Sidebar";
+import { TopbarSwitch } from "@/components/TopbarSwitch";
 import { ChatView } from "@/components/ChatView";
 import { GroupView } from "@/components/GroupView";
 import { SIDEBAR_AND_PANEL_FIT, SIDEBAR_INLINE, TWO_SIDE_PANELS_FIT, useMediaQuery } from "@/lib/use-media-query";
 import { preloadConnectedApps } from "@/lib/connected-apps";
+import { cloudTierForPlan } from "@/lib/cloud-plan";
 import {
   ActivityPanel, AgendaPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, DataPage, FilesView, InspectorPanel, KeyboardShortcutsModal, LibraryPage,
-  LocalVmWorkspace, PluginsPanel, PlansPage, MarketplacePage, preloadScreens, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, ServerCloudPage, SettingsModal, SheetsPage,
+  LocalVmWorkspace, MessagesPage, PluginsPanel, PlansPage, MarketplacePage, preloadScreens, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, ServerCloudPage, SettingsModal, SheetsPage,
   TasksPage, TeamMapPage, TriggersPage, UsagePage, WhiteboardPage, WorkflowsPage,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { readTopbarSurface, rememberTopbarSurface } from "@/lib/topbar-surface";
 import { MobileNavBar } from "@/components/MobileNavBar";
 import { useRoomPanelShown } from "@/lib/room-panel";
 import { WorkspaceBackupRecovery } from "@/components/WorkspaceBackupSettings";
@@ -122,6 +125,17 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     return window.ogb.environments.onOpenSettings?.(open);
   }, [dispatch]);
   useEffect(() => {
+    // A public "signup" link (the pricing site's CTAs, the API page) opens the real Whilo Cloud buy flow, then clears
+    // the parameter so a reload does not reopen it.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("signup") !== "1") return;
+    url.searchParams.delete("signup");
+    url.searchParams.delete("plan");
+    url.searchParams.delete("api");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    dispatch({ type: "openCloudAdd", source: "app_pages" });
+  }, [dispatch]);
+  useEffect(() => {
     const rest = takePhonePairingRequest(window.location.href);
     if (rest === null) return;
     window.history.replaceState(null, "", rest);
@@ -143,6 +157,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   cloudAddOpened.current ||= Boolean(state.cloudAdd);
   const [localVmWorkspaceBotId, setLocalVmWorkspaceBotId] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const topbarRestoredRef = useRef(false);
   const previousViewRef = useRef(state.activeView);
   const calendarOriginRef = useRef<"chat" | "team-map" | "web-panel">("chat");
   const loading = loadingLine({ connected: state.connected, hydrated: state.hydrated === true, developer: import.meta.env.DEV });
@@ -255,6 +270,19 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     if (viewAllowedInMode(state.activeView, whiloMode)) return;
     dispatch({ type: "showChat" });
   }, [dispatch, state.activeView, whiloMode]);
+
+  useEffect(() => {
+    if (state.hydrated !== true || firstRun) return;
+    if (!topbarRestoredRef.current) {
+      topbarRestoredRef.current = true;
+      const remembered = readTopbarSurface();
+      if (state.activeView === "chat" && remembered && viewAllowedInMode(remembered, whiloMode)) {
+        dispatch({ type: "showSurface", surface: remembered });
+        return;
+      }
+    }
+    rememberTopbarSurface(state.activeView);
+  }, [dispatch, firstRun, state.activeView, state.hydrated, whiloMode]);
 
   const openLocalVmWorkspace = (botId: string) => {
     dispatch({ type: "toggleComputer", open: false });
@@ -372,6 +400,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           menuButtonRef.current?.focus();
         }}
       />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      {!calendarFocus && <TopbarSwitch />}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       {state.activeView === "team-map" ? (
         <TeamMapPage />
       ) : state.activeView === "workflows" ? (
@@ -387,9 +418,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       ) : state.activeView === "server-cloud" ? (
         <ServerCloudPage />
       ) : state.activeView === "plans" ? (
-        <PlansPage onChoose={() => dispatch({ type: "toggleAppSettings", open: true, section: "settingsTabs" })} onOpenServerCloud={() => dispatch({ type: "showSurface", surface: "server-cloud" })} />
+        <PlansPage onChoose={(planId) => dispatch({ type: "openCloudAdd", source: "app_settings", ...(cloudTierForPlan(planId) ? { tier: cloudTierForPlan(planId)! } : {}) })} onOpenServerCloud={() => dispatch({ type: "showSurface", surface: "server-cloud" })} onBuyCloud={(tier) => dispatch({ type: "openCloudAdd", source: "app_settings", tier })} />
       ) : state.activeView === "marketplace" ? (
         <MarketplacePage />
+      ) : state.activeView === "messages" ? (
+        <MessagesPage />
       ) : state.activeView === "whiteboard" ? (
         <WhiteboardPage />
       ) : state.activeView === "sheets" ? (
@@ -438,6 +471,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
           )}
         </main>
       )}
+      </div>
+      </div>
       {/* Sibling panels need distinct keys: two keyed `bot.id` collide in React's keyed reconciliation. */}
       {state.settingsOpen && bot && (
         remoteClient
