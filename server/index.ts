@@ -111,8 +111,9 @@ import { createWhiloBoardRoutes } from "./routes/whilo-board.ts";
 import { DataSheetRegistry } from "./data/sheet.ts";
 import { DataFailure } from "./data/types.ts";
 import { TeamComputers, teamComputerOwner, type TeamComputerRecord } from "./team-computers.ts";
-import { isEffortLevel, type CardAnswerer, type ResolvedSender, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
+import { isEffortLevel, type CardAnswerer, type ResolvedSender, type ScheduledMessage, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
 import { CHANNEL_OVERRIDES_MAX, isChannelOverride, type ChannelOverride } from "../shared/channel-override.ts";
+import { SLOWMODE_MAX_SECONDS, isSlowmodeSeconds } from "../shared/channel-slowmode.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../shared/ask-question.ts";
 import { parseToolScope } from "../shared/tool-scope.ts";
 import type { TeamComputersPayload } from "../shared/team-computer.ts";
@@ -552,6 +553,7 @@ import {
 import { cookieMaxAgeSeconds, formatPairingCode, pairingRequest, SessionRegistry, type SessionRecord } from "./sessions.ts";
 import { ThreadStarters } from "./thread-starters.ts";
 import {
+  adminActorLabel,
   appendAdminAction,
   BOT_AUDIT_FIELDS,
   botAuditSnapshot,
@@ -565,6 +567,7 @@ import {
   type AdminActionRow,
   type AdminActor,
 } from "./admin-activity.ts";
+import { createAuditRoutes, flushAuditLog, noteAuditActor, pruneAuditLog, recordChannelAudit, textDigest } from "./audit.ts";
 import {
   frameForMember,
   memberBody, memberFramePayload,
@@ -610,7 +613,10 @@ import { createInternalChiefTeamRoutes } from "./routes/internal-chief-team.ts";
 import { createRoomHoldRoutes } from "./routes/room-holds.ts";
 import { checkedGroupResponder, createGroupRoutes } from "./routes/groups.ts";
 import { createChannelRoutes } from "./routes/channels.ts";
+import { archiveRefusal, channelRefusal } from "./channel-access-guard.ts";
+import { createScheduledMessageRoutes, createScheduledMessageStore, createScheduledMessageSweep, scheduledTriggerAsUsage, scheduledTriggerOf } from "./scheduled-messages.ts";
 import { createTaskRoutes } from "./routes/tasks.ts";
+import { createMissionRoutes } from "./routes/missions.ts";
 import { createTeamRoutes } from "./routes/teams.ts";
 import { createThreadModelRoutes } from "./routes/thread-models.ts";
 import { createUndoRoutes } from "./routes/undo.ts";
@@ -630,6 +636,7 @@ import { teamAdminSummary } from "./cloud-team-admin.ts";
 import { createSetupImportRoutes } from "./routes/setup-import.ts";
 import { createComputerRoutes } from "./routes/computers.ts";
 import { createStatusRoutes } from "./routes/status.ts";
+import { createDriveDocs, createDriveRoutes } from "./drive.ts";
 import { findAntigravityLeftovers, removeAntigravityLeftovers } from "./drivers/antigravity-temp.ts";
 import { createLiveRoutes } from "./routes/live.ts";
 import { createNotificationRoutes } from "./routes/notifications.ts";
@@ -2819,6 +2826,16 @@ const store = new Store(
   () => appLanguage() ?? Intl.DateTimeFormat().resolvedOptions().locale,
   () => sharedMembership() ? undefined : cfg.profile?.name,
 );
+// Route modules delete rooms without the request's auth; the ambient actor scope says who asked.
+const deleteGroupRecord = store.deleteGroup.bind(store);
+store.deleteGroup = (id: string) => {
+  const before = store.group(id);
+  const deleted = deleteGroupRecord(id);
+  if (deleted && before) {
+    recordChannelAudit(DATA_DIR, { action: "channel.delete", groupId: before.id, name: before.name });
+  }
+  return deleted;
+};
 const outsideLineage = createOutsideLineage({
   home: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM), solo: () => cloudHome?.solo() === true, store,
   confinedNow: (threadId) => guestDrivenTurns.has(threadId), activeRun: activeRoutineRunForThread,
@@ -3600,7 +3617,7 @@ function groupIsWorking(group: GroupRecord): boolean {
 }
 
 // Shared by the public and Chief room tools: authorization stays at each ingress.
-function createChannel(value: unknown): GroupRecord {
+function createChannel(value: unknown, audit?: { actor: string; via?: "bot" }): GroupRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw Object.assign(new Error("channel must be a JSON object"), { status: 400 });
   }
@@ -3643,10 +3660,27 @@ function createChannel(value: unknown): GroupRecord {
     if (!responder) throw Object.assign(new Error("invalid setup.defaultResponder"), { status: 400 });
     setup = { bulletin: requested.bulletin, defaultResponder: responder, completed: true };
   }
-  return store.createGroup(name, memberIds, false, section, setup ?? (deciderReady(cfg, "roomRouting") ? { defaultResponder: { kind: "auto" } } : undefined));
+  const group = store.createGroup(name, memberIds, false, section, setup ?? (deciderReady(cfg, "roomRouting") ? { defaultResponder: { kind: "auto" } } : undefined));
+  recordChannelAudit(DATA_DIR, {
+    action: "channel.create",
+    actor: audit?.actor,
+    via: audit?.via,
+    groupId: group.id,
+    name: group.name,
+    after: auditChannelFields(group, ["memberIds", "section", "accessMode", "audienceRoleIds", "slowmodeSeconds", "defaultResponder", "turnTimeoutMinutes", "cwd"]),
+  });
+  return group;
 }
 
-function updateChannel(groupId: string, value: unknown): GroupRecord {
+/** Read-state and message pins are not room management; everything else a PATCH names lands in the channel audit. */
+const AUDIT_SKIP_PATCH = new Set(["unread", "pinnedMessageId", "pinnedMessageIds"]);
+
+function auditChannelFields(record: GroupRecord, keys: readonly string[]): Record<string, unknown> {
+  const source = record as unknown as Record<string, unknown>;
+  return Object.fromEntries(keys.map((key) => [key, key === "bulletin" ? textDigest(source[key]) : source[key] ?? null]));
+}
+
+function updateChannel(groupId: string, value: unknown, audit?: { actor: string; via?: "bot" }): GroupRecord {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw Object.assign(new Error("body must be a JSON object"), { status: 400 });
   }
@@ -3788,15 +3822,46 @@ function updateChannel(groupId: string, value: unknown): GroupRecord {
       throw Object.assign(new Error("audienceRoleIds must be role ids"), { status: 400 });
     } else patch.audienceRoleIds = [...new Set(body.audienceRoleIds as string[])].slice(0, 50);
   }
+  if (body.slowmodeSeconds !== undefined) {
+    if (body.slowmodeSeconds === null || body.slowmodeSeconds === 0) patch.slowmodeSeconds = undefined;
+    else if (!isSlowmodeSeconds(body.slowmodeSeconds)) {
+      throw Object.assign(new Error(`slowmodeSeconds must be whole seconds from 0 to ${SLOWMODE_MAX_SECONDS}`), { status: 400 });
+    } else patch.slowmodeSeconds = body.slowmodeSeconds;
+  }
+  if (body.archivedAt !== undefined) {
+    if (existing.dm) throw Object.assign(new Error("direct-message channels cannot be archived"), { status: 400 });
+    if (body.archivedAt === null) patch.archivedAt = null;
+    else if (typeof body.archivedAt === "number" && Number.isFinite(body.archivedAt) && body.archivedAt >= 0) {
+      patch.archivedAt = body.archivedAt;
+    } else throw Object.assign(new Error("archivedAt must be a timestamp, or null to unarchive"), { status: 400 });
+  }
   // Admin-only, and the only way a room's floor widens; a Chief's PATCH never has it.
   const resetAudience = body.resetAudience !== undefined;
   if (resetAudience) {
     if (body.resetAudience !== true) throw Object.assign(new Error("resetAudience must be true"), { status: 400 });
     patch.audienceFloor = undefined;
   }
+  const auditKeys = Object.keys(patch).filter((key) => !AUDIT_SKIP_PATCH.has(key));
+  const auditBefore = auditKeys.length ? auditChannelFields(existing, auditKeys) : null;
   const group = store.patchGroup(groupId, patch);
   if (resetAudience) audienceChanged();
   if (!group) throw Object.assign(new Error("no such room"), { status: 404 });
+  if (auditBefore) {
+    const after = auditChannelFields(group, auditKeys);
+    const changed = auditKeys.filter((key) => JSON.stringify(auditBefore[key]) !== JSON.stringify(after[key]));
+    if (changed.length) {
+      recordChannelAudit(DATA_DIR, {
+        action: "channel.update",
+        actor: audit?.actor,
+        via: audit?.via,
+        groupId: group.id,
+        name: group.name,
+        changed,
+        before: Object.fromEntries(changed.map((key) => [key, auditBefore[key]])),
+        after: Object.fromEntries(changed.map((key) => [key, after[key]])),
+      });
+    }
+  }
   return group;
 }
 
@@ -4188,6 +4253,7 @@ function publicGroupState(record: GroupRecord): WireGroup {
     // Always present (null when cleared), so a client's shallow merge clears a stale value.
     description: record.description ?? null,
     turnTimeoutMinutes: record.turnTimeoutMinutes ?? null,
+    archivedAt: record.archivedAt ?? null,
     usage: usage ?? null,
     memberContext: roomMemberContexts.forThread(group.threadId) ?? null,
     busyBotId: currentSpeaker?.botId ?? (activeWorking ? record.busyBotId : null),
@@ -12146,7 +12212,7 @@ const workspaceBackupAccess = {
     pause: () => { routines?.stop(); calendarCalls?.stop(); botWaits.stop(); watchdog.stop(); memoryUpkeep.pause(); },
     resume: () => { if (!moveFreeze.frozen()) { routines?.start(); calendarCalls?.start(); botWaits.start(); } watchdog.start(); memoryUpkeep.resume(); },
     flush: async () => {
-      await Promise.all([flushAllProfileHistory(), flushAllMemoryJournals(), flushUsageLedger(DATA_DIR), flushDecisionLog(DATA_DIR), flushAdminActivity(DATA_DIR)]);
+      await Promise.all([flushAllProfileHistory(), flushAllMemoryJournals(), flushUsageLedger(DATA_DIR), flushDecisionLog(DATA_DIR), flushAdminActivity(DATA_DIR), flushAuditLog(DATA_DIR)]);
       // Writers gated and work idle: release the WAL connection for a consistent snapshot; Store reopens it lazily.
       await closeMessageSearch();
       closeMessageDb();
@@ -12355,6 +12421,51 @@ ROUTES.push(createChannelRoutes({
   stagedSkillCleanupsForThread,
   rejectDeletedThreadSkillStages,
 }));
+// Scheduled ("send later") messages: stored in their own file, delivered by the same send paths a live message takes.
+const scheduledMessages = createScheduledMessageStore({ file: join(DATA_DIR, "scheduled-messages.json") });
+const deliverScheduledMessage = async (record: ScheduledMessage): Promise<"sent" | "drop"> => {
+  const replyTo = record.replyToId ? resolveReplyTarget(record.threadId, record.replyToId) : undefined;
+  const trigger = scheduledTriggerAsUsage(record.trigger);
+  if (record.kind === "group") {
+    const group = record.groupId ? store.group(record.groupId) : store.groupByThread(record.threadId);
+    if (!group || group.archivedAt != null) return "drop";
+    const ownsThread = group.dm
+      ? group.threadId === record.threadId
+      : Boolean(store.groupTaskByThread(group.id, record.threadId));
+    if (!ownsThread) return "drop";
+    startGroupTurn(group.id, record.text, replyTo, `sched_${record.id}`, "chat", undefined, {
+      threadId: record.threadId, via: "api", sender: record.sender, trigger,
+      ...(record.mentions?.length ? { mentions: record.mentions } : {}),
+    });
+    return "sent";
+  }
+  const bot = record.botId ? store.bot(record.botId) : store.botByThread(record.threadId);
+  if (!bot || !store.taskByThread(bot.id, record.threadId)) return "drop";
+  await acceptDirectSend({
+    botId: bot.id, threadId: record.threadId, text: record.text,
+    sendId: `sched_${record.id}`, replyTo, sender: record.sender, trigger,
+    personPresent: true,
+    ...(record.mentions?.length ? { mentions: record.mentions } : {}),
+  });
+  return "sent";
+};
+const scheduledMessageSweep = createScheduledMessageSweep({ scheduled: scheduledMessages, deliver: deliverScheduledMessage, now: () => Date.now() });
+ROUTES.push(createScheduledMessageRoutes({
+  scheduled: scheduledMessages,
+  now: () => Date.now(),
+  group: (id) => store.group(id),
+  groupTaskByThread: (groupId, threadId) => store.groupTaskByThread(groupId, threadId),
+  bot: (id) => store.bot(id),
+  botByThread: (threadId) => store.botByThread(threadId),
+  taskByThread: (botId, threadId) => store.taskByThread(botId, threadId),
+  sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId),
+  groupSendRefusal: (auth, group) => archiveRefusal(group) ?? channelRefusal(group, memberAuthorityFor(auth, ownerOrAdmin), "post"),
+  threadSendRefusal: (auth, threadId) => cloudGuestSendRefusal(auth, threadId),
+  actorKey: (auth) => (auth.kind === "session" ? actorKey(auth) : THIS_COMPUTER),
+  sender: (auth) => messageSender(auth),
+  trigger: (auth) => scheduledTriggerOf(usageTriggerFor(auth)),
+}));
+ROUTES.push(createAuditRoutes({ dataDir: DATA_DIR }));
 const taskRoutes = createTaskRoutes({
   store, threadRead: teamMessages.seen,
   cloudHome: Boolean(CLOUD_HOME),
@@ -12390,7 +12501,7 @@ const taskRoutes = createTaskRoutes({
   revokeInternalCapabilitiesForThread,
   stagedSkillCleanupsForThread,
   rejectDeletedThreadSkillStages,
-}); ROUTES.push(taskRoutes); const leaveTeam = CLOUD_TEAM ? createTeamMemberLeft({ dataDir: DATA_DIR, store, openedBy: (person) => threadStarters.threadsOf(person, 50_000), privateTo: teamHost.privateTo, revokeSessions: (email) => sessions.revokeMember(email), busy: threadBusy, stop: (botId, threadId) => interruptDirectThread(botId, threadId, "The person left the team"), deleteTasks: taskRoutes.deleteTasks, stopBot: (botId) => memberOwnBot.stopWork(botId, "The person left the team"), deleteBot: memberOwnBot.remove, threadsReferencing, deleteAttachment: (name) => deleteAttachment(join(ATTACHMENTS_DIR, name)), eraseBrowsers: eraseAudienceBrowsers, forgetConnections: (person) => { teamConnections.forgetPerson(person); personRooms.reads?.forgetPerson(person); } }) : null;
+}); ROUTES.push(taskRoutes, createMissionRoutes({ store })); const leaveTeam = CLOUD_TEAM ? createTeamMemberLeft({ dataDir: DATA_DIR, store, openedBy: (person) => threadStarters.threadsOf(person, 50_000), privateTo: teamHost.privateTo, revokeSessions: (email) => sessions.revokeMember(email), busy: threadBusy, stop: (botId, threadId) => interruptDirectThread(botId, threadId, "The person left the team"), deleteTasks: taskRoutes.deleteTasks, stopBot: (botId) => memberOwnBot.stopWork(botId, "The person left the team"), deleteBot: memberOwnBot.remove, threadsReferencing, deleteAttachment: (name) => deleteAttachment(join(ATTACHMENTS_DIR, name)), eraseBrowsers: eraseAudienceBrowsers, forgetConnections: (person) => { teamConnections.forgetPerson(person); personRooms.reads?.forgetPerson(person); } }) : null;
 ROUTES.push(createTeamRoutes({
   store,
   cfg,
@@ -12510,6 +12621,9 @@ ROUTES.push(createStatusRoutes({
   browserEngineInstall: { get: () => browserEngineInstall, set: (install) => { browserEngineInstall = install; } },
   browserEngineInstallError: { set: (error) => { browserEngineInstallError = error; } },
 }));
+
+const driveDocs = createDriveDocs(DATA_DIR);
+ROUTES.push(createDriveRoutes({ docs: driveDocs, localName: cfg.profile?.name?.trim() || "You" }));
 
 ROUTES.push(desktopViewer.route);
 ROUTES.push(createBrowserViewerRoutes({
@@ -12803,6 +12917,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     // Every bot a member is sent (on a Team Cloud an admin's too) comes narrowed to what they may see once the request is done (memberBot).
     if (viewer.kind === "member" || visible.filtersThreads) onJsonBody(res, (body) => memberBody(body, visibleTo(viewer)));
     beginAdminAudit(req, res, method, path, auth);
+    noteAuditActor(adminActorLabel(adminActorFor(auth, req)));
 
     if (method === "POST" && path === "/api/workspace-backup/restore" && teamComputers.list().some(computer => computer.section !== null)) {
       return json(res, 409, { error: "Unassign team computers before restoring a workspace; restored team names must not gain access to existing desktops" });
@@ -14409,7 +14524,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
               bulletin: redactSecretsInText(parsed.data.bulletin ?? ""),
               defaultResponder: deciderReady(cfg, "roomRouting") ? { kind: "auto", fallbackBotId: chief.id } : { kind: "member", botId: chief.id },
             },
-          });
+          }, { actor: chief.name, via: "bot" });
           internalCapability.createdRooms = (internalCapability.createdRooms ?? 0) + 1;
           return json(res, 201, { id: group.id, name: group.name, section: group.section || "General", memberIds: group.memberIds, memberCount: group.memberIds.length });
         }
@@ -14450,7 +14565,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           if (!allowedRoster(next)) return json(res, 403, { error: "keep yourself in the room; only the user can remove its managing Chief" });
           patch.memberIds = next;
         }
-        const updated = updateChannel(room.id, patch);
+        const updated = updateChannel(room.id, patch, { actor: chief.name, via: "bot" });
         return json(res, 200, { ok: true, memberIds: updated.memberIds, memberCount: updated.memberIds.length, message: `Updated room “${updated.name}”.` });
       }
       if (await dispatchRoutes([createInternalMcpRoutes({
@@ -15514,6 +15629,7 @@ for (const group of store.groups) settleRoomFloor(group);
 const pruneDecisionLog = () => {
   void pruneDecisions(DATA_DIR, decisionRetentionDays(cfg.decisions?.retentionDays));
   void pruneAdminActivity(DATA_DIR, decisionRetentionDays(cfg.decisions?.retentionDays));
+  void pruneAuditLog(DATA_DIR, decisionRetentionDays(cfg.decisions?.retentionDays));
 };
 pruneDecisionLog();
 setInterval(pruneDecisionLog, 6 * 60 * 60_000).unref();
@@ -15523,6 +15639,9 @@ const workspaceAccessTimer = workspaceAccess ? setInterval(() => {
   void workspaceAccess!.revalidate().catch((error) => console.warn("workspace access revalidation failed", error));
 }, 10_000) : null;
 workspaceAccessTimer?.unref();
+// Anything scheduled while the server was off goes out on the first tick; then every thirty seconds.
+void scheduledMessageSweep.tick();
+scheduledMessageSweep.start();
 console.log(describeBrand(loadBrand()));
 
 // Before any row below settles: an interrupted dispatch's words come back with a review notice, never to a model a second time.
@@ -15668,6 +15787,7 @@ const gracefulShutdown = createGracefulShutdown({
     () => flushUsageLedger(DATA_DIR),
     () => flushDecisionLog(DATA_DIR),
     () => flushAdminActivity(DATA_DIR),
+    () => flushAuditLog(DATA_DIR),
     () => bus.flush(),
     () => closeMessageSearch(),
   ],
