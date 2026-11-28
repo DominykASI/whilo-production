@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Hash, LayoutGrid, MessageSquare, PawPrint } from "lucide-react";
+import { Check, ChevronDown, Hash, LayoutGrid, MessageSquare, MessagesSquare, PawPrint } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -57,6 +57,12 @@ export function WhiloModeToggle({
 
   const openMessages = () => {
     dispatch({ type: "showSurface", surface: "messages" });
+    setOpen(false);
+  };
+
+  // Threads is the cross-channel list: every conversation, wherever it lives.
+  const openThreads = () => {
+    dispatch({ type: "showSurface", surface: "threads" });
     setOpen(false);
   };
 
@@ -136,6 +142,14 @@ export function WhiloModeToggle({
             <span className="flex min-w-0 flex-1 flex-col">
               <span>{t("modules.messages")}</span>
               <span className="text-[12px] font-normal leading-4 text-ink-secondary">{t("modules.messages.hint")}</span>
+            </span>
+          </button>
+
+          <button type="button" role="menuitem" data-module="threads" onClick={openThreads} className={cn(MENU_ITEM, "text-ink hover:bg-menu-hover")}>
+            <MessagesSquare size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span>{t("modules.threads")}</span>
+              <span className="text-[12px] font-normal leading-4 text-ink-secondary">{t("modules.threads.hint")}</span>
             </span>
           </button>
 

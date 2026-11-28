@@ -22,7 +22,7 @@ import { preloadConnectedApps } from "@/lib/connected-apps";
 import { cloudTierForPlan } from "@/lib/cloud-plan";
 import {
   ActivityPanel, AgendaPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, DataPage, FilesView, InspectorPanel, KeyboardShortcutsModal, LibraryPage,
-  LocalVmWorkspace, MessagesPage, PluginsPanel, PlansPage, MarketplacePage, preloadScreens, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, ServerCloudPage, SettingsModal, SheetsPage,
+  LocalVmWorkspace, MessagesPage, ThreadsPage, PluginsPanel, PlansPage, MarketplacePage, preloadScreens, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, ServerCloudPage, SettingsModal, SheetsPage,
   TasksPage, TeamMapPage, TriggersPage, UsagePage, WhiteboardPage, WorkflowsPage,
 } from "@/components/lazy-screens";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -423,6 +423,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         <MarketplacePage />
       ) : state.activeView === "messages" ? (
         <MessagesPage />
+      ) : state.activeView === "threads" ? (
+        <ThreadsPage />
       ) : state.activeView === "whiteboard" ? (
         <WhiteboardPage />
       ) : state.activeView === "sheets" ? (

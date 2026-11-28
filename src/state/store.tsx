@@ -574,7 +574,7 @@ export interface AppState {
   liveCallVersion: number;
   liveCallLookupSeq: number;
   selectedId: string;
-  activeView: "chat" | "team-map" | "routines" | "files" | "web-panel" | "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages";
+  activeView: "chat" | "team-map" | "routines" | "files" | "web-panel" | "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" | "threads";
   /** Folders a finished move left on this computer, for Files to offer sharing. */
   filesSuggest: string[] | null; webPanelId?: string;
   routines: Routine[];
@@ -658,7 +658,7 @@ export type Action =
   | { type: "showRoutines"; section?: "schedule" | "logs"; view?: "calendar" | "list"; botId?: string; routineId?: string; runStatus?: RoutineRunStatusFilter }
   | { type: "showTeamMap" } | { type: "showWebPanel"; id: string }
   | { type: "showFiles"; suggest?: string[] }
-  | { type: "showSurface"; surface: "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" }
+  | { type: "showSurface"; surface: "whiteboard" | "sheets" | "whilo-data" | "workflows" | "agenda" | "tasks" | "usage" | "library" | "server-cloud" | "plans" | "marketplace" | "messages" | "threads" }
   | { type: "showChat" }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[]; since?: number }
   | { type: "routinesLoadFailed" } | { type: "routineRunsLoaded"; runs: RoutineRun[]; from?: number; to?: number }
