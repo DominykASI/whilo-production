@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { ArrowRight, Boxes, Check, Cpu, Gauge, Server, ShieldCheck, Sparkles, Terminal, Zap } from "lucide-react";
+import { useState, useEffect } from "react";
+import { ArrowRight, Boxes, Cpu, Gauge, Server, ShieldCheck, Sparkles, Terminal, Zap } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { pricingViewed } from "@/lib/funnel-events";
 import { DOMYNIK_MODELS, RENTAL_TIERS, estimateApiCost, formatContext, formatUsd } from "@/lib/monetization";
-import { PERSONAL_PLANS, TEAM_PLANS, PLAN_CURRENCY, promoMonthlyPrice, isNamedPlanValue, planValueKey, planWithCreditTier, type Plan } from "@/lib/plans";
+import { PERSONAL_PLANS, TEAM_PLANS, PLAN_CURRENCY, type Plan } from "@/lib/plans";
 import { whiloText } from "@/lib/whilo-workflow-text";
-
-type Billing = "monthly" | "annual";
+import { PlanCard, type Billing } from "./PlanCard";
 
 const FAQ = [
   {
@@ -70,124 +70,6 @@ function WhiloMark({ className }: { className?: string }) {
   );
 }
 
-function priceLabel(plan: Plan, billing: Billing): string {
-  const monthly = billing === "annual" ? plan.priceAnnualMonthly : plan.priceMonthly;
-  if (monthly === null) return "Custom";
-  if (monthly === 0) return "Free";
-  return formatUsd(monthly);
-}
-
-function PlanColumn({ plan, billing }: { plan: Plan; billing: Billing }) {
-  const [creditTier, setCreditTier] = useState<string | null>(plan.creditTiers?.[0]?.id ?? null);
-  const shown = planWithCreditTier(plan, creditTier);
-  const monthly = billing === "annual" ? shown.priceAnnualMonthly : shown.priceMonthly;
-  return (
-    <article
-      data-plan={plan.id}
-      data-plan-audience={plan.audience}
-      data-plan-highlight={plan.highlight ? "true" : "false"}
-      className={cn(
-        "relative flex flex-col gap-6 rounded-3xl border p-7 transition-all duration-300",
-        plan.highlight
-          ? "border-accent/60 bg-gradient-to-b from-accent/[0.14] via-white/[0.02] to-transparent shadow-[0_0_60px_-14px] shadow-accent/50 lg:-translate-y-2"
-          : "border-white/10 bg-white/[0.02] hover:border-accent/40 hover:bg-white/[0.04]",
-      )}
-    >
-      {plan.highlight && (
-        <span aria-hidden className="pointer-events-none absolute inset-x-6 -top-px h-px bg-gradient-to-r from-transparent via-accent to-transparent" />
-      )}
-      <header className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-bold tracking-tight text-ink">{whiloText(plan.nameKey)}</h3>
-          {shown.badgeKey && (
-            <span className="rounded-full border border-accent/40 bg-accent/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
-              {whiloText(shown.badgeKey)}
-            </span>
-          )}
-        </div>
-        <p className="text-[13px] leading-5 text-ink-secondary">{whiloText(plan.taglineKey)}</p>
-      </header>
-      {plan.creditTiers && (
-        <label className="flex flex-col gap-1.5 text-[12px] text-ink-secondary">
-          {whiloText("plans.credit.label")}
-          <select
-            value={creditTier ?? ""}
-            onChange={(event) => setCreditTier(event.target.value)}
-            aria-label={whiloText("plans.credit.label")}
-            className="h-11 cursor-pointer rounded-xl border border-white/10 bg-black/40 px-3 text-[13px] font-medium text-ink focus:border-accent/60 focus:outline-none"
-          >
-            {plan.creditTiers.map((tier) => (
-              <option key={tier.id} value={tier.id}>
-                {whiloText(tier.nameKey)} · {tier.credits} credits
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <div className="flex flex-col gap-1.5">
-        {(() => {
-          const promo = billing === "monthly" ? promoMonthlyPrice(shown) : null;
-          if (promo !== null && shown.priceMonthly !== null) {
-            return (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                    Black Friday 50% OFF · até 30/11
-                  </span>
-                </div>
-                <div className="flex items-end gap-2">
-                  <span className="text-5xl font-extrabold tracking-tight text-ink">{formatUsd(promo)}</span>
-                  {promo > 0 && <span className="pb-2 text-[12px] text-ink-secondary">{whiloText("plans.perMonth")}</span>}
-                  <span className="pb-2 text-lg font-semibold text-ink-secondary/70 line-through decoration-rose-400/70">{formatUsd(shown.priceMonthly)}</span>
-                </div>
-                <p className="text-[12px] font-medium text-emerald-300">Agent Pro+ por {formatUsd(promo)}/mês (era {formatUsd(shown.priceMonthly)}) na Black Friday — 50% de desconto até o fim de novembro.</p>
-              </>
-            );
-          }
-          return (
-            <div className="flex items-end gap-1.5">
-              <span className="text-5xl font-extrabold tracking-tight text-ink">{priceLabel(shown, billing)}</span>
-              {monthly !== null && monthly > 0 && <span className="pb-2 text-[12px] text-ink-secondary">{whiloText("plans.perMonth")}</span>}
-            </div>
-          );
-        })()}
-      </div>
-      {billing === "annual" && monthly !== null && monthly > 0 && shown.priceMonthly !== null && (
-        <p className="text-[11px] font-medium text-accent">Billed annually · save 20% vs monthly ({formatUsd(shown.priceMonthly)}/mo)</p>
-      )}
-      <ul className="flex flex-col gap-3 border-t border-white/10 pt-6" aria-label={`${whiloText(plan.nameKey)} limits`}>
-        {shown.limitKeys.map((limit) => (
-          <li key={limit.key} className="flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-ink-secondary">{whiloText(limit.key)}</span>
-            <span className="font-semibold tabular-nums text-ink">{isNamedPlanValue(limit.value) ? whiloText(planValueKey(limit.value)) : limit.value}</span>
-          </li>
-        ))}
-      </ul>
-      <ul className="flex flex-1 flex-col gap-2.5" aria-label={`${whiloText(plan.nameKey)} benefits`}>
-        {plan.benefitKeys.map((benefit) => (
-          <li key={benefit.key} className="flex items-start gap-2.5 text-[13px] text-ink-secondary">
-            <Check size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
-            <span>{whiloText(benefit.key)}</span>
-          </li>
-        ))}
-      </ul>
-      <a
-        href={plan.id === "enterprise" ? "mailto:sales@onerall.com?subject=Whilo%20Enterprise" : `/app?signup=1&plan=${plan.id}`}
-        aria-label={`${whiloText(plan.ctaKey)} — ${whiloText(plan.nameKey)}`}
-        className={cn(
-          "flex h-12 items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70",
-          plan.highlight
-            ? "bg-accent text-white shadow-lg shadow-accent/30 hover:brightness-110"
-            : "border border-white/15 bg-white/[0.03] text-ink hover:border-accent/50 hover:bg-accent/10",
-        )}
-      >
-        {whiloText(plan.ctaKey)}
-        <ArrowRight size={16} aria-hidden="true" />
-      </a>
-    </article>
-  );
-}
-
 function PlanBand({
   id,
   title,
@@ -210,7 +92,7 @@ function PlanBand({
       </div>
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => (
-          <PlanColumn key={plan.id} plan={plan} billing={billing} />
+          <PlanCard key={plan.id} plan={plan} billing={billing} skin="site" />
         ))}
       </div>
     </section>
@@ -288,7 +170,7 @@ function ServersBand() {
         ))}
       </div>
       <p className="text-center text-[12px] text-ink-secondary">
-        Provision and manage rented machines in-app via <a href="/app" className="font-medium text-accent hover:underline">Server Cloud</a>. Pricing shown is estimate guidance; live billing terms depend on your active checkout/provider integration.
+        Provision and manage rented machines in-app via <a href="/app" className="font-medium text-accent hover:underline">Whilo Cloud</a>. Every rented machine is bought through Whilo Cloud checkout.
       </p>
     </section>
   );
@@ -343,7 +225,7 @@ function ApiBand() {
           <Zap size={16} aria-hidden="true" />
           Get API access
         </a>
-        <p className="text-center text-[11px] text-ink-tertiary">API key issuance and live billing depend on your account/backend setup. Use this endpoint as the integration target.</p>
+        <p className="text-center text-[11px] text-ink-tertiary">API access is issued from your Whilo Cloud account once a plan is active.</p>
       </div>
     </section>
   );
@@ -351,10 +233,11 @@ function ApiBand() {
 
 export function PricingSite() {
   const [billing, setBilling] = useState<Billing>("monthly");
+  useEffect(() => { pricingViewed("pricing_site"); }, []);
   const totalPlans = PERSONAL_PLANS.length + TEAM_PLANS.length;
   return (
     <div data-skin="midnight" data-pricing-page className="min-h-dvh bg-[#08080b] font-sans text-ink antialiased">
-      <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-[560px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(31,107,247,0.22),transparent_70%)]" />
+      <div aria-hidden className="pointer-events-none fixed left-[var(--rail-beside,0px)] right-0 top-0 h-[560px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(31,107,247,0.22),transparent_70%)]" />
       <div aria-hidden className="pointer-events-none fixed right-[-10%] top-[20%] h-72 w-72 rounded-full bg-accent/10 blur-3xl" />
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-6">
         <a href="/" className="flex items-center gap-2.5 text-[17px] font-extrabold tracking-tight text-ink">
@@ -457,7 +340,7 @@ export function PricingSite() {
       </main>
       <footer className="relative z-10 border-t border-white/10">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-[12px] text-ink-secondary">
-          <span>© {new Date().getFullYear()} Whilo · Onerall. Prices in {PLAN_CURRENCY}. Public checkout and live billing require configured payment providers.</span>
+          <span>© {new Date().getFullYear()} Whilo · Onerall. Prices in {PLAN_CURRENCY}. Every plan is bought through Whilo Cloud checkout.</span>
           <nav className="flex items-center gap-5">
             <a href="/pricing" className="transition-colors hover:text-ink">Pricing</a>
             <a href="/app" className="transition-colors hover:text-ink">Open app</a>

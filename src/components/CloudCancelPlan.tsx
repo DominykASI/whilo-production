@@ -6,6 +6,7 @@ import type { CloudCancelAnswer, CloudCancelSurvey, CloudRenewalResult } from ".
 import type { CloudRenewal } from "../../electron/cloud-list.mjs";
 import { cn } from "@/lib/cn";
 import { activeLocale, t } from "@/lib/i18n";
+import { planCancelled, planKept } from "@/lib/funnel-events";
 import type { LocaleKey } from "@/locales";
 
 export const CLOUD_CALL_URL = "https://cal.com/milind-soni-002qed/30min";
@@ -94,13 +95,15 @@ export function CloudCancelSheet({ renewal, actions, onClose }: { renewal: Cloud
     const result = await actions.cancel(said ? { answer: picked, ...(expected.trim() ? { expected } : {}), ...(improve.trim() ? { improve } : {}) } : null);
     if (result.outcome === "cancelled") {
       changed.current = true;
+      // The reason someone leaves is the most valuable signal a subscription business has.
+      if (picked !== null) planCancelled(picked, null);
       setState({ step: "done", renewal: result.renewal ?? { ...renewal, cancelled: true, endsAt: renewal.renewsAt, renewsAt: null }, surveyed: result.surveyed });
     } else if (result.outcome === "browser") setState({ step: "browser" });
     else setFailed(true);
   });
   const keep = () => run(async () => {
     const result = await actions.keep();
-    if (result.outcome === "kept") { changed.current = true; onClose(true); }
+    if (result.outcome === "kept") { changed.current = true; planKept(null); onClose(true); }
     else if (result.outcome === "browser") setState({ step: "browser" });
     else setFailed(true);
   });

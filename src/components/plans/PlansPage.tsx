@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { ArrowRight, Boxes, Check, CheckCircle2, Cloud, Copy, Cpu, Gauge, Server, Sparkles, Terminal } from "lucide-react";
+import { CheckCircle2, Cloud, Copy, Cpu, Gauge, Boxes, Server, Sparkles, Terminal } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { pricingViewed } from "@/lib/funnel-events";
 import {
   DOMYNIK_MODELS,
   RENTAL_TIERS,
@@ -13,15 +14,11 @@ import {
   PERSONAL_PLANS,
   TEAM_PLANS,
   PLAN_CURRENCY,
-  promoMonthlyPrice,
-  isNamedPlanValue,
-  planValueKey,
-  planWithCreditTier,
   type Plan,
 } from "@/lib/plans";
 import { whiloText } from "@/lib/whilo-workflow-text";
+import { PlanCard, type Billing } from "./PlanCard";
 
-type Billing = "monthly" | "annual";
 type Tab = "plans" | "servers" | "api";
 
 const TABS: { id: Tab; labelKey: string; icon: typeof Cloud }[] = [
@@ -29,127 +26,6 @@ const TABS: { id: Tab; labelKey: string; icon: typeof Cloud }[] = [
   { id: "servers", labelKey: "plans.tab.servers", icon: Server },
   { id: "api", labelKey: "plans.tab.api", icon: Terminal },
 ];
-
-function price(plan: Plan, billing: Billing): string {
-  const monthly = billing === "annual" ? plan.priceAnnualMonthly : plan.priceMonthly;
-  if (monthly === null) return whiloText("plans.custom");
-  if (monthly === 0) return whiloText("plans.free");
-  return formatUsd(monthly);
-}
-
-function PlanCard({ plan, billing, onChoose }: { plan: Plan; billing: Billing; onChoose: (id: string) => void }) {
-  const [creditTier, setCreditTier] = useState<string | null>(plan.creditTiers?.[0]?.id ?? null);
-  const shown = planWithCreditTier(plan, creditTier);
-  const badge = shown.badgeKey ? whiloText(shown.badgeKey) : null;
-  const monthly = billing === "annual" ? shown.priceAnnualMonthly : shown.priceMonthly;
-  return (
-    <article
-      data-plan={plan.id}
-      data-plan-audience={plan.audience}
-      data-plan-highlight={plan.highlight ? "true" : "false"}
-      className={cn(
-        "group relative flex flex-col gap-5 overflow-hidden rounded-3xl border p-6 transition-all duration-300",
-        plan.highlight
-          ? "border-accent/60 bg-gradient-to-b from-accent/[0.12] via-card to-card shadow-[0_0_50px_-12px] shadow-accent/40"
-          : "border-hairline bg-card hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-2xl hover:shadow-black/30",
-      )}
-    >
-      {plan.highlight && (
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-accent to-transparent" />
-      )}
-      {badge && (
-        <span className="absolute right-5 top-5 rounded-full border border-accent/40 bg-accent/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent">
-          {badge}
-        </span>
-      )}
-      <header className="flex flex-col gap-1.5">
-        <h3 className="text-lg font-bold tracking-tight text-ink">{whiloText(plan.nameKey)}</h3>
-        <p className="min-h-[2.5rem] text-[13px] leading-5 text-ink-secondary">{whiloText(plan.taglineKey)}</p>
-      </header>
-      {plan.creditTiers && (
-        <label className="flex flex-col gap-1.5 text-[12px] text-ink-secondary">
-          {whiloText("plans.credit.label")}
-          <select
-            value={creditTier ?? ""}
-            onChange={(event) => setCreditTier(event.target.value)}
-            aria-label={whiloText("plans.credit.label")}
-            className="h-11 cursor-pointer rounded-xl border border-hairline bg-inset px-3 text-[13px] font-medium text-ink focus:border-focus focus:outline-none"
-          >
-            {plan.creditTiers.map((tier) => (
-              <option key={tier.id} value={tier.id}>
-                {whiloText(tier.nameKey)} · {tier.credits} credits
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <div className="flex flex-col gap-1">
-        {(() => {
-          const promo = billing === "monthly" ? promoMonthlyPrice(shown) : null;
-          if (promo !== null && shown.priceMonthly !== null) {
-            return (
-              <>
-                <span className="inline-flex w-fit items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-500">Black Friday 50% OFF · até 30/11</span>
-                <div className="flex items-end gap-2">
-                  <span className="text-4xl font-extrabold tracking-tight text-ink">{formatUsd(promo)}</span>
-                  <span className="pb-1.5 text-[12px] text-ink-secondary">{whiloText("plans.perMonth")}</span>
-                  <span className="pb-1.5 text-base font-medium text-ink-tertiary line-through">{formatUsd(shown.priceMonthly)}</span>
-                </div>
-                <p className="text-[11px] text-emerald-500">De {formatUsd(shown.priceMonthly)} por {formatUsd(promo)}/mês até 30/11</p>
-              </>
-            );
-          }
-          return (
-            <>
-              <div className="flex items-end gap-1.5">
-                <span className="text-4xl font-extrabold tracking-tight text-ink">{price(shown, billing)}</span>
-                {monthly !== null && monthly > 0 && (
-                  <span className="pb-1.5 text-[12px] text-ink-secondary">
-                    {whiloText("plans.perMonth")}
-                    {billing === "annual" && <span className="ml-1 text-accent">{whiloText("plans.billedAnnual")}</span>}
-                  </span>
-                )}
-              </div>
-              {billing === "annual" && monthly !== null && monthly > 0 && shown.priceMonthly !== null && (
-                <p className="text-[11px] text-accent">Save ~20% vs monthly ({formatUsd(shown.priceMonthly)}/mo)</p>
-              )}
-            </>
-          );
-        })()}
-      </div>
-      <ul className="flex flex-col gap-2.5 border-t border-hairline pt-5">
-        {shown.limitKeys.map((limit) => (
-          <li key={limit.key} className="flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-ink-secondary">{whiloText(limit.key)}</span>
-            <span className="font-semibold text-ink">{isNamedPlanValue(limit.value) ? whiloText(planValueKey(limit.value)) : limit.value}</span>
-          </li>
-        ))}
-      </ul>
-      <ul className="flex flex-1 flex-col gap-2">
-        {plan.benefitKeys.map((benefit) => (
-          <li key={benefit.key} className="flex items-start gap-2 text-[13px] text-ink-secondary">
-            <Check size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
-            <span>{whiloText(benefit.key)}</span>
-          </li>
-        ))}
-      </ul>
-      <button
-        type="button"
-        onClick={() => onChoose(plan.id)}
-        aria-label={`${whiloText(plan.ctaKey)} — ${whiloText(plan.nameKey)}`}
-        className={cn(
-          "flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
-          plan.highlight
-            ? "bg-accent text-white shadow-lg shadow-accent/30 hover:brightness-110"
-            : "border border-hairline bg-raised text-ink hover:border-accent/50 hover:bg-accent/10",
-        )}
-      >
-        {whiloText(plan.ctaKey)}
-        <ArrowRight size={16} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
-      </button>
-    </article>
-  );
-}
 
 function PlanGrid({ title, subtitle, plans, billing, onChoose }: {
   title: string;
@@ -167,35 +43,23 @@ function PlanGrid({ title, subtitle, plans, billing, onChoose }: {
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => (
-          <PlanCard key={plan.id} plan={plan} billing={billing} onChoose={onChoose} />
+          <PlanCard key={plan.id} plan={plan} billing={billing} skin="app" onChoose={onChoose} />
         ))}
       </div>
     </section>
   );
 }
 
-function ServersPanel({ onRent }: { onRent?: () => void }) {
+/** The Cloud tier a rental card buys: the closest plan on sale, so one click lands on a real checkout. */
+const RENTAL_TO_CLOUD: Record<string, string> = { nano: "starter", standard: "personal", pro: "pro", max: "max", dedicated: "max" };
+
+function ServersPanel({ onBuyCloud }: { onBuyCloud?: (tier: string) => void }) {
   const [hours, setHours] = useState(160);
-  const [rentFeedback, setRentFeedback] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!rentFeedback) return;
-    const t = setTimeout(() => setRentFeedback(null), 2200);
-    return () => clearTimeout(t);
-  }, [rentFeedback]);
-
-  const handleRent = (tierName: string) => {
-    if (onRent) {
-      onRent();
-      return;
-    }
-    setRentFeedback(`${tierName}: open Server Cloud to provision.`);
-  };
 
   return (
     <div className="flex flex-col gap-6" data-channel="servers-rental">
       <div className="flex flex-col gap-1">
-        <span className="w-fit rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Extra channel 1</span>
+        <span className="w-fit rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">{whiloText("rentals.badge.channel")}</span>
         <h2 className="text-xl font-bold tracking-tight text-ink">{whiloText("rentals.title")}</h2>
         <p className="text-[13px] text-ink-secondary">{whiloText("rentals.subtitle")}</p>
       </div>
@@ -213,9 +77,6 @@ function ServersPanel({ onRent }: { onRent?: () => void }) {
         />
         <span className="w-20 text-right text-[13px] font-semibold tabular-nums text-ink">{hours}h</span>
       </div>
-      {rentFeedback && (
-        <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-[12px] text-accent">{rentFeedback}</p>
-      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {RENTAL_TIERS.map((tier) => {
           const hourCost = Math.round(hours * tier.hourly * 100) / 100;
@@ -263,18 +124,18 @@ function ServersPanel({ onRent }: { onRent?: () => void }) {
               </div>
               <button
                 type="button"
-                onClick={() => handleRent(whiloText(tier.nameKey))}
+                onClick={() => onBuyCloud?.(RENTAL_TO_CLOUD[tier.id] ?? "pro")}
                 className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-raised text-[13px] font-semibold text-ink transition-colors hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <Cloud size={15} aria-hidden="true" />
-                {onRent ? `${whiloText("rentals.rent")} · Server Cloud` : whiloText("rentals.rent")}
+                {whiloText("rentals.buy")}
               </button>
             </article>
           );
         })}
       </div>
       <p className="text-[12px] text-ink-secondary">
-        Rental provisioning and live billing are managed in Server Cloud. This panel provides transparent estimates and a direct path to provision capacity.
+        Every rented machine is bought through Whilo Cloud checkout, which sets it up and bills it. The hourly figures here are the estimate for the plan's own machine.
       </p>
     </div>
   );
@@ -382,15 +243,17 @@ function ApiPanel({ baseUrl }: { baseUrl: string }) {
   );
 }
 
-export function PlansPage({ onChoose, onOpenServerCloud }: {
+export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
   onChoose?: (planId: string) => void;
   onOpenServerCloud?: () => void;
+  onBuyCloud?: (tier: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("plans");
   const [billing, setBilling] = useState<Billing>("monthly");
   const [deepLink, setDeepLink] = useState("https://api.domynik.ai/v1");
   const [urlCopied, setUrlCopied] = useState(false);
   const choose = (id: string) => (onChoose ? onChoose(id) : undefined);
+  useEffect(() => { pricingViewed("plans_page"); }, []);
   const style: CSSProperties = { WebkitAppRegion: "no-drag" } as CSSProperties;
   const totalPlans = PERSONAL_PLANS.length + TEAM_PLANS.length;
 
@@ -463,6 +326,24 @@ export function PlansPage({ onChoose, onOpenServerCloud }: {
         <div className="mx-auto flex max-w-6xl flex-col gap-10">
           {tab === "plans" && (
             <>
+              <button
+                type="button"
+                onClick={onOpenServerCloud}
+                data-cloud-primary-cta
+                className="group relative flex w-full items-center gap-4 overflow-hidden rounded-3xl border border-accent/40 bg-[linear-gradient(120deg,color-mix(in_srgb,var(--color-accent)_18%,transparent),transparent_70%)] p-5 text-left transition-colors hover:border-accent/70"
+              >
+                <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-2xl border border-accent/30 bg-accent/12 text-accent"><Cloud size={22} /></span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-[15px] font-bold text-ink">Whilo Cloud</span>
+                    <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Start here</span>
+                  </span>
+                  <span className="text-[13px] leading-relaxed text-ink-secondary">Your always-on cloud computer: your bots keep working while this computer is off. Open it from any device in one click.</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white transition-opacity group-hover:opacity-90">
+                  {whiloText("plans.extra.serverCloud")}
+                </span>
+              </button>
               <PlanGrid
                 title={whiloText("plans.personal.title")}
                 subtitle={`${whiloText("plans.personal.subtitle")} Includes Agent Pro+ (Max / Ultra).`}
@@ -510,11 +391,11 @@ export function PlansPage({ onChoose, onOpenServerCloud }: {
                 </div>
               </section>
               <p className="text-center text-[11px] text-ink-tertiary">
-                {whiloText("plans.currencyNote", { currency: PLAN_CURRENCY })} Live checkout/billing requires configured payment providers.
+                {whiloText("plans.currencyNote", { currency: PLAN_CURRENCY })} Every plan is bought through Whilo Cloud checkout, where your card and the plan are set up.
               </p>
             </>
           )}
-          {tab === "servers" && <ServersPanel onRent={onOpenServerCloud} />}
+          {tab === "servers" && <ServersPanel onBuyCloud={onBuyCloud ?? (() => onOpenServerCloud?.())} />}
           {tab === "api" && (
             <div className="flex flex-col gap-6">
               <ApiPanel baseUrl={deepLink} />
