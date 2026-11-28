@@ -5137,8 +5137,8 @@
   "channelPerm.title": "Permissions in this channel",
   "channelPerm.hint": "Each answer layers over the team's permissions. A person's own answer wins, then any role that allows, then everyone's.",
   "channelPerm.everyone": "Everyone",
-    "channelPerm.read": "Read messages",
-"channelPerm.post": "Send messages",
+  "channelPerm.read": "Read messages",
+  "channelPerm.post": "Send messages",
   "channelPerm.talkToAgents": "Talk to the bots",
   "channelPerm.manageChannels": "Manage channels",
   "channelPerm.inherit": "Inherit",
@@ -10175,5 +10175,15 @@
   "channelLifecycle.archive.hint": "Everything you put away, newest first.",
   "channelLifecycle.archive.search": "Search the archive",
   "channelLifecycle.archive.empty": "Nothing archived yet.",
-  "channelLifecycle.archive.restore": "Restore"
+  "channelLifecycle.archive.restore": "Restore",
+  "settings.noticeCategories.needsYou.title": "Needs you",
+  "settings.noticeCategories.needsYou.subtitle": "Approvals, questions, sign-in and credential requests, and failed runs.",
+  "settings.noticeCategories.replies.title": "Replies",
+  "settings.noticeCategories.replies.subtitle": "A bot finished, answered, or posted a brief.",
+  "settings.noticeCategories.mentions.title": "Mentions",
+  "settings.noticeCategories.mentions.subtitle": "Someone tagged you in a room.",
+  "settings.noticeCategories.routines.title": "Routines",
+  "settings.noticeCategories.routines.subtitle": "A routine failed or was deferred.",
+  "settings.noticeCategories.spend.title": "Spend warnings",
+  "settings.noticeCategories.spend.subtitle": "This workspace crossed a spend warning or reached its cap."
 }

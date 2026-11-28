@@ -1,4 +1,6 @@
 import type { Notification } from "../../shared/notification";
+import { noticeAllowed } from "./notice-categories";
+import { noticeChoice } from "./notice-prefs";
 import { finishedNotificationsEnabled, notificationSoundsEnabled } from "./notification-preferences";
 
 export type NotifyFrame = Notification;
@@ -37,6 +39,7 @@ export function showNotification(
   visibleThreadId?: string | null,
 ) {
   if (typeof Notification === "undefined") return;
+  if (!noticeAllowed(noticeChoice(), frame.kind)) return;
   if (frame.kind === "done" && !finishedNotificationsEnabled()) return;
   const spend = frame.kind === "spend";
   if (!spend && document.hasFocus() && visibleThreadId === frame.threadId) return;

@@ -4857,8 +4857,8 @@
   "channelPerm.title": "Permissões neste canal",
   "channelPerm.hint": "Cada resposta se sobrepõe às permissões do time. A resposta da própria pessoa vence, depois qualquer cargo que permita, depois a de todos.",
   "channelPerm.everyone": "Todos",
-    "channelPerm.read": "Ler mensagens",
-"channelPerm.post": "Enviar mensagens",
+  "channelPerm.read": "Ler mensagens",
+  "channelPerm.post": "Enviar mensagens",
   "channelPerm.talkToAgents": "Falar com os bots",
   "channelPerm.manageChannels": "Gerenciar canais",
   "channelPerm.inherit": "Herdar",
@@ -10175,5 +10175,15 @@
   "channelLifecycle.archive.hint": "Tudo que voce arquivou, mais recente primeiro.",
   "channelLifecycle.archive.search": "Buscar nos arquivados",
   "channelLifecycle.archive.empty": "Nada arquivado ainda.",
-  "channelLifecycle.archive.restore": "Restaurar"
+  "channelLifecycle.archive.restore": "Restaurar",
+  "settings.noticeCategories.needsYou.title": "Precisa de você",
+  "settings.noticeCategories.needsYou.subtitle": "Aprovações, perguntas, pedidos de login e de credencial, e execuções que falharam.",
+  "settings.noticeCategories.replies.title": "Respostas",
+  "settings.noticeCategories.replies.subtitle": "Um bot terminou, respondeu ou publicou um resumo.",
+  "settings.noticeCategories.mentions.title": "Menções",
+  "settings.noticeCategories.mentions.subtitle": "Alguém marcou você numa sala.",
+  "settings.noticeCategories.routines.title": "Rotinas",
+  "settings.noticeCategories.routines.subtitle": "Uma rotina falhou ou foi adiada.",
+  "settings.noticeCategories.spend.title": "Avisos de gasto",
+  "settings.noticeCategories.spend.subtitle": "Este espaço passou de um aviso de gasto ou atingiu o limite."
 }

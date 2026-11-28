@@ -9,6 +9,9 @@ import {
   useNotificationSounds,
 } from "@/lib/notification-preferences";
 import { requestNotificationPermission } from "@/lib/notify";
+import { NOTICE_CATEGORIES, type NoticeCategory } from "@/lib/notice-categories";
+import { setNoticeChoice, useNoticeChoice } from "@/lib/notice-prefs";
+import type { LocaleKey } from "@/locales";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 
 export function NotificationRows({ simple = false }: { simple?: boolean }) {
@@ -17,6 +20,37 @@ export function NotificationRows({ simple = false }: { simple?: boolean }) {
       <DeviceNotificationsRow simple={simple} />
       <NotificationSoundsRow simple={simple} />
       <NotificationFeedRow simple={simple} />
+      {!simple && <NoticeCategoryRows />}
+    </>
+  );
+}
+
+/** One switch per kind of notice: what becomes a banner or a sound. The inbox keeps everything regardless. */
+const NOTICE_COPY: Record<NoticeCategory, { title: LocaleKey; subtitle: LocaleKey }> = {
+  needsYou: { title: "settings.noticeCategories.needsYou.title", subtitle: "settings.noticeCategories.needsYou.subtitle" },
+  replies: { title: "settings.noticeCategories.replies.title", subtitle: "settings.noticeCategories.replies.subtitle" },
+  mentions: { title: "settings.noticeCategories.mentions.title", subtitle: "settings.noticeCategories.mentions.subtitle" },
+  routines: { title: "settings.noticeCategories.routines.title", subtitle: "settings.noticeCategories.routines.subtitle" },
+  spend: { title: "settings.noticeCategories.spend.title", subtitle: "settings.noticeCategories.spend.subtitle" },
+};
+
+export function NoticeCategoryRows() {
+  const choice = useNoticeChoice();
+  return (
+    <>
+      {NOTICE_CATEGORIES.map((category) => {
+        const on = choice[category] !== false;
+        const copy = NOTICE_COPY[category];
+        return (
+          <SettingRow key={category} title={t(copy.title)} subtitle={t(copy.subtitle)}>
+            <Switch
+              checked={on}
+              aria-label={t(copy.title)}
+              onClick={() => setNoticeChoice(category, !on)}
+            />
+          </SettingRow>
+        );
+      })}
     </>
   );
 }

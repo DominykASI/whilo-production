@@ -209,6 +209,41 @@ describe("on the desktop app, where main shows the banner so its click outlives 
   });
 });
 
+describe("notice categories gate the banner", () => {
+  it("stays quiet for a muted category, whatever its kind", async () => {
+    localStorage.clear();
+    vi.resetModules();
+    const prefs = await import("./notice-prefs");
+    prefs.setNoticeChoice("replies", false);
+    const fresh = await import("./notify");
+    const { notices } = installNotification("granted");
+    fresh.showNotification({ ...frame, kind: "done" }, null);
+    expect(notices).toHaveLength(0);
+  });
+
+  it("still shows a notice from a category left on", async () => {
+    localStorage.clear();
+    vi.resetModules();
+    const prefs = await import("./notice-prefs");
+    prefs.setNoticeChoice("replies", false);
+    const fresh = await import("./notify");
+    const { notices } = installNotification("granted");
+    fresh.showNotification({ ...frame, kind: "spend" }, null);
+    expect(notices).toHaveLength(1);
+  });
+
+  it("never mutes a kind this build does not know", async () => {
+    localStorage.clear();
+    vi.resetModules();
+    const prefs = await import("./notice-prefs");
+    prefs.enableAllNotices();
+    const fresh = await import("./notify");
+    const { notices } = installNotification("granted");
+    fresh.showNotification({ ...frame, kind: "a-future-kind" as NotifyFrame["kind"] }, null);
+    expect(notices).toHaveLength(1);
+  });
+});
+
 describe("notification sounds", () => {
   it("lets the platform play its sound by default", () => {
     const { notices } = installNotification("granted");
