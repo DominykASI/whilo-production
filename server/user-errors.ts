@@ -18,6 +18,7 @@ export const USER_ERROR = {
   "serverError.model.botBusy": "the bot is working — stop it before changing models",
   "serverError.model.accountUpdating": "this provider account is being updated — try again shortly",
   "serverError.chat.busyEdit": "the thread is working — stop it before editing",
+  "serverError.chat.cannotWithdraw": "only the person who wrote a message can withdraw it",
   "serverError.chat.busyVersion": "the thread is working — stop it before switching versions",
   "serverError.chat.questionGone": "this question is no longer available",
   "serverError.chat.askerGone": "the bot that asked this question is no longer available",

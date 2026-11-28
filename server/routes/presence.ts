@@ -13,6 +13,9 @@ export interface PresenceRouteDeps {
   heard?(auth: RequestAuth, language: string): void;
   /** The conversation open in the app while the person was active: it is the one in front of them. */
   sawChat?(auth: RequestAuth, threadId: string): void;
+  /** The person is here now, for the channel directory (`GET /api/presence/channel/:id`). Recorded for every caller who
+   * passes auth, so a member asking who is in a channel sees their teammates and not only the machine's owner. */
+  arrived?(auth: RequestAuth): void;
 }
 
 const IANA_ZONE = /^(?:UTC|[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+)+)$/;
@@ -31,6 +34,7 @@ export function createPresenceRoutes(deps: PresenceRouteDeps): RouteHandler {
     const language = typeof given.language === "string" && LANGUAGE_TAG.test(given.language) ? given.language.toLowerCase() : undefined;
     if (language && (deps.member || deps.isOwner(auth))) deps.heard?.(auth, language);
     if (typeof given.threadId === "string" && THREAD_ID.test(given.threadId)) deps.sawChat?.(auth, given.threadId);
+    deps.arrived?.(auth);
     if (deps.member) return json(res, 200, { ok: true, ...deps.member(auth, language) });
     // A guest's activation is not the person's: answered, never recorded.
     if (!deps.isOwner(auth)) return json(res, 200, { ok: true, returned: false });
