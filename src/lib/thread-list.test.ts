@@ -81,6 +81,36 @@ describe("collectThreads", () => {
     const [item] = collectThreads([room("a", [task("a1", { activity: "waiting-on-you" })])]);
     expect(item?.waitingOnYou).toBe(true);
   });
+
+  it("orders threads across rooms by newest activity, not room by room", () => {
+    const items = collectThreads([
+      room("a", [task("a-old", { createdAt: 10 })]),
+      room("b", [task("b-new", { createdAt: 20 })]),
+    ]);
+    expect(items.map((item) => item.threadId)).toEqual(["b-new", "a-old"]);
+  });
+
+  it("trims a thread's title for the row", () => {
+    const [item] = collectThreads([room("a", [task("a1", { title: "  Ship it  " })])]);
+    expect(item?.title).toBe("Ship it");
+  });
+
+  it("reads a thread with no activity flag as not waiting on anyone", () => {
+    const [item] = collectThreads([room("a", [task("a1")])]);
+    expect(item?.waitingOnYou).toBe(false);
+  });
+
+  it("reads a thread whose own flags report no speaker as having none", () => {
+    const items = collectThreads([
+      room("a", [task("a1", { working: true })], { threadId: "a1", busyBotId: "bot-9" }),
+    ]);
+    expect(items[0]?.working).toBe(true);
+    expect(items[0]?.busyBotId).toBeNull();
+  });
+
+  it("skips a room that carries no tasks at all", () => {
+    expect(collectThreads([room("a", [])])).toEqual([]);
+  });
 });
 
 describe("filterThreads", () => {
@@ -114,6 +144,13 @@ describe("filterThreads", () => {
   it("keeps everything for a blank query", () => {
     expect(filterThreads(items, { tab: "all", query: "   " })).toHaveLength(3);
   });
+
+  it("applies the tab, the channel and the query together", () => {
+    expect(
+      filterThreads(items, { tab: "archived", groupId: "billing", query: "old" }).map((item) => item.threadId),
+    ).toEqual(["t3"]);
+    expect(filterThreads(items, { tab: "active", groupId: "billing", query: "old" })).toEqual([]);
+  });
 });
 
 describe("groupThreads", () => {
@@ -128,6 +165,18 @@ describe("groupThreads", () => {
   it("keeps each channel's rows in the list's order", () => {
     const items = collectThreads([room("a", [task("a1", { createdAt: 1 }), task("a2", { createdAt: 2 })])]);
     expect(groupThreads(items)[0]?.items.map((item) => item.threadId)).toEqual(["a2", "a1"]);
+  });
+
+  it("merges a channel's rows even when other channels' newer threads interleave", () => {
+    const items = collectThreads([
+      room("a", [task("a-old", { createdAt: 1 }), task("a-new", { createdAt: 30 })]),
+      room("b", [task("b-mid", { createdAt: 20 })]),
+    ]);
+    // Sorted by activity the rows interleave a, b, a; grouping still yields one section per channel.
+    expect(groupThreads(items).map((group) => [group.groupId, group.items.map((item) => item.threadId)])).toEqual([
+      ["a", ["a-new", "a-old"]],
+      ["b", ["b-mid"]],
+    ]);
   });
 
   it("returns nothing for an empty list", () => {
@@ -146,5 +195,10 @@ describe("countsOf", () => {
 
   it("counts an empty list as zeroes", () => {
     expect(countsOf([])).toEqual({ active: 0, archived: 0, all: 0 });
+  });
+
+  it("counts a list of only archived threads as zero active", () => {
+    const items = collectThreads([room("a", [task("a1", { archivedAt: 5 }), task("a2", { archivedAt: 6 })])]);
+    expect(countsOf(items)).toEqual({ active: 0, archived: 2, all: 2 });
   });
 });

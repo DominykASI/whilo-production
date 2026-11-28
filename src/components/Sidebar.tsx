@@ -17,6 +17,7 @@ import { searchMatchesThreads, useSearchDisclosure } from "@/lib/search-disclosu
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
 import { lastNonReceipt } from "@/lib/receipts";
 import { botPreview, groupPreview } from "./sidebar-preview";
+import { roomMentionCount } from "@/lib/room-mentions";
 import { activeLocale, t } from "@/lib/i18n";
 import { copyText } from "@/lib/copy-text";
 import type { LocaleKey } from "@/locales";
@@ -167,6 +168,21 @@ export function GroupListItem({
     .map((id) => state.bots.find((b) => b.id === id))
     .filter((b): b is Bot => Boolean(b));
   const last = group.messages.at(-1);
+  // Discord's red count: unread messages that tag the reader (`@you`/their name, `@everyone` outside a DM). A DM is
+  // one bot's conversation, so it never earns the badge; the plain unread dot still applies there.
+  const mentionCount = useMemo(() => {
+    if (!group.unread || group.dm) return 0;
+    const botNames = group.memberIds
+      .map((id) => state.bots.find((bot) => bot.id === id)?.name)
+      .filter((name): name is string => Boolean(name));
+    return roomMentionCount({
+      messages: group.messages,
+      lastReadMessageId: group.lastReadMessageId,
+      profileName: state.config?.profile?.name,
+      botNames,
+    });
+  }, [group.unread, group.dm, group.messages, group.lastReadMessageId, group.memberIds, state.bots, state.config?.profile?.name]);
+  const unread = group.unread;
   return (
     <>
     <div className={cn("group relative", railTile && "mx-auto w-[54px]")}>
@@ -197,19 +213,28 @@ export function GroupListItem({
       <StackedMauses members={members} density={railTile ? "comfortable" : density} large={simpleRow || railTile} />
       <div className={cn("min-w-0 flex-1", density === "icons" && "hidden")}>
         <div className={cn("flex items-baseline justify-between gap-2", simpleRow && "pr-7")}>
-          <span className={cn("truncate text-[14px] text-ink", simpleRow ? "font-medium leading-5" : "font-semibold")}>{group.name}</span>
+          <span className={cn("truncate text-[14px] text-ink", simpleRow ? (unread ? "font-semibold leading-5" : "font-medium leading-5") : unread ? "font-bold" : "font-semibold")}>{group.name}</span>
           {advanced && selected && last && !expanded && <span className="shrink-0 text-[10px] text-ink-secondary">{formatTime(last.at)}</span>}
-          {!simpleRow && expanded && group.unread && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unreadMany")} />}
-          {simpleRow && !expanded && group.unread && <RowDot />}
+          {!simpleRow && expanded && unread && mentionCount === 0 && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-label={t("task.unreadMany")} />}
+          {simpleRow && !expanded && unread && mentionCount === 0 && <RowDot />}
+          {mentionCount > 0 && (
+            <span
+              data-mention-count={mentionCount}
+              aria-label={t("sidebar.room.mentions", { count: mentionCount })}
+              className="shrink-0 rounded-full bg-danger px-1.5 text-[11px] font-semibold leading-[18px] text-white"
+            >
+              {mentionCount > 99 ? "99+" : mentionCount}
+            </span>
+          )}
         </div>
         {!expanded && <div className="flex items-center justify-between gap-2">
-          <span className={cn("truncate text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.description || groupPreview(group, state.bots, state.instances, advanced)}</span>
-          {!simpleRow && group.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}
+          <span className={cn("truncate", unread ? "text-ink" : "text-ink-secondary", simpleRow ? "text-[13px] leading-[18px]" : "text-[11px]")}>{group.description || groupPreview(group, state.bots, state.instances, advanced)}</span>
+          {!simpleRow && unread && mentionCount === 0 && <span className="size-2 shrink-0 rounded-full bg-accent" />}
         </div>}
         {simpleRow && <RowStatusText unread={group.unread} />}
       </div>
-      {density === "icons" && group.unread && (
-        <span className={cn("absolute size-2 rounded-full border border-panel bg-accent", railTile ? "right-1 top-1" : "bottom-1.5 right-1.5")} />
+      {density === "icons" && unread && (
+        <span className={cn("absolute size-2 rounded-full border border-panel", mentionCount > 0 ? "bg-danger" : "bg-accent", railTile ? "right-1 top-1" : "bottom-1.5 right-1.5")} />
       )}
     </button>
     {!group.dm && density !== "icons" && hasThreadList && <button type="button" aria-label={t(expanded ? "task.collapseNamed" : "task.expandNamed", { name: group.name })} aria-expanded={expanded}

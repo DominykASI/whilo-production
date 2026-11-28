@@ -12,6 +12,7 @@ import { chosenResponder, responderChoice, responderTitle } from "@/lib/room-res
 import { roomSpeakerIds } from "@/lib/room-threads";
 import { useStore, type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
+import { ChannelPinsButton } from "./ChannelPins";
 import { RoomContextBadge } from "./ContextWarning";
 import { ConversationTurnLimit } from "./ConversationTurnLimit";
 import { useCaptionChrome } from "./DesktopCapabilities";
@@ -173,6 +174,21 @@ export function RoomHeader({
           </div>
           <div data-roomhead-controls className="flex shrink-0 items-center">
             <button
+              type="button"
+              onClick={onToggleFind}
+              aria-label={t("chat.find")}
+              aria-pressed={findOpen}
+              style={headerNoDragStyle}
+              className={cn(
+                "flex size-8 items-center justify-center rounded-full transition-colors hover:bg-ink/[0.06]",
+                findOpen ? "text-accent" : "text-ink-secondary hover:text-ink",
+              )}
+              title={t("chat.findShortcut")}
+            >
+              <Search size={16} aria-hidden="true" />
+            </button>
+            <ChannelPinsButton group={group} style={headerNoDragStyle} />
+            <button
               ref={membersTriggerRef}
               type="button"
               data-room-faces
@@ -242,6 +258,7 @@ export function RoomHeader({
           <GroupUsageChip usage={group.usage} />
           {!remoteClient && !setupPending && !group.dm && <RoomWorkingFolderChip group={group} onToggle={onToggleFolder} />}
           {!remoteClient && !setupPending && !group.dm && <DefaultResponderSelect group={group} members={members} />}
+          {!remoteClient && <ChannelPinsButton group={group} />}
           {group.dm || remoteClient ? (
             faces
           ) : (
