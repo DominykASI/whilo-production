@@ -21,6 +21,27 @@ vi.mock("@/state/store", async (importOriginal) => {
 });
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
+vi.mock("@/lib/connected-apps", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/connected-apps")>();
+  return {
+    ...original,
+    preloadConnectedApps: () => Promise.resolve({ services: { gmail: { connected: true } }, authoritative: true }),
+  };
+});
+vi.mock("@/components/bot-settings/useBotApps", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/components/bot-settings/useBotApps")>();
+  return {
+    ...original,
+    loadAppCards: () => Promise.resolve(new Map([["gmail", { slug: "gmail", label: "Gmail", blurb: "Mail and calendar", logo: null, domain: "gmail.com" }]])),
+  };
+});
+vi.mock("@/lib/mcp-servers", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/mcp-servers")>();
+  return {
+    ...original,
+    loadMcpServers: () => Promise.resolve([{ name: "linear", enabled: true }, { name: "retired", enabled: false }]),
+  };
+});
 vi.mock("./CallView", () => ({ CallButton: () => null }));
 vi.mock("./GroupCallView", () => ({ GroupCallButton: () => null }));
 
@@ -116,5 +137,23 @@ describe("a one-to-one chat's @ list", () => {
     pick("Quill", "Analyst");
     send();
     expect(sent()).toEqual([expect.objectContaining({ type: "send", botId: scout.id, text: "ask @Quill", mentions: [analyst.id] })]);
+  });
+});
+
+describe("connected apps and plugins in the @ list", () => {
+  beforeEach(() => flushSync(() => root.render(createElement(Composer, { bot: scout }))));
+
+  it("groups them under section headers and inserts the picked name like a bot mention", async () => {
+    type(drafts[1]!, "@");
+    // The sections load on the first @; let their promises land, then flush the state they set.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    flushSync(() => {});
+    const listbox = container.querySelector('[role="listbox"]')!;
+    expect([...listbox.querySelectorAll("div.uppercase")].map((header) => header.textContent)).toEqual(["Apps", "Plugins"]);
+    expect(options().map((one) => one.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Gmail"), expect.stringContaining("linear")]));
+    pick("Gmail", "Apps");
+    expect(input().value).toBe("@Gmail ");
+    send();
+    expect(sent()).toEqual([expect.objectContaining({ type: "send", botId: scout.id, text: "@Gmail", mentions: [] })]);
   });
 });

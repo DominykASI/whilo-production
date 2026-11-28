@@ -11,6 +11,7 @@ import { uploadDraftImage } from "@/lib/composer-uploads";
 import { intakeFilesWithNotice } from "@/lib/attach-notice";
 import { activeLocale, t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { useWhiloMode } from "@/lib/whilo-mode";
 import { imeComposing, sendKeyLabel, sendsMessage, useSendKey } from "@/lib/send-key";
 import { alternateSend, alternateSendLabel, useFollowUpDefault } from "@/lib/follow-up"; import { followUpChoices, resolveFollowUp, type FollowUp } from "../../shared/follow-up";
 import {
@@ -84,6 +85,10 @@ import {
 } from "./ComposerQueuedMessages";
 import { skillAuthoringEnabled } from "@/lib/feature-flags";
 import { mentionChoicesForQuery, mentionQueryAt } from "@/lib/mentions"; import { mentionPicksFor, restoreMentionPicks } from "@/lib/mention-picks";
+import { hasActiveConnection } from "@/lib/connector-status";
+import { preloadConnectedApps } from "@/lib/connected-apps";
+import { loadAppCards } from "./bot-settings/useBotApps";
+import { loadMcpServers, mcpServersForBot } from "@/lib/mcp-servers";
 import { serializeThreadRefs, threadTokenFromPaste, threadTokenSpacing } from "@/lib/thread-refs";
 import {
   composerSlashTrigger,
@@ -99,6 +104,8 @@ import { slowmodeWaitLabel } from "@/lib/channel-slowmode";
 
 const supportsAgents = (instances: InstanceInfo[], candidate?: Bot) =>
   Boolean(candidate && instances.find((instance) => instance.instanceId === candidate.modelSelection.instanceId)?.capabilities?.agentsMcp);
+
+const appSlugLabel = (slug: string) => slug.charAt(0).toUpperCase() + slug.slice(1).replace(/[_-]+/g, " ");
 
 interface ComposerDraftSnapshot extends ComposerSendSnapshot {
   reply: Message | null;
@@ -133,6 +140,7 @@ export function Composer({
   const { state, dispatch } = useStore();
   const { threads, currentBotId } = useThreadRefs();
   const advanced = useAdvancedMode();
+  const mode = useWhiloMode();
   // On a phone the composer is a dock: a round + (attach and every other tool), then one pill with the field, the mic and the voice button.
   const singleRow = useMediaQuery(PHONE_LAYOUT);
   // Simple mode on a wider screen: one pill holding a round +, the field, the mic and one round button in the bot's colour.
@@ -300,6 +308,8 @@ export function Composer({
   const slashSkills = useSlashSkills(group ? undefined : bot?.id, threadId, Boolean(slash) && slash?.start !== dismissedSlashAt);
   const canLearn = skillAuthoringEnabled(state.config) &&
     (group ? (members ?? []).some((member) => supportsAgents(state.instances, member)) : supportsAgents(state.instances, bot));
+  // /learn and Teach a task belong to the Pets companion; Dots leaves them out.
+  const learnInPets = canLearn && mode === "pets";
   const commandCandidates = useMemo(() => {
     if (!slash || slash.start === dismissedSlashAt) return [];
     const available: ComposerSlashCommand[] = [];
@@ -310,7 +320,7 @@ export function Composer({
       label: "/goal",
       description: t(group ? "composer.command.goalDesc" : "composer.command.goalBotDesc"),
     });
-    if (builtIns && canLearn) {
+    if (builtIns && learnInPets) {
       available.push({
         kind: "command",
         id: "learn",
@@ -326,10 +336,51 @@ export function Composer({
     });
     available.push(...skillSlashCommands(slashSkills));
     return available.filter((command) => slashCommandMatches(command, slash.query));
-  }, [slash, dismissedSlashAt, group, bot, canLearn, state.instances, locale, slashSkills]);
+  }, [slash, dismissedSlashAt, group, bot, learnInPets, state.instances, locale, slashSkills]);
   const commandPickerOpen = commandCandidates.length > 0;
 
   const mention = mentionQueryAt(text, caret); const teammates = useTeammates(); const viewer = useViewerEmail();
+  // Connected apps and plugins join the @ list as their own sections; picking one tags its name like a bot. They load
+  // on the first @, not on every composer mount.
+  const mentionActive = mention !== null;
+  const [mentionApps, setMentionApps] = useState<MentionChoice[]>([]);
+  useEffect(() => {
+    if (!mentionActive) return;
+    let alive = true;
+    void Promise.all([preloadConnectedApps(), loadAppCards()])
+      .then(([inventory, cards]) => {
+        if (!alive) return;
+        setMentionApps(
+          Object.entries(inventory.services)
+            .filter(([, status]) => hasActiveConnection(status))
+            .map(([slug]) => {
+              const card = cards.get(slug);
+              return {
+                id: `app:${slug}`,
+                name: card?.label ?? appSlugLabel(slug),
+                section: "apps" as const,
+                ...(card?.blurb ? { description: card.blurb } : {}),
+              };
+            })
+            .sort((a, b) => a.name.localeCompare(b.name)),
+        );
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [mentionActive]);
+  const [mentionPlugins, setMentionPlugins] = useState<MentionChoice[]>([]);
+  useEffect(() => {
+    if (!mentionActive) return;
+    let alive = true;
+    void loadMcpServers().then((servers) => {
+      if (!alive) return;
+      const usable = group
+        ? servers.filter((server) => server.enabled)
+        : mcpServersForBot(servers, bot?.mcpServers, bot?.id ?? "");
+      setMentionPlugins(usable.map((server) => ({ id: `plugin:${server.name}`, name: server.name, section: "plugins" as const })));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [mentionActive, group, bot?.id, bot?.mcpServers]);
   const candidates = useMemo(() => {
     if (!mention || mention.start === dismissedAt) return [];
     const pool: MentionChoice[] = group
@@ -340,8 +391,8 @@ export function Composer({
       : state.bots
           .filter((member) => member.id !== bot?.id && !member.hidden && !hiddenFromSidebar(member, viewer))
           .map((member) => ({ id: member.id, name: member.name, bot: member }));
-    return mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people), DEVS_CHOICE], mention.query);
-  }, [mention, dismissedAt, state.bots, bot?.id, group, members, teammates, viewer]);
+    return mentionChoicesForQuery([...pool, ...teammateChoices(teammates.people), ...mentionApps, ...mentionPlugins, DEVS_CHOICE], mention.query);
+  }, [mention, dismissedAt, state.bots, bot?.id, group, members, teammates, viewer, mentionApps, mentionPlugins]);
   const mentionEveryoneCount = (members ?? []).filter((member) => !member.hidden).length;
   const mentionPickerOpen = candidates.length > 0;
   const commandMotion = useMenuMotion(commandPickerOpen);
@@ -791,7 +842,7 @@ export function Composer({
             <PhonePlus
               onAttach={() => fileInput.current?.click()}
               goal={goal}
-              teach={canLearn ? teachTask : undefined}
+              teach={learnInPets ? teachTask : undefined}
               approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
               callBotId={bot && !group ? bot.id : undefined}
               place={modeBot && !remoteClient && advanced ? {
@@ -820,7 +871,7 @@ export function Composer({
           />
           {!locked && !singleRow && (
             <div className={cn("flex items-center gap-1", simpleDock ? "shrink-0" : "flex-wrap")}>
-              {simpleDock && <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} extraItems={scheduleItems} />}
+              {simpleDock && <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={learnInPets ? teachTask : undefined} extraItems={scheduleItems} />}
               {advanced && <button
                 type="button"
                 onClick={() => fileInput.current?.click()}
@@ -830,7 +881,7 @@ export function Composer({
               >
                 <Paperclip size={16} strokeWidth={1.75} absoluteStrokeWidth />
               </button>}
-              {advanced && canLearn && <TeachTaskButton onClick={teachTask} />}
+              {advanced && learnInPets && <TeachTaskButton onClick={teachTask} />}
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal && (advanced || goal.on) && <GoalToggle {...goal} compact={simpleDock} />}
               {advanced && approvalChoice && <ApprovalModeSelector {...approvalChoice} />}

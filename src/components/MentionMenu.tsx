@@ -1,7 +1,8 @@
-import type { RefObject } from "react";
-import { Bug, Users } from "lucide-react";
+import { Fragment, type ReactNode, type RefObject } from "react";
+import { Bug, Landmark, Package, Puzzle, Users, type LucideIcon } from "lucide-react";
 import type { Bot } from "@/state/store";
 import type { TeamPerson } from "@/state/team-people";
+import type { LocaleKey } from "@/locales";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { normalizeState } from "@/lib/mascot";
@@ -12,8 +13,29 @@ import type { MenuMotion } from "./MenuMotion";
 import { PersonFace } from "./TeamOwner";
 import { DEVS_TAG } from "../../shared/devs-mention";
 
-/** One row of the @ list: a bot, a teammate on a Team Cloud, a whole team, everyone, or the Whilo team (@devs). */
-export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; team?: { count: number }; all?: { count: number }; devs?: true };
+/** A connected thing the @ list groups under its own header: an app, a bank or a plugin. */
+export type MentionSection = "apps" | "banks" | "plugins";
+
+const SECTION_LABEL: Record<MentionSection, LocaleKey> = {
+  apps: "composer.mention.section.apps",
+  banks: "composer.mention.section.banks",
+  plugins: "composer.mention.section.plugins",
+};
+
+const SECTION_ICON: Record<MentionSection, LucideIcon> = { apps: Puzzle, banks: Landmark, plugins: Package };
+
+function sectionIcon(section: MentionSection): ReactNode {
+  const Icon = SECTION_ICON[section];
+  return (
+    <span className="flex size-6 items-center justify-center rounded-full bg-raised text-ink-secondary">
+      <Icon size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
+/** One row of the @ list: a bot, a teammate on a Team Cloud, a whole team, everyone, a connected app, bank or plugin,
+ * or the Whilo team (@devs). */
+export type MentionChoice = { id: string; name: string; bot?: Bot; person?: TeamPerson; team?: { count: number }; all?: { count: number }; devs?: true; section?: MentionSection; description?: string };
 
 /** The last row of every @ list: a message that tags it is a bug report the app sends to the Whilo team. */
 export const DEVS_CHOICE: MentionChoice = { id: "__devs__", name: DEVS_TAG, devs: true };
@@ -43,12 +65,18 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
       className={cn("absolute bottom-full start-2 z-20 mb-2 max-h-72 w-72 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-hairline/40 bg-raised shadow-lg", motion.className, className)} {...motion.exitProps}
     >
       {choices.map((choice, i) => {
-        const description = choice.person ? "" : choice.devs ? t("composer.mention.devsDesc") : mentionRowDescription(choice.bot ? { kind: "bot", title: choice.bot.title.trim() || (choice.bot.chiefOfStaff ? t("chat.chiefOfStaff") : "") }
+        const section = choice.section;
+        const description = choice.description ?? (choice.person ? "" : choice.devs ? t("composer.mention.devsDesc") : mentionRowDescription(choice.bot ? { kind: "bot", title: choice.bot.title.trim() || (choice.bot.chiefOfStaff ? t("chat.chiefOfStaff") : "") }
           : choice.team ? { kind: "team", count: choice.team.count }
-            : choice.all ? { kind: "all", count: choice.all.count } : { kind: "everyone", count: everyoneCount });
+            : choice.all ? { kind: "all", count: choice.all.count } : { kind: "everyone", count: everyoneCount }));
         return (
+          <Fragment key={choice.id}>
+          {section && section !== choices[i - 1]?.section && (
+            <div className="px-3 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-wide text-ink-tertiary">
+              {t(SECTION_LABEL[section])}
+            </div>
+          )}
           <ComposerMenuRow
-            key={choice.id}
             id={`composer-mention-${choice.id}`}
             data-mention-index={i}
             role="option"
@@ -63,7 +91,7 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
                 size={24}
                 animated={i === highlight}
               />
-            ) : choice.person ? <PersonFace person={choice.person} size={24} /> : choice.devs ? (
+            ) : choice.person ? <PersonFace person={choice.person} size={24} /> : choice.section ? sectionIcon(choice.section) : choice.devs ? (
               <span className="flex size-6 items-center justify-center rounded-full bg-raised text-ink-secondary">
                 <Bug size={14} aria-hidden="true" />
               </span>
@@ -74,8 +102,9 @@ export function MentionMenu({ listRef, motion, choices, highlight, everyoneCount
             )}
             name={choice.name}
             description={description || undefined}
-            kind={choice.bot ? t("composer.mention.agent") : choice.person ? t("composer.mention.person") : choice.devs ? t("composer.mention.devs") : choice.team ? t("composer.mention.team") : t("composer.mention.channel")}
+            kind={choice.bot ? t("composer.mention.agent") : choice.person ? t("composer.mention.person") : choice.section ? t(SECTION_LABEL[choice.section]) : choice.devs ? t("composer.mention.devs") : choice.team ? t("composer.mention.team") : t("composer.mention.channel")}
           />
+          </Fragment>
         );
       })}
     </div>

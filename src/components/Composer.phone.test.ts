@@ -107,7 +107,9 @@ describe("the phone composer", () => {
     expect(fixture.call).toMatchObject({ inverse: true });
     openPlus();
     const keys = [...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"));
-    expect(keys).toEqual(expect.arrayContaining(["attach", "teach", "place", "approval", "call:turns", "call:live"]));
+    // Teach a task is a Pets entry: Advanced here resolves to Dots, so the + has no teach row.
+    expect(keys).toEqual(expect.arrayContaining(["attach", "place", "approval", "call:turns", "call:live"]));
+    expect(keys).not.toContain("teach");
     expect(item("place")?.textContent).toContain("Works on");
   });
 

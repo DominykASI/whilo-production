@@ -1,10 +1,9 @@
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Hash, LayoutGrid, MessageSquare, MessagesSquare, PawPrint } from "lucide-react";
+import { Check, ChevronDown, Hash, LayoutGrid, PawPrint } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
-import { openInbox } from "@/state/inbox";
 import { syncWhiloModeUrl, useWhiloMode, writeWhiloMode, type WhiloExperienceMode } from "@/lib/whilo-mode";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
@@ -15,8 +14,8 @@ export type WhiloMode = WhiloExperienceMode;
 const writeMode = writeWhiloMode;
 
 /** The product's front door, in one dropdown: the two modes (Pets the companion, Dots the complete workspace) and the
- * two rooms work happens in. Channels is the Discord-style surface people and pets share; Messages is the phone-first
- * composer. Keeping them here, next to the mode switch, is why a person never has to hunt the sidebar for them. */
+ * channel room work happens in. Channels is the Discord-style surface people and pets share; Messages and Inbox live
+ * in the sidebar itself, so the door only carries what the sidebar does not already show. */
 export function WhiloModeToggle({
   className,
   variant = "default",
@@ -47,27 +46,11 @@ export function WhiloModeToggle({
   };
 
   // Channels opens the first channel there is, so the door is never a dead click; with none, the person is taken to the
-  // chat where a channel is made. Messages is the quick composer.
+  // chat where a channel is made.
   const openChannels = () => {
     const channel = state.groups.find((group) => !group.dm) ?? state.groups[0];
     if (channel) dispatch({ type: "select", id: channel.id });
     else dispatch({ type: "showChat" });
-    setOpen(false);
-  };
-
-  const openMessages = () => {
-    dispatch({ type: "showSurface", surface: "messages" });
-    setOpen(false);
-  };
-
-  // Threads is the cross-channel list: every conversation, wherever it lives.
-  const openThreads = () => {
-    dispatch({ type: "showSurface", surface: "threads" });
-    setOpen(false);
-  };
-
-  const openInboxSurface = () => {
-    openInbox();
     setOpen(false);
   };
 
@@ -135,30 +118,6 @@ export function WhiloModeToggle({
             {channelCount > 0 && (
               <span className="shrink-0 rounded-full bg-raised px-1.5 text-[11px] leading-4 text-ink-tertiary">{channelCount}</span>
             )}
-          </button>
-
-          <button type="button" role="menuitem" data-module="messages" onClick={openMessages} className={cn(MENU_ITEM, "text-ink hover:bg-menu-hover")}>
-            <MessageSquare size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span>{t("modules.messages")}</span>
-              <span className="text-[12px] font-normal leading-4 text-ink-secondary">{t("modules.messages.hint")}</span>
-            </span>
-          </button>
-
-          <button type="button" role="menuitem" data-module="threads" onClick={openThreads} className={cn(MENU_ITEM, "text-ink hover:bg-menu-hover")}>
-            <MessagesSquare size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span>{t("modules.threads")}</span>
-              <span className="text-[12px] font-normal leading-4 text-ink-secondary">{t("modules.threads.hint")}</span>
-            </span>
-          </button>
-
-          <button type="button" role="menuitem" data-module="inbox" onClick={openInboxSurface} className={cn(MENU_ITEM, "text-ink hover:bg-menu-hover")}>
-            <PawPrint size={16} className="shrink-0 text-ink-secondary" aria-hidden="true" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span>{t("modules.inbox")}</span>
-              <span className="text-[12px] font-normal leading-4 text-ink-secondary">{t("modules.inbox.hint")}</span>
-            </span>
           </button>
 
           <div className={MENU_ITEM_SEPARATOR} />

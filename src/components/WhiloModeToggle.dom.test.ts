@@ -1,13 +1,10 @@
 // @vitest-environment happy-dom
-// The dropdown is the product's front door: two doors to real work (Channels, Messages), the Inbox, and the two modes.
-// These mount the real component against the real store so a dead click, a duplicate mode row or a missing menu item
-// fails here rather than in someone's hands.
+// The dropdown is the product's front door: Channels, the one room the sidebar does not already carry, and the two
+// modes. Messages, Threads and Inbox live in the sidebar itself, so a dead click, a duplicate mode row or a leftover
+// module item fails here rather than in someone's hands.
 import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const inbox = vi.hoisted(() => ({ open: vi.fn() }));
-vi.mock("@/state/inbox", () => ({ openInbox: inbox.open }));
 
 import { initialState, StoreContext, type AppState, type Group } from "@/state/store";
 import { WhiloModeToggle } from "./WhiloModeToggle";
@@ -41,7 +38,6 @@ const click = (element: HTMLElement | null) => act(async () => { element!.click(
 beforeEach(() => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   dispatch.mockClear();
-  inbox.open.mockClear();
   localStorage.clear();
 });
 afterEach(() => {
@@ -51,14 +47,17 @@ afterEach(() => {
 });
 
 describe("the Whilo dropdown", () => {
-  it("offers Channels and Messages next to the two modes, and nothing twice", async () => {
+  it("offers Channels next to the two modes, and nothing the sidebar already carries", async () => {
     await mount(createElement(WhiloModeToggle));
     await openMenu();
     expect(menuItem("channels")).not.toBeNull();
-    expect(menuItem("messages")).not.toBeNull();
+    expect(menuItem("messages")).toBeNull();
+    expect(menuItem("threads")).toBeNull();
+    expect(menuItem("inbox")).toBeNull();
     expect(modeItem("pets")).not.toBeNull();
     expect(modeItem("dots")).not.toBeNull();
     expect(document.querySelectorAll("[data-mode]").length).toBe(2);
+    expect(document.querySelectorAll("[data-module]").length).toBe(1);
   });
 
   it("opens the first channel when Channels is chosen, so the door is never a dead click", async () => {
@@ -73,20 +72,6 @@ describe("the Whilo dropdown", () => {
     await openMenu();
     await click(menuItem("channels"));
     expect(dispatch).toHaveBeenCalledWith({ type: "showChat" });
-  });
-
-  it("opens Messages as its own surface", async () => {
-    await mount(createElement(WhiloModeToggle));
-    await openMenu();
-    await click(menuItem("messages"));
-    expect(dispatch).toHaveBeenCalledWith({ type: "showSurface", surface: "messages" });
-  });
-
-  it("opens the Inbox panel", async () => {
-    await mount(createElement(WhiloModeToggle));
-    await openMenu();
-    await click(menuItem("inbox"));
-    expect(inbox.open).toHaveBeenCalled();
   });
 
   it("shows how many channels there are, so a person sees there is work in there", async () => {

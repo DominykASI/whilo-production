@@ -14,6 +14,7 @@ import { BOT_BUTTON, botButtonTone } from "@/lib/bot-button";
 
 const fixture = vi.hoisted(() => ({
   advanced: false,
+  mode: null as "pets" | "dots" | null,
   agentsMcp: true,
   dispatch: vi.fn(),
   call: null as Record<string, unknown> | null,
@@ -35,6 +36,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/cloud-guest", async (importOriginal) => ({ ...await importOriginal<typeof import("@/lib/cloud-guest")>(), useReactor: () => "user" }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => true }));
 vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: vi.fn() }));
+vi.mock("@/lib/whilo-mode", () => ({ useWhiloMode: () => fixture.mode ?? (fixture.advanced ? "dots" : "pets") }));
 vi.mock("./CallView", () => ({ CallButton: (props: Record<string, unknown>) => {
   fixture.call = props;
   return null;
@@ -87,6 +89,7 @@ function openPlus() {
 
 beforeEach(() => {
   fixture.advanced = false;
+  fixture.mode = null;
   fixture.agentsMcp = true;
   fixture.liveCall = null;
   fixture.config = undefined;
@@ -126,8 +129,8 @@ describe("the Simple composer in a bot chat", () => {
     const tone = userBubbleTone("purple");
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", fill: tone.background, ink: tone.ink });
     openPlus();
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach", "schedule-send"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task", "Schedule send"]);
     const row = menu()!.querySelector("[data-menu-key='attach']")!.className.split(" ");
     expect(row).toEqual(expect.arrayContaining(["h-[34px]", "gap-2", "px-3", "text-[15px]"]));
     expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining(["popover-surface", "rounded-[14px]", "w-max", "min-w-[200px]", "max-w-[280px]"]));
@@ -270,7 +273,7 @@ describe("the Simple composer in a group chat", () => {
     restoreComposerDraft(`group:${room.id}:${room.threadId}`, { text: "", attachments: [] });
     render({ group: room, members: [bot, peer] });
     openPlus();
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach", "schedule-send"]);
     click(item("goal"));
     const chip = container.querySelector("[data-goal-chip]");
     expect(chip?.getAttribute("aria-label")).toBe("Turn off Finish together");
@@ -300,8 +303,9 @@ describe("the Advanced composer", () => {
     expect(container.querySelector("[data-composer-backdrop]")!.className.split(" ")).toContain("top-1/2");
   });
 
-  it("offers Teach a task as its own button, which starts a /learn draft ahead of anything typed", () => {
+  it("offers Teach a task as its own button in Pets, which starts a /learn draft ahead of anything typed", () => {
     fixture.advanced = true;
+    fixture.mode = "pets";
     restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "how I file expenses", attachments: [] });
     render({ bot });
     const teach = container.querySelector<HTMLButtonElement>('button[aria-label="Teach a task"]');
@@ -310,8 +314,22 @@ describe("the Advanced composer", () => {
     expect(container.querySelector("textarea")!.value).toBe("/learn how I file expenses");
   });
 
+  it("keeps Teach a task and /learn out of Dots", () => {
+    fixture.advanced = true;
+    restoreComposerDraft(`bot:${bot.id}:${bot.threadId}`, { text: "/", attachments: [] });
+    render({ bot });
+    expect(container.querySelector('button[aria-label="Teach a task"]')).toBeNull();
+    const input = container.querySelector("textarea")!;
+    input.setSelectionRange(1, 1);
+    flushSync(() => input.dispatchEvent(new KeyboardEvent("keyup", { key: "/", bubbles: true })));
+    const labels = [...document.body.querySelectorAll('[role="option"]')].map((option) => option.textContent ?? "");
+    expect(labels.some((label) => label.includes("/learn"))).toBe(false);
+    expect(labels.some((label) => label.includes("/goal"))).toBe(true);
+  });
+
   it("leaves Teach a task out when skill authoring is off", () => {
     fixture.advanced = true;
+    fixture.mode = "pets";
     fixture.config = { features: { skillAuthoring: false } };
     render({ bot });
     expect(container.querySelector('button[aria-label="Teach a task"]')).toBeNull();
@@ -319,6 +337,7 @@ describe("the Advanced composer", () => {
 
   it("leaves Teach a task out when the bot's engine can't run agents", () => {
     fixture.advanced = true;
+    fixture.mode = "pets";
     fixture.agentsMcp = false;
     render({ bot });
     expect(container.querySelector('button[aria-label="Teach a task"]')).toBeNull();

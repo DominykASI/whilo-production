@@ -10316,5 +10316,8 @@
   "scheduled.panel.sentAt": "Sent {when}",
   "scheduled.panel.canceled": "Canceled",
   "scheduled.panel.cancel": "Cancel",
-  "scheduled.panel.history": "History ({count})"
+  "scheduled.panel.history": "History ({count})",
+  "composer.mention.section.apps": "Apps",
+  "composer.mention.section.banks": "Banks",
+  "composer.mention.section.plugins": "Plugins"
 }

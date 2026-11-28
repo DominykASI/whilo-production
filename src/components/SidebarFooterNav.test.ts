@@ -291,7 +291,7 @@ describe("toolbar tools layout", () => {
     // Advanced mirrors the Dots surface, whose sidebar carries the complete tool set, not just the base places.
     const html = render("comfortable", { toolsLayout: "toolbar" }).html;
     const navs = html.match(/data-sidebar-nav="[^"]+"/g) ?? [];
-    expect(navs).toHaveLength(12);
+    expect(navs).toHaveLength(15);
     fixture.advanced = false;
     expect(render("comfortable", { toolsLayout: "toolbar" }).html).toBe("");
   });

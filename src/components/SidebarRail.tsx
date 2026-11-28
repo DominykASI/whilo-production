@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import {
   BarChart3,
   CalendarClock,
@@ -178,6 +178,48 @@ function RailRow({ action, pinned, onClose }: { action: RailAction; pinned: bool
   );
 }
 
+function RailPinSheetItems({ anchor, motionClassName, exitProps, sheetRef, onClose, onManage }: {
+  anchor: { x: number; y: number };
+  motionClassName?: string;
+  exitProps?: { inert?: boolean; "aria-hidden"?: boolean };
+  sheetRef?: Ref<HTMLDivElement>;
+  onClose: () => void;
+  onManage?: () => void;
+}) {
+  const actions = useRailActions();
+  const mode = useWhiloMode();
+  const filesReady = useCloudFilesReady();
+  const pinned = useRailPins();
+  const items = actions.filter((action) => railItemShown(action.id, mode, filesReady));
+  // The trigger sits at the foot of a tall sidebar, so the sheet would run off the bottom. Keep it on screen: clamp its
+  // top to the viewport and cap its height, scrolling the rows when the window is short.
+  const estimated = 44 + items.length * 34 + 8;
+  const available = Math.max(160, window.innerHeight - 16);
+  const height = Math.min(estimated, available);
+  const top = Math.max(8, Math.min(anchor.y, window.innerHeight - height - 8));
+  const left = Math.max(8, anchor.x);
+
+  return (
+    <div
+      role="menu"
+      aria-label={t("sidebar.rail.manage")}
+      data-rail-pin-sheet
+      ref={sheetRef}
+      style={{ top, left, maxHeight: height }}
+      className={cn("fixed z-50 w-[248px] overflow-y-auto overflow-x-hidden", MENU_SHEET, motionClassName)}
+      {...exitProps}
+    >
+      <div className={cn(MENU_HEADING, "flex items-center justify-between")}>
+        <span>{t("sidebar.rail.manage")}</span>
+        {onManage && <button type="button" className="text-[11px] font-medium text-accent hover:underline" onClick={onManage}>{t("sidebar.rail.hint")}</button>}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        {items.map((action) => <RailRow key={action.id} action={action} pinned={pinned.includes(action.id)} onClose={onClose} />)}
+      </div>
+    </div>
+  );
+}
+
 /** The "More" sheet: every rail item the current mode offers, with a pin each. OpenBot's own gesture — the row opens the
  * surface, the pin decides whether it stays on the rail. */
 export function RailPinSheet({ open, anchor, onClose, onManage }: {
@@ -186,11 +228,7 @@ export function RailPinSheet({ open, anchor, onClose, onManage }: {
   onClose: () => void;
   onManage?: () => void;
 }) {
-  const actions = useRailActions();
   const advanced = useAdvancedMode();
-  const mode = useWhiloMode();
-  const filesReady = useCloudFilesReady();
-  const pinned = useRailPins();
   const motion = useHeldMenuMotion(anchor);
   const shown = motion.value;
   const ref = useRef<HTMLDivElement>(null);
@@ -213,33 +251,15 @@ export function RailPinSheet({ open, anchor, onClose, onManage }: {
   }, [open, onClose]);
 
   if (!motion.shown || !shown || !advanced) return null;
-  const items = actions.filter((action) => railItemShown(action.id, mode, filesReady));
-  // The trigger sits at the foot of a tall sidebar, so the sheet would run off the bottom. Keep it on screen: clamp its
-  // top to the viewport and cap its height, scrolling the rows when the window is short.
-  const estimated = 44 + items.length * 34 + 8;
-  const available = Math.max(160, window.innerHeight - 16);
-  const height = Math.min(estimated, available);
-  const top = Math.max(8, Math.min(shown.y, window.innerHeight - height - 8));
-  const left = Math.max(8, shown.x);
-
   return (
-    <div
-      ref={ref}
-      role="menu"
-      aria-label={t("sidebar.rail.manage")}
-      data-rail-pin-sheet
-      style={{ top, left, maxHeight: height }}
-      className={cn("fixed z-50 w-[248px] overflow-y-auto overflow-x-hidden", MENU_SHEET, motion.className)}
-      {...motion.exitProps}
-    >
-      <div className={cn(MENU_HEADING, "flex items-center justify-between")}>
-        <span>{t("sidebar.rail.manage")}</span>
-        {onManage && <button type="button" className="text-[11px] font-medium text-accent hover:underline" onClick={onManage}>{t("sidebar.rail.hint")}</button>}
-      </div>
-      <div className="flex flex-col gap-0.5">
-        {items.map((action) => <RailRow key={action.id} action={action} pinned={pinned.includes(action.id)} onClose={onClose} />)}
-      </div>
-    </div>
+    <RailPinSheetItems
+      anchor={shown}
+      motionClassName={motion.className}
+      exitProps={motion.exitProps}
+      sheetRef={ref}
+      onClose={onClose}
+      onManage={onManage}
+    />
   );
 }
 
