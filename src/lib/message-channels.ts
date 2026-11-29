@@ -3,6 +3,7 @@
 // paired phone (iMessage and WhatsApp ride the phone's own share sheet through PHONE_* jobs; there
 // is no desktop transport for them — the companion sidecar and the Electron shell expose none).
 import type { LocaleKey } from "@/locales";
+import { api } from "@/state/store";
 import type { PhoneCapability, PhonePlatform } from "../../shared/phone-apps";
 import { hasActiveConnection, type ConnectorStatus } from "./connector-status";
 import type { PublicPhone } from "./phones";
@@ -75,4 +76,33 @@ export function messageChannelViews(
   connectorsConfigured = true,
 ): ChannelView[] {
   return MESSAGE_CHANNELS.map((channel) => channelView(channel, services, phones, connectorsConfigured));
+}
+
+/** The route a person-initiated send takes: the phone's own job queue, keyed by the phone's registry key. */
+export function phoneJobsPath(key: string): string {
+  return `/api/phones/${encodeURIComponent(key)}/jobs`;
+}
+
+export interface PhoneJobAnswer {
+  ok: boolean;
+  result?: unknown;
+  error?: string;
+  code?: string;
+}
+
+/** Queue the channel's send tool on this phone. The answer resolves when the phone reports back — the person still
+ * taps Send on the phone itself — so callers wait (the route holds the request for the job's outcome). */
+export function sendPhoneChannelMessage(
+  phone: PublicPhone,
+  channel: MessageChannel,
+  to: string,
+  text: string,
+): Promise<PhoneJobAnswer> {
+  if (!channel.phoneTool) return Promise.reject(new Error(`Channel ${channel.id} has no phone tool.`));
+  return api<PhoneJobAnswer>(phoneJobsPath(phone.key), {
+    method: "POST",
+    body: JSON.stringify({ tool: channel.phoneTool, arguments: { to, text } }),
+    // PHONE_SEND_TIMEOUT_MS server-side is 120s; leave headroom for the round trip.
+    timeoutMs: 130_000,
+  });
 }

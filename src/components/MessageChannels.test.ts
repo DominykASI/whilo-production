@@ -89,4 +89,40 @@ describe("MessageChannels", () => {
     expect(f.open).toHaveBeenCalledWith("https://composio.dev/link/telegram");
     expect(document.body.textContent).toContain("Waiting for sign-in");
   });
+
+  it("sends an iMessage through the paired iPhone and shows the phone's answer", async () => {
+    f.phones = [iphone()];
+    f.api.mockImplementation((path: string, init?: { body?: string }) => {
+      if (path === "/api/connectors/catalog") return Promise.resolve({ configured: true });
+      if (path === "/api/phones/session%3Aone/jobs") {
+        expect(JSON.parse(init?.body ?? "{}")).toEqual({
+          tool: "PHONE_SEND_MESSAGE",
+          arguments: { to: "Maria", text: "On my way" },
+        });
+        return Promise.resolve({ ok: true, result: { sent: true } });
+      }
+      return Promise.resolve({});
+    });
+    await mount();
+    const row = [...document.querySelectorAll("li")].find((li) => li.textContent?.includes("iMessage"))!;
+    const open = [...row.querySelectorAll("button")].find((button) => button.textContent === "Send")!;
+    await act(async () => { open.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+
+    const input = row.querySelector("input")!;
+    const area = row.querySelector("textarea")!;
+    const setValue = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+      const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(element, value);
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    await act(async () => {
+      setValue(input, "Maria");
+      setValue(area, "On my way");
+    });
+    const form = row.querySelector("form")!;
+    await act(async () => {
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(document.body.textContent).toContain("Finished on Ada's iPhone");
+  });
 });

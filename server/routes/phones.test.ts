@@ -22,6 +22,15 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map(removeTempDir));
 });
 
+/** `bun test` has no `vi.waitFor`; poll until the condition holds or the deadline passes. */
+const until = async (predicate: () => boolean, what: string, ms = 10_000) => {
+  const deadline = Date.now() + ms;
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+};
+
 const ADMIN: RequestAuth = { kind: "loopback", scopes: ["admin", "client"] };
 const clientSession = (id: string): RequestAuth => ({
   kind: "session", via: "bearer", scopes: ["client"],
@@ -189,7 +198,7 @@ describe("phone routes", () => {
     const { call, jobs } = await setup({ auth: companion("d1") });
     await call("PUT", "/api/phones/self", registration, fromPhone("d1"));
     const poll = call("GET", "/api/phones/self/jobs", undefined, fromPhone("d1"));
-    await vi.waitFor(() => expect(jobs.polling("companion:d1")).toBe(true));
+    await until(() => jobs.polling("companion:d1"), "the phone's poll to open");
     jobs.drop("companion:d1", "This phone's access changed.");
     expect(await poll).toEqual({ status: 200, body: { job: null } });
   });
@@ -200,7 +209,7 @@ describe("phone routes", () => {
     try {
       await call("PUT", "/api/phones/self", registration);
       const poll = call("GET", "/api/phones/self/jobs");
-      await vi.waitFor(() => expect(jobs.polling("session:s1")).toBe(true));
+      await until(() => jobs.polling("session:s1"), "the session's poll to open");
       live = false;
       void jobs.request("session:s1", "PHONE_CREATE_EVENT", { title: "Private appointment" }, { active: () => true, timeoutMs: 10_000, offlineText: "offline", online: () => true });
       expect(await poll).toMatchObject({ status: 401, body: { error: expect.any(String) } });
@@ -218,5 +227,91 @@ describe("phone routes", () => {
     // A verified phone key, so the refusal comes from there being no owner, not from a missing key.
     const { call } = await setup({ auth: companion("d1"), owner: () => null });
     expect((await call("PUT", "/api/phones/self", registration, fromPhone("d1"))).status).toBe(403);
+  });
+});
+
+describe("person-queued phone sends", () => {
+  const sendBody = { tool: "PHONE_SEND_MESSAGE", arguments: { to: "Maria", text: "On my way" } };
+  const sendPath = (key: string) => `/api/phones/${encodeURIComponent(key)}/jobs`;
+  const messagesPhone = { ...registration, capabilities: { messages: "full" } };
+
+  /** Registers straight into the registry: the person sending is not the phone, so PUT /self can't stand in. */
+  async function withPhone(options: { owner?: string; capabilities?: Record<string, string>; seen?: number } = {}) {
+    const context = await setup();
+    context.registry.register("companion:d1", options.owner ?? "owner", {
+      ...messagesPhone,
+      ...(options.capabilities ? { capabilities: options.capabilities } : {}),
+    });
+    if (options.seen !== undefined) context.registry.get("companion:d1")!.seen = options.seen;
+    return context;
+  }
+
+  /** The route's enqueue and this poll race; a poll that found nothing waits out its window, so ask again once. */
+  const nextDelivery = async (jobs: PhoneJobs, key: string) =>
+    (await jobs.poll(key)) ?? (await jobs.poll(key));
+
+  it("queues a send the phone picks up, leases and answers", async () => {
+    const { call, jobs } = await withPhone();
+    const pending = call("POST", sendPath("companion:d1"), { ...sendBody, arguments: { ...sendBody.arguments, phone: "ignored" } });
+    const delivery = await nextDelivery(jobs, "companion:d1");
+    expect(delivery?.tool).toBe("PHONE_SEND_MESSAGE");
+    // The `phone` hint inside arguments is dropped: the path's phone is the target.
+    expect(delivery?.arguments).toEqual({ to: "Maria", text: "On my way" });
+    expect(jobs.lease("companion:d1", delivery!.id)).toBe(true);
+    jobs.complete("companion:d1", delivery!.id, { ok: true, result: { sent: true } });
+    const out = await pending;
+    expect(out.status).toBe(200);
+    expect(out.body).toEqual({ ok: true, result: { sent: true } });
+  }, 60_000);
+
+  it("returns the phone's failure as an answer, not an HTTP error", async () => {
+    const { call, jobs } = await withPhone();
+    const pending = call("POST", sendPath("companion:d1"), sendBody);
+    const delivery = await nextDelivery(jobs, "companion:d1");
+    jobs.complete("companion:d1", delivery!.id, { ok: false, error: "Sheet dismissed", code: "denied" });
+    const out = await pending;
+    expect(out.status).toBe(200);
+    expect(out.body).toEqual({ ok: false, error: "Sheet dismissed", code: "denied" });
+  }, 60_000);
+
+  it("refuses a non-admin session", async () => {
+    const { call, registry } = await setup({ auth: clientSession("s1") });
+    registry.register("companion:d1", "owner", messagesPhone);
+    expect((await call("POST", sendPath("companion:d1"), sendBody)).status).toBe(403);
+  }, 30_000);
+
+  it("refuses a phone that belongs to another owner", async () => {
+    const { call } = await withPhone({ owner: "someone-else" });
+    const out = await call("POST", sendPath("companion:d1"), sendBody);
+    expect(out.status).toBe(403);
+    expect(out.body.error).toBe("This phone belongs to someone else.");
+  });
+
+  it("404s an unknown phone and 400s a tool that is not a send", async () => {
+    const { call } = await withPhone();
+    expect((await call("POST", sendPath("companion:nope"), sendBody)).status).toBe(404);
+    expect((await call("POST", sendPath("companion:d1"), { tool: "PHONE_CREATE_EVENT", arguments: {} })).status).toBe(400);
+    expect((await call("POST", sendPath("companion:d1"), { tool: "PHONE_SEND_MESSAGE", arguments: { to: "Maria" } })).status).toBe(400);
+  });
+
+  it("refuses when the phone does not allow Messages", async () => {
+    const { call } = await withPhone({ capabilities: { calendar: "full" } });
+    const out = await call("POST", sendPath("companion:d1"), sendBody);
+    expect(out.status).toBe(409);
+    expect(out.body.error).toContain("does not allow Messages");
+  });
+
+  it("refuses an offline phone", async () => {
+    const { call } = await withPhone({ seen: 0 });
+    const out = await call("POST", sendPath("companion:d1"), sendBody);
+    expect(out.status).toBe(409);
+    expect(out.body.error).toContain("is offline");
+  });
+
+  it("a companion device cannot queue jobs for itself", async () => {
+    const { call } = await setup({ auth: companion("d1") });
+    const out = await call("POST", sendPath("companion:d1"), sendBody);
+    expect(out.status).toBe(403);
+    expect(out.body.error).toBe("A paired phone cannot queue jobs for itself.");
   });
 });

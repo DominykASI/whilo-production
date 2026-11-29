@@ -1,8 +1,10 @@
 import { userError } from "../user-errors.ts";
 // /api/phones: a paired phone offering its own apps (calendar, contacts, ...) to this server's bots. The phone is known by
 // what authenticated it (a Cloud session, or the companion sidecar's device header), never by anything in the body.
-import { phoneJobOutcome, type PhoneJobs } from "../phones/jobs.ts";
+import { phoneJobOutcome, PHONE_SEND_TIMEOUT_MS, type PhoneJobs } from "../phones/jobs.ts";
 import { phoneRegistration, type PhoneRegistry } from "../phones/registry.ts";
+import { phoneToolCallProblem } from "../phones/tools.ts";
+import { phoneToolCapability } from "../../shared/phone-apps.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { responseGone } from "../shared-computers.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
@@ -19,7 +21,8 @@ export function phoneKey(auth: RequestAuth): string | null {
 
 /** Long polls are held open on purpose, so the idle-timeout check exempts them. */
 export function isLongPollPath(path: string): boolean {
-  return path.startsWith("/api/shared-computers/") || path === "/api/phones/self/jobs";
+  // A person-queued send holds its answer until the phone reports back, like the job poll does.
+  return path.startsWith("/api/shared-computers/") || path === "/api/phones/self/jobs" || /^\/api\/phones\/[^/]+\/jobs$/.test(path);
 }
 
 export interface PhoneRouteDeps {
@@ -85,6 +88,49 @@ export function createPhoneRoutes(deps: PhoneRouteDeps): RouteHandler {
         return json(res, 200, { ok: true });
       }
       return json(res, 404, { error: "not found" });
+    }
+
+    // A person queues a send on their own paired phone: POST /api/phones/:key/jobs { tool, arguments }.
+    // The phone's `messages` grant is the only gate — there is no bot and no turn behind this call.
+    const queued = /^\/api\/phones\/([^/]+)\/jobs$/.exec(path);
+    if (queued && method === "POST") {
+      if (!deps.live(auth)) return json(res, 401, { error: "Session expired" });
+      // The phone's own sidecar authenticates as the device; a device never queues jobs for itself.
+      if (auth.kind === "loopback" && auth.companionDevice) return json(res, 403, { error: "A paired phone cannot queue jobs for itself." });
+      if (!deps.isAdmin(auth)) return json(res, 403, userError("serverError.phone.list"));
+      const owner = deps.owner(auth);
+      if (!owner) return json(res, 403, { error: "Phones are not offered here." });
+      const key = decodeURIComponent(queued[1]!);
+      const phone = registry.get(key);
+      if (!phone) return json(res, 404, { error: "No such phone." });
+      if (phone.owner !== owner) return json(res, 403, { error: "This phone belongs to someone else." });
+      if (!/^application\/json\b/i.test(String(req.headers["content-type"] ?? ""))) return json(res, 415, { error: "JSON required" });
+      const body = await readBody(req, 16_384);
+      if (!deps.live(auth)) return json(res, 401, { error: "Session expired" });
+      const tool = body?.tool;
+      if (tool !== "PHONE_SEND_MESSAGE" && tool !== "PHONE_SEND_WHATSAPP") {
+        return json(res, 400, { error: "Only PHONE_SEND_MESSAGE and PHONE_SEND_WHATSAPP can be queued here." });
+      }
+      const problem = phoneToolCallProblem(tool, body?.arguments);
+      if (problem) return json(res, 400, { error: problem });
+      // The target is the path's phone; a `phone` argument inside is dropped, never honored.
+      const { phone: _named, ...jobArgs } = body.arguments as Record<string, unknown>;
+      if (!phone.registration.capabilities[phoneToolCapability(tool)]) {
+        return json(res, 409, { error: `${phone.registration.name} does not allow Messages.` });
+      }
+      if (!registry.online(key)) {
+        return json(res, 409, { error: `${phone.registration.name} is offline. Open the Whilo app on it.` });
+      }
+      const outcome = await jobs.request(key, tool, jobArgs, {
+        active: () => deps.live(auth),
+        timeoutMs: PHONE_SEND_TIMEOUT_MS,
+        offlineText: `${phone.registration.name} is offline. Open the Whilo app on it.`,
+        online: () => registry.online(key),
+      });
+      if (outcome.ok) registry.used(key);
+      return json(res, 200, outcome.ok
+        ? { ok: true, result: outcome.result }
+        : { ok: false, error: outcome.error, ...(outcome.code ? { code: outcome.code } : {}) });
     }
 
     const one = /^\/api\/phones\/([^/]+)$/.exec(path);

@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/state/store", () => ({ api: vi.fn() }));
+
+import { api } from "@/state/store";
 import {
   MESSAGE_CHANNELS,
   channelView,
   messageChannelViews,
+  phoneJobsPath,
   phonesForChannel,
+  sendPhoneChannelMessage,
   type MessageChannel,
 } from "./message-channels";
 import type { PublicPhone } from "./phones";
@@ -83,5 +88,32 @@ describe("message channels", () => {
   it("lists every channel in catalog order", () => {
     const views = messageChannelViews({}, [phone()]);
     expect(views.map((view) => view.channel.id)).toEqual(MESSAGE_CHANNELS.map((channel) => channel.id));
+  });
+});
+
+describe("sendPhoneChannelMessage", () => {
+  it("posts the channel's tool and arguments to the phone's own jobs route", async () => {
+    vi.mocked(api).mockResolvedValue({ ok: true, result: { sent: true } });
+    const answer = await sendPhoneChannelMessage(phone(), byId("imessage"), "Maria", "On my way");
+    expect(phoneJobsPath("session:one")).toBe("/api/phones/session%3Aone/jobs");
+    expect(api).toHaveBeenCalledWith("/api/phones/session%3Aone/jobs", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ tool: "PHONE_SEND_MESSAGE", arguments: { to: "Maria", text: "On my way" } }),
+    }));
+    expect(answer).toEqual({ ok: true, result: { sent: true } });
+  });
+
+  it("uses the WhatsApp tool for the WhatsApp channel", async () => {
+    vi.mocked(api).mockResolvedValue({ ok: true });
+    await sendPhoneChannelMessage(phone({ platform: "android" }), byId("whatsapp"), "+5511999", "hi");
+    expect(vi.mocked(api).mock.calls.at(-1)?.[1]).toEqual(expect.objectContaining({
+      body: JSON.stringify({ tool: "PHONE_SEND_WHATSAPP", arguments: { to: "+5511999", text: "hi" } }),
+    }));
+  });
+
+  it("refuses a channel with no phone tool without calling the API", async () => {
+    vi.mocked(api).mockClear();
+    await expect(sendPhoneChannelMessage(phone(), byId("telegram"), "a", "b")).rejects.toThrow("no phone tool");
+    expect(api).not.toHaveBeenCalled();
   });
 });
