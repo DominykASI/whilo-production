@@ -10394,5 +10394,21 @@
   "scheduled.panel.history": "Histórico ({count})",
   "composer.mention.section.apps": "Apps",
   "composer.mention.section.banks": "Bancos",
-  "composer.mention.section.plugins": "Plugins"
+  "composer.mention.section.plugins": "Plugins",
+  "channelNotice.title": "Channel notifications",
+  "channelNotice.hint": "Mute categories in this channel only. Global notification settings still apply.",
+  "room.header.threads": "Threads",
+  "upgradeLadder.nearLimit.withPlan": "You're close to your plan limits. Upgrade to {plan} for more room.",
+  "upgradeLadder.nearLimit.generic": "You're close to your plan limits.",
+  "upgradeLadder.nearLimit.body": "You're nearing limits for: {meters}.",
+  "upgradeLadder.limitReached.withPlan": "You've reached a plan limit. Upgrade to {plan} to keep going.",
+  "upgradeLadder.limitReached.generic": "You've reached a plan limit.",
+  "upgradeLadder.limitReached.body": "Limits reached for: {meters}.",
+  "upgradeLadder.lockedFeature.withPlan": "{feature} is available on {plan}.",
+  "upgradeLadder.lockedFeature.generic": "{feature} requires a higher plan.",
+  "upgradeLadder.seatPressure.withPlan": "Your team is close to its seat limit. Upgrade to {plan} for more seats.",
+  "upgradeLadder.seatPressure.generic": "Your team is close to its seat limit.",
+  "upgradeLadder.seatPressure.bodyNear": "You're using {used} of {max} seats.",
+  "upgradeLadder.seatPressure.bodyFull": "You've used all {max} seats.",
+  "upgradeLadder.trialEnding.withPlan": "Your trial is ending. Upgrade to {plan} to keep your setup."
 }

@@ -78,8 +78,19 @@ flowchart LR
 | `lib/task-from-message.ts` — start a task from a message | written here (Whilo gap) | 17 |
 | `server/routes/team-roles.ts` — persisted roles | written here, on `server/team-roles.ts` | 8 |
 | `lib/usage-meter.ts` — next plan from the server | **Whilo's own**, not ported | pre-existing |
+| `lib/upgrade-ladder.ts` — commercial ladder decisions (limit/locked/seat) | **Whilo's own**, wired to usage-meter/funnel | 8 |
+| `components/UpgradeLadderNotice.tsx` — reusable upgrade-ladder surface | **Whilo's own** | 1 DOM |
 
-## 4. Non-test modules with no inbound import (first 25 of 1592)
+## 4. 2026-11-29 verified cycle (this run)
+
+- Added `src/lib/upgrade-ladder.ts` as the commercial ladder decision layer over `usage-meter`/CloudUsage: `limitNoticeView`, `lockedFeatureView`, `seatPromptView`, `ladderNextStep`, headline/body helpers. Wired to existing funnel/usage-meter contracts (no hardcoded plan ladder; next step from server upgrades).
+- Added `src/components/UpgradeLadderNotice.tsx` as a reusable ladder notice surface (gauge + CTA + usage/upgrade dialog path).
+- Wired seat-pressure surface into `src/components/PeopleSection.tsx` via `useCloudUsage()` + `seatPromptView()`; shows upgrade prompt when seat meter is near/full.
+- Locale keys `upgradeLadder.*` added across `src/locales/*.json` and `source-hashes.json`.
+- Verification: `upgrade-ladder.test.ts` **8 passed**, `usage-meter.test.ts` **12 passed**, `funnel-events.test.ts` **15 passed**, `UpgradeLadderNotice.dom.test.tsx` **1 passed**. `oxlint` on touched files: **0 errors, 1 warning fixed** (unused import removed). `tsc -b --pretty false` did **not** complete in this worktree (OOM at default heap; timed out at 180s with 4GB heap) — not claimed green.
+- No push, no deploy, no destructive data action.
+
+## 5. Non-test modules with no inbound import (first 25 of 1592)
 
 Candidates for wiring or deletion — each needs a human call before removal.
 

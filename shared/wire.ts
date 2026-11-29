@@ -911,6 +911,9 @@ export interface WireGroup {
   /** How long one person must wait between two messages of their own here, in seconds; absent or `0` is off.
    * The math lives in `shared/channel-slowmode.ts`; whoever may manage the channel is never held by it. */
   slowmodeSeconds?: number;
+  /** Per-channel notice-category mutes: a category key present with `false` silences that banner/sound for this
+   * channel on this device. Absent/empty means inherit the global notice prefs. Server stores; client gates. */
+  notificationsMuted?: Partial<Record<"needsYou" | "replies" | "mentions" | "routines" | "spend", false>>;
   /** Epoch ms while this channel is archived: it leaves the sidebar and keeps its transcript, members and tasks;
    * absent or null is live. Always sent (null when live) so a client's shallow merge clears a stale value, and
    * cleared by patching `archivedAt: null`. */

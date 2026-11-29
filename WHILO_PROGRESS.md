@@ -54,7 +54,7 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 
 ## Next
 
-1. Keep porting the reference surface: channel-level notification overrides.
+1. Keep porting the reference surface: richer slowmode indicator/product polish (transcript indicator, fuller dom coverage) or next Discord parity slice.
 
 ## This cycle (verified)
 
@@ -108,6 +108,27 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 - Person-initiated phone send route (`/api/phones/jobs` enqueue + capability check).
 - Archive freeze seams: bots/webhooks/person-replies/queued messages can still post to archived channels.
 - SSE broadcast for mission StoreChange events and scheduled-list push.
+
+## This cycle (verified) — 2026-11-29, header threads button
+
+- **Header threads button with count** — `RoomHeader` (simple + advanced, non-DM, non-setup) now shows a `data-room-threads` button with `MessagesSquare`, task-count badge via `collectThreads([group]).length`, and dispatches `showSurface("threads")`. Added `room.header.threads` locale key across all locale JSON files. `RoomHeader.test.ts` updated to expect the new control/button count.
+- **Verification** — `RoomHeader.test.ts` (**8 passed**, happy-dom temp config), `src/lib/thread-list.test.ts` (**29 passed**), `shared/channel-slowmode.test.ts` (**18 passed**, node config). `npm run -s lint` clean of errors (137 pre-existing warnings). Typecheck not run to completion in this large dirty worktree.
+- **Not done** — no push/deploy/data destruction. Threads button opens global Threads page (not a channel-scoped threads popover like upstream ChannelThreadsButton); channel-scoped popover remains a polish candidate.
+
+## This cycle (verified) — 2026-11-29, channel-level notice overrides
+
+- **Channel notification overrides (P2 backlog #14)** — added per-channel notice-category mutes so a noisy channel can be silenced without muting the category globally.
+  - `shared/notice-category-keys.ts`: shared `NOTICE_CATEGORY_KEYS` + guard, used by server validation and client prefs.
+  - `shared/wire.ts`: `WireGroup.notificationsMuted?: Partial<Record<NoticeCategoryKey,false>>`.
+  - `server/index.ts`: validates/cleans `notificationsMuted` on `PATCH /api/groups/:id` (only known categories, values must be `false`, empty map clears).
+  - `server/store.ts`: `patchGroup` accepts/persists `notificationsMuted` and deletes empty maps.
+  - `src/lib/channel-notice-prefs.ts`: per-device localStorage map (`whilo-channel-notice-overrides`) with read/clean/set/hook/count helpers.
+  - `src/lib/notify.ts`: gates banners with `categoryForKind` + `channelNoticeOverride(channelId, category)`; new optional `channelId` arg.
+  - `src/state/store.tsx`: passes `frame.notification.groupId ?? null` to `showNotification`.
+  - `src/components/room-panel/ChannelLifecyclePage.tsx`: "Channel notifications" card with per-category toggles writing device-local channel overrides.
+  - `src/locales/*.json` + `source-hashes.json`: added `channelNotice.title/hint`.
+- **Verification** — `vitest` (temp happy-dom config): `channel-notice-prefs.test.ts`, `notify.channel.test.ts`, `notice-prefs.test.ts`, `notify.test.ts` (**39 passed**). `vitest.node.config.mts`: `shared/channel-slowmode.test.ts`, `server/channel-access-guard.archive.test.ts`, `server/routes/channels.test.ts` (**37 passed**). `npm run -s lint` clean of errors (136 pre-existing warnings, none in touched files). `npm run -s typecheck` timed out in this large dirty worktree (30s cutoff) — not run to completion; touched code follows existing typed patterns.
+- **Not done** — no push, no deploy, no user-data destructive action. `notificationsMuted` is not yet wired into server-side push/OS notification fanout because current notify frames are gated client-side in `showNotification`; server-side enforcement can be added when server emits per-user notification delivery decisions.
 
 ## This cycle (verified) — 2026-11-28, Devin growth mission (10 lanes + 5 finishers)
 

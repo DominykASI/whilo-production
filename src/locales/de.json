@@ -3243,5 +3243,21 @@
   "email.needsAppPassword": "{provider} braucht hier ein App-Passwort, nicht dein normales Passwort.",
   "serverError.mailbox.outgoingFields": "Prüfe den Postausgangsserver: ein Name wie mail.example.com, ein Port von 1 bis 65535 und SSL/TLS oder STARTTLS.",
   "slowmode.title": "Langsamer Modus",
-  "slowmode.hint": "Wie lange eine Person hier zwischen zwei eigenen Nachrichten warten muss."
+  "slowmode.hint": "Wie lange eine Person hier zwischen zwei eigenen Nachrichten warten muss.",
+  "channelNotice.title": "Channel notifications",
+  "channelNotice.hint": "Mute categories in this channel only. Global notification settings still apply.",
+  "room.header.threads": "Threads",
+  "upgradeLadder.nearLimit.withPlan": "You're close to your plan limits. Upgrade to {plan} for more room.",
+  "upgradeLadder.nearLimit.generic": "You're close to your plan limits.",
+  "upgradeLadder.nearLimit.body": "You're nearing limits for: {meters}.",
+  "upgradeLadder.limitReached.withPlan": "You've reached a plan limit. Upgrade to {plan} to keep going.",
+  "upgradeLadder.limitReached.generic": "You've reached a plan limit.",
+  "upgradeLadder.limitReached.body": "Limits reached for: {meters}.",
+  "upgradeLadder.lockedFeature.withPlan": "{feature} is available on {plan}.",
+  "upgradeLadder.lockedFeature.generic": "{feature} requires a higher plan.",
+  "upgradeLadder.seatPressure.withPlan": "Your team is close to its seat limit. Upgrade to {plan} for more seats.",
+  "upgradeLadder.seatPressure.generic": "Your team is close to its seat limit.",
+  "upgradeLadder.seatPressure.bodyNear": "You're using {used} of {max} seats.",
+  "upgradeLadder.seatPressure.bodyFull": "You've used all {max} seats.",
+  "upgradeLadder.trialEnding.withPlan": "Your trial is ending. Upgrade to {plan} to keep your setup."
 }

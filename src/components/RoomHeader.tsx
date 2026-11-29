@@ -1,5 +1,5 @@
-import type { RefObject } from "react";
-import { ChevronRight, Pause, Plus, Search } from "lucide-react";
+import { useMemo, type RefObject } from "react";
+import { ChevronRight, MessagesSquare, Pause, Plus, Search } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { roomContextWarnings } from "@/lib/context-warning";
@@ -10,6 +10,7 @@ import { effectivePlace, placeLabelKey } from "@/lib/place";
 import { openRoomPanel } from "@/lib/room-panel";
 import { chosenResponder, responderChoice, responderTitle } from "@/lib/room-responder";
 import { roomSpeakerIds } from "@/lib/room-threads";
+import { collectThreads } from "@/lib/thread-list";
 import { useStore, type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { ChannelPinsButton } from "./ChannelPins";
@@ -146,11 +147,15 @@ export function RoomHeader({
   onOpenMembers: () => void;
   membersTriggerRef: RefObject<HTMLButtonElement | null>;
 }) {
+  const { state, dispatch } = useStore();
   const { dragProps: headerDragProps, noDragStyle: headerNoDragStyle } = useCaptionChrome();
   const faces = memberMauses(group, members);
   const membersLabel = members.length === 1
     ? t("room.members.ariaOne")
     : t("room.members.ariaMany", { count: members.length });
+  const threadCount = useMemo(() => collectThreads([group]).length, [group]);
+  const showThreadsButton = !group.dm && !setupPending;
+  const openThreads = () => dispatch({ type: "showSurface", surface: "threads" });
   if (simple) {
     const more = members.length - SIMPLE_FACES;
     return (
@@ -187,6 +192,24 @@ export function RoomHeader({
             >
               <Search size={16} aria-hidden="true" />
             </button>
+            {showThreadsButton && (
+              <button
+                type="button"
+                data-room-threads
+                onClick={openThreads}
+                aria-label={t("room.header.threads")}
+                title={t("room.header.threads")}
+                style={headerNoDragStyle}
+                className="relative flex size-8 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+              >
+                <MessagesSquare size={16} aria-hidden="true" />
+                {threadCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-medium leading-4 text-white">
+                    {threadCount}
+                  </span>
+                )}
+              </button>
+            )}
             <ChannelPinsButton group={group} style={headerNoDragStyle} />
             <button
               ref={membersTriggerRef}
@@ -248,6 +271,23 @@ export function RoomHeader({
           >
             <Search size={18} />
           </button>
+          {showThreadsButton && (
+            <button
+              type="button"
+              data-room-threads
+              onClick={openThreads}
+              aria-label={t("room.header.threads")}
+              title={t("room.header.threads")}
+              className="relative flex size-8 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+            >
+              <MessagesSquare size={18} aria-hidden="true" />
+              {threadCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-medium leading-4 text-white">
+                  {threadCount}
+                </span>
+              )}
+            </button>
+          )}
           <ExportTranscriptMenu
             title={group.name}
             messages={group.messages}

@@ -9,6 +9,8 @@ import { Archive, ArchiveRestore, LogOut, Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { archivedChannels, canArchiveChannel, channelArchived } from "@/lib/channel-archive";
+import { NOTICE_CATEGORIES, type NoticeCategory } from "@/lib/notice-categories";
+import { setChannelNoticeOverride, useChannelNoticeMap } from "@/lib/channel-notice-prefs";
 import {
   canUndoLeave,
   leaveKindFor,
@@ -31,10 +33,20 @@ function archivedRows(groups: readonly Group[]): ArchivedItem[] {
   return rows;
 }
 
+const NOTICE_COPY: Record<NoticeCategory, { title: Parameters<typeof t>[0]; subtitle: Parameters<typeof t>[0] }> = {
+  needsYou: { title: "settings.noticeCategories.needsYou.title", subtitle: "settings.noticeCategories.needsYou.subtitle" },
+  replies: { title: "settings.noticeCategories.replies.title", subtitle: "settings.noticeCategories.replies.subtitle" },
+  mentions: { title: "settings.noticeCategories.mentions.title", subtitle: "settings.noticeCategories.mentions.subtitle" },
+  routines: { title: "settings.noticeCategories.routines.title", subtitle: "settings.noticeCategories.routines.subtitle" },
+  spend: { title: "settings.noticeCategories.spend.title", subtitle: "settings.noticeCategories.spend.subtitle" },
+};
+
 export function ChannelLifecyclePage({ group }: { group: Group }) {
   const { state, dispatch } = useStore();
   const [query, setQuery] = useState("");
   const [leavingAt, setLeavingAt] = useState<number | null>(null);
+  const channelNoticeMap = useChannelNoticeMap();
+  const channelNotices = channelNoticeMap[group.id] ?? {};
 
   const kind = leaveKindFor({ accessMode: group.accessMode ?? "public", isMember: true });
   const archived = useMemo(() => restorableArchived(archivedRows(state.groups), query), [state.groups, query]);
@@ -109,6 +121,32 @@ export function ChannelLifecyclePage({ group }: { group: Group }) {
           </div>
         </Card>
       )}
+
+      <Card data-channel-notice-overrides>
+        <div className="px-3.5 py-2.5">
+          <RowText title={t("channelNotice.title")} hint={t("channelNotice.hint")} />
+        </div>
+        <div className="flex flex-col px-3.5 pb-2">
+          {NOTICE_CATEGORIES.map((category) => {
+            const copy = NOTICE_COPY[category];
+            const on = channelNotices[category] !== false;
+            return (
+              <label key={category} className="flex items-center justify-between gap-3 border-t border-ink/5 py-2 first:border-t-0">
+                <span className="min-w-0">
+                  <span className="block text-[12px] text-ink">{t(copy.title)}</span>
+                  <span className="block text-[11px] text-ink-secondary">{t(copy.subtitle)}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  data-channel-notice={category}
+                  checked={on}
+                  onChange={(e) => setChannelNoticeOverride(group.id, category, e.target.checked)}
+                />
+              </label>
+            );
+          })}
+        </div>
+      </Card>
 
       <Card>
         <div className="flex items-center gap-2 px-3.5 py-2.5">

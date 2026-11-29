@@ -33,6 +33,12 @@ Edit already existed. Withdraw is now a tombstone: the words leave storage, the 
 replies never dangle, and `editHistory` / `deletedAt` are on the wire. Routes for bot chats and channels;
 `mayWithdraw` hides the action on rows that cannot be taken back. 26 route tests + 22 lib tests.
 
+### ~~15. Header threads button with count~~ — done (this cycle)
+`RoomHeader` now shows a threads button (`data-room-threads`, `MessagesSquare`) in both simple and advanced
+modes for non-DM, non-setup rooms. It displays the channel task count badge and dispatches
+`showSurface("threads")` to open the global Threads page. Locale key `room.header.threads` added across locales.
+`RoomHeader.test.ts` updated for the new control.
+
 ### ~~6. Channel categories~~ — already shipped
 `Sidebar.tsx` groups into pinned/channels/bot-chats/bots with `sidebar.section.*` labels and a move-to
 menu. Nothing to port.
@@ -74,10 +80,13 @@ the fragment. This closes the copy-link polish gap.
 `POST /api/presence/active` marks every authenticated caller present so `GET /api/presence/channel/:id` sees
 teammates, not just the machine owner.
 
-### 14. Channel-level notification overrides — open (P2)
-Per-category notice prefs (`a70f9bd`) gate banners globally; there is still no per-channel override (mute a
-noisy channel without muting the category). Needs a wire field on the group, a settings surface, and a gate in
-`notify.ts`.
+### ~~14. Channel-level notification overrides~~ — done (this cycle)
+`notificationsMuted` on the group wire (`shared/wire.ts`) stores per-channel notice-category mutes (keys from the
+shared category set, value `false`). Server: `server/index.ts` validates/cleans it on `PATCH /api/groups/:id`;
+`server/store.ts` persists it and clears empty maps. Client: `src/lib/channel-notice-prefs.ts` keeps a per-device
+override map in localStorage, `src/lib/notify.ts` gates banners by `channelId + category`, and `store.tsx` passes
+`frame.notification.groupId` to `showNotification`. UI: `ChannelLifecyclePage` gained a "Channel notifications" card
+with per-category toggles. Tests: `src/lib/channel-notice-prefs.test.ts`, `src/lib/notify.channel.test.ts`.
 
 ## Do not rebuild
 

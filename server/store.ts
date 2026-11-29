@@ -912,7 +912,7 @@ export class Store {
     );
   }
 
-  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "holds" | "heldMessages" | "channelOverrides" | "accessMode" | "audienceRoleIds" | "slowmodeSeconds" | "archivedAt">>): GroupRecord | null {
+  patchGroup(id: string, patch: Partial<Pick<GroupRecord, "name" | "memberIds" | "defaultResponder" | "bulletin" | "description" | "unread" | "lastReadMessageId" | "busyBotId" | "cwd" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "setupCompletedAt" | "setupSkippedAt" | "audienceFloor" | "installedPackage" | "turnTimeoutMinutes" | "holds" | "heldMessages" | "channelOverrides" | "accessMode" | "audienceRoleIds" | "slowmodeSeconds" | "notificationsMuted" | "archivedAt">>): GroupRecord | null {
     const group = this.group(id);
     if (!group) return null;
     if (Object.prototype.hasOwnProperty.call(patch, "section")) {
@@ -931,6 +931,10 @@ export class Store {
       }
       if (Object.prototype.hasOwnProperty.call(stored, "archivedAt") && stored.archivedAt == null) {
         delete group.archivedAt;
+      }
+      if (Object.prototype.hasOwnProperty.call(stored, "notificationsMuted")) {
+        const nm = stored.notificationsMuted;
+        if (!nm || typeof nm !== "object" || !Object.keys(nm).length) delete (group as any).notificationsMuted;
       }
       if (!group.dm && Object.prototype.hasOwnProperty.call(stored, "pinnedMessageId")) {
         const active = this.activeGroupTask(group.id);

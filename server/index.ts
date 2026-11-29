@@ -3833,6 +3833,21 @@ function updateChannel(groupId: string, value: unknown, audit?: { actor: string;
       throw Object.assign(new Error(`slowmodeSeconds must be whole seconds from 0 to ${SLOWMODE_MAX_SECONDS}`), { status: 400 });
     } else patch.slowmodeSeconds = body.slowmodeSeconds;
   }
+  if (body.notificationsMuted !== undefined) {
+    if (body.notificationsMuted === null) (patch as any).notificationsMuted = undefined;
+    else if (!body.notificationsMuted || typeof body.notificationsMuted !== "object" || Array.isArray(body.notificationsMuted)) {
+      throw Object.assign(new Error("notificationsMuted must be an object"), { status: 400 });
+    } else {
+      const allowedCats = new Set(["needsYou", "replies", "mentions", "routines", "spend"]);
+      const cleaned: Record<string, false> = {};
+      for (const [k, v] of Object.entries(body.notificationsMuted as Record<string, unknown>)) {
+        if (!allowedCats.has(k)) throw Object.assign(new Error(`unknown notice category: ${k}`), { status: 400 });
+        if (v !== false) throw Object.assign(new Error(`notificationsMuted.${k} must be false`), { status: 400 });
+        cleaned[k] = false;
+      }
+      (patch as any).notificationsMuted = Object.keys(cleaned).length ? cleaned : undefined;
+    }
+  }
   if (body.archivedAt !== undefined) {
     if (existing.dm) throw Object.assign(new Error("direct-message channels cannot be archived"), { status: 400 });
     if (body.archivedAt === null) patch.archivedAt = null;

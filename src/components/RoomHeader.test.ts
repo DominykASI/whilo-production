@@ -53,7 +53,7 @@ const header = (markup: string) => /<div[^>]*data-roomhead-row[\s\S]*?(?=<div[^>
 
 // Every control the header shows today, by what marks it in the markup.
 const CONTROLS = {
-  threads: 'aria-label="All threads"',
+  threads: 'data-room-threads',
   find: 'aria-label="Find in conversation"',
   export: 'aria-label="Export conversation"',
   turnLimit: 'data-testid="conversation-turn-limit"',
@@ -78,7 +78,7 @@ describe("the room header in Simple mode", () => {
   it("shows the room's name, find and pins shortcuts, and up to three faces with +N", () => {
     const markup = view(room());
     const head = header(markup);
-    expect(shown(head)).toEqual(["find", "pins", "members"]);
+    expect(shown(head)).toEqual(["threads", "find", "pins", "members"]);
     expect(head).toContain("data-room-name=");
     expect(head).toContain('aria-label="Open settings for Desk HQ"');
     expect(head).toContain("The recruiting desk");
@@ -165,7 +165,7 @@ describe("the Simple header's buttons", () => {
     }));
     expect(markup).toMatch(/^<div data-window-drag="" style="-webkit-app-region:drag"/);
     const buttons = markup.match(/<button[^>]*>/g)!;
-    expect(buttons).toHaveLength(4);
+    expect(buttons).toHaveLength(5);
     for (const button of buttons) expect(button).toContain('style="-webkit-app-region:no-drag"');
   });
 });

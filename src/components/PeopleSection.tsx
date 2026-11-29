@@ -6,6 +6,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { seatsAdded } from "@/lib/funnel-events";
+import { seatPromptView } from "@/lib/upgrade-ladder";
 import { formatUsd, hasFiniteCost } from "@/lib/usage";
 import { readMembership, type Membership } from "../lib/membership";
 import { readSessionState, type SessionState } from "../lib/session";
@@ -14,6 +15,8 @@ import { normalizeAccessEntry, withEntry, withoutEntry, type SignInLists } from 
 import { Card, SettingRow } from "./SettingsPrimitives";
 import { Select } from "./Select";
 import { TeamRolesSection } from "./TeamRolesSection";
+import { useCloudUsage } from "./CloudUsageMeter";
+import { UpgradeLadderNotice } from "./UpgradeLadderNotice";
 
 export type Role = "admin" | "member";
 
@@ -194,6 +197,8 @@ export function PeopleSection({ simple = false, startOpen = false }: { simple?: 
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { usage } = useCloudUsage();
+  const seatPrompt = seatPromptView(usage);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -284,6 +289,7 @@ export function PeopleSection({ simple = false, startOpen = false }: { simple?: 
         <button type="button" onClick={() => void load()} disabled={loading || busy} aria-label={t("people.refresh")} title={t("people.refresh")} className="rounded-md p-1.5 text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50"><RefreshCw size={13} className={cn(loading && "animate-spin")} /></button>
       </form>
       <p className="mt-2 text-[12px] leading-relaxed text-ink-secondary">{t("people.inviteHint")}</p>
+      {seatPrompt && <div className="mt-3"><UpgradeLadderNotice usage={usage} view={seatPrompt} /></div>}
       {link && <CopyLink link={link} />}
       {error && <p role="alert" className="mt-2 text-[12px] text-danger">{error}</p>}
       <div className="mt-4">

@@ -708,7 +708,7 @@ export type Action =
   | {
       type: "patchGroup";
       groupId: string;
-      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "channelOverrides" | "accessMode" | "audienceRoleIds" | "slowmodeSeconds" | "archivedAt">>;
+      patch: Partial<Pick<Group, "name" | "bulletin" | "description" | "memberIds" | "defaultResponder" | "pinnedMessageId" | "pinnedMessageIds" | "section" | "channelOverrides" | "accessMode" | "audienceRoleIds" | "slowmodeSeconds" | "notificationsMuted" | "archivedAt">>;
     }
   | { type: "deleteGroup"; groupId: string }
   | { type: "newGroupTask"; groupId: string }
@@ -3225,6 +3225,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             (target) => openThread(dispatch, target, stateRef.current, showThreadsRef.current),
             stateRef.current.bots.find((bot) => bot.id === frame.notification.botId)?.avatarUrl,
             visibleNotificationThread(stateRef.current),
+            frame.notification.groupId ?? null,
           );
           rawDispatch({ type: "notificationReceived", entry: frame.notification });
           break;
