@@ -157,6 +157,8 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       const group = store.group(m[1]);
       if (!group) return json(res, 404, { error: "no such channel" });
       if (group.dm) return json(res, 400, { error: "bot-to-bot channels keep one canonical conversation" });
+      const taskArchived = archiveRefusal(group);
+      if (taskArchived) return json(res, taskArchived.status, { error: taskArchived.error });
       if (phoneSecretSubmissions.hasGroup(group.id)) {
         return json(res, 409, { error: "this channel is securely saving a credential — try again when it finishes" });
       }
@@ -501,6 +503,10 @@ export function createChannelRoutes(deps: ChannelRouteDeps): RouteHandler {
       }
       const current = store.group(group.id);
       if (!current) return json(res, 404, { error: "no such room" });
+      // Steering appends the queued head into the transcript, so the archive freeze holds here too — a queue
+      // left over from before the archive cannot smuggle lines back in.
+      const steerArchived = archiveRefusal(current);
+      if (steerArchived) return json(res, steerArchived.status, { error: steerArchived.error });
       const speakerBotId =
         groupSpeakers.get(targetThreadId)?.botId ??
         (targetThreadId === current.threadId ? current.busyBotId : undefined);

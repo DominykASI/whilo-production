@@ -264,6 +264,16 @@ describe("channel routes", () => {
     expect(store.patchMessage).not.toHaveBeenCalled();
   });
 
+  it("refuses creating a task while the channel is archived", async () => {
+    const { deps, store } = makeDeps({
+      record: group({ archivedAt: Date.now() } as any),
+    });
+    const res = await call(deps, { method: "POST", path: "/api/groups/g1/tasks", body: { title: "Ship it" } });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toContain("archived");
+    expect(store.createGroupTask).not.toHaveBeenCalled();
+  });
+
   it("creates a task in a channel", async () => {
     const { deps, store } = makeDeps();
     const res = await call(deps, { method: "POST", path: "/api/groups/g1/tasks", body: { title: "Ship it" } });
@@ -277,6 +287,16 @@ describe("channel routes", () => {
     const res = await call(deps, { method: "DELETE", path: "/api/groups/g1/tasks/t1" });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain("at least one task");
+  });
+
+  it("refuses steering a queued message while the channel is archived", async () => {
+    const { deps, store } = makeDeps({
+      record: group({ archivedAt: Date.now() } as any),
+    });
+    const res = await call(deps, { method: "POST", path: "/api/groups/g1/queue/q1/steer", body: {} });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toContain("archived");
+    expect(store.appendMessage).not.toHaveBeenCalled();
   });
 
   it("marks a room read through the personal read path when available", async () => {

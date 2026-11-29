@@ -180,8 +180,9 @@ export function GroupListItem({
       lastReadMessageId: group.lastReadMessageId,
       profileName: state.config?.profile?.name,
       botNames,
+      serverCount: group.mentionCount,
     });
-  }, [group.unread, group.dm, group.messages, group.lastReadMessageId, group.memberIds, state.bots, state.config?.profile?.name]);
+  }, [group.unread, group.dm, group.messages, group.lastReadMessageId, group.mentionCount, group.memberIds, state.bots, state.config?.profile?.name]);
   const unread = group.unread;
   return (
     <>

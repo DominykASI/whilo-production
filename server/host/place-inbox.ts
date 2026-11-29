@@ -194,6 +194,7 @@ export function createPlaceInbox(deps: PlaceInboxDeps) {
     if (!bot) return { status: 403, text: "This conversation isn't one you speak in." };
     const group = store.groupByThread(threadId);
     if (bot.threadId !== threadId && !store.taskByThread(botId, threadId) && !group?.memberIds.includes(botId)) return { status: 403, text: "This conversation isn't one you speak in." };
+    if (group && group.archivedAt != null) return { status: 403, text: "This room is archived — restore it before anything can be posted there." };
     if (recent(threadId).length >= PLACE_MESSAGES_HOURLY) return { status: 429, text: `You have sent ${PLACE_MESSAGES_HOURLY} messages from this conversation in the last hour, the most allowed. Don't retry: put it in your reply.` };
     sent.set(threadId, [...recent(threadId), now()]);
     const handed = workingFor(threadId);

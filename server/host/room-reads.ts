@@ -8,6 +8,7 @@ import type { WireGroup } from "../../shared/wire.ts";
 import { writeFileAtomic } from "../atomic.ts";
 import { personKey } from "../person-key.ts";
 import type { RequestAuth } from "../request-auth.ts";
+import { roomMentionCount, type RoomMentionLine } from "../room-mentions.ts";
 import type { GroupRecord } from "../store.ts";
 
 const ROOM_READS_FILE = "room-reads.json";
@@ -83,9 +84,15 @@ export type OwnGroupFrames = Map<string, { payload: Record<string, unknown>; fra
 export interface PersonRoomsDeps {
   /** Each person's own read line in each room, on a Team Cloud; null anywhere else, where a room reads the same for all. */
   reads: RoomReads | null;
-  store(): { activePath(threadId: string): readonly PathMessage[]; messagesFor(threadId: string): readonly PathMessage[] };
+  store(): {
+    activePath(threadId: string): readonly (PathMessage & RoomMentionLine)[];
+    messagesFor(threadId: string): readonly (PathMessage & RoomMentionLine)[];
+    bot(id: string): { name?: string } | undefined;
+  };
   /** The newest message on a conversation's path, the line a room is read up to. */
   newestMessageId(threadId: string): string | undefined;
+  /** What this person is called, for their mention tags; absent leaves only `@you`/`@everyone` counting. */
+  personName?(person: string): string | undefined;
   publicGroupState(room: GroupRecord): WireGroup;
   broadcast(payload: Record<string, unknown>, options: { person: string }): void;
 }
@@ -93,14 +100,23 @@ export interface PersonRoomsDeps {
 /** Each person's view of a room (server/index.ts): its unread mark and read line as they read it, on a Team Cloud. */
 export function createPersonRooms(deps: PersonRoomsDeps) {
   const { reads } = deps;
-  /** A room's unread mark and read line as this person has read it, on a Team Cloud; the room as it is anywhere else. */
+  /** A room's unread mark, read line and mention count as this person has read it, on a Team Cloud; the room as it
+   * is anywhere else. The mention count is exact over the whole transcript — pagination never shrinks the badge. */
   function groupForPerson(group: WireGroup, person: string | null): WireGroup {
     if (!reads || !person) return group;
     const readUpTo = reads.readUpTo(group.id, person);
-    const unread = roomUnreadFor(deps.store().activePath(group.threadId), readUpTo, group.unread, (id) => deps.store().messagesFor(group.threadId).find((message) => message.id === id)?.at);
-    if (unread === group.unread && readUpTo === group.lastReadMessageId) return group;
-    const { lastReadMessageId: _shared, ...rest } = group;
-    return { ...rest, unread, ...(readUpTo ? { lastReadMessageId: readUpTo } : {}) };
+    const path = deps.store().activePath(group.threadId);
+    const unread = roomUnreadFor(path, readUpTo, group.unread, (id) => deps.store().messagesFor(group.threadId).find((message) => message.id === id)?.at);
+    const mentionCount = roomMentionCount({
+      messages: path,
+      lastReadMessageId: readUpTo,
+      profileName: deps.personName?.(person),
+      botNames: group.memberIds.map((id) => deps.store().bot(id)?.name).filter((name): name is string => Boolean(name)),
+      everyone: group.dm !== true,
+    });
+    if (unread === group.unread && readUpTo === group.lastReadMessageId && mentionCount === (group.mentionCount ?? 0)) return group;
+    const { lastReadMessageId: _shared, mentionCount: _count, ...rest } = group;
+    return { ...rest, unread, mentionCount, ...(readUpTo ? { lastReadMessageId: readUpTo } : {}) };
   }
   return {
     reads,

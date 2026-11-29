@@ -73,4 +73,11 @@ describe("roomMentionCount", () => {
     const messages = [mine("m0"), incoming("m1", "@Ana"), incoming("m2", "done")];
     expect(scan(messages, { lastReadMessageId: "m2" })).toBe(0);
   });
+
+  it("trusts the server's count over the loaded page when the wire carries one", () => {
+    // Only the tail is loaded: the local scan sees one tag, the server counted five across the transcript.
+    const messages = [mine("m9"), incoming("m10", "@Ana")];
+    expect(scan(messages, { serverCount: 5 })).toBe(5);
+    expect(scan(messages, { serverCount: 0 })).toBe(0);
+  });
 });

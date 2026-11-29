@@ -261,7 +261,7 @@ function PlaceFailedRow({ place, botId, threadId, onRetry }: {
   const id = view.action?.id;
   const onClick = !id ? undefined
     : id === "try-again" ? onRetry
-    : () => { openPlaceAction(id, { botId, threadId }, dispatch); };
+    : () => { openPlaceAction(id, { botId, threadId, cloudBackend: bot?.cloudBackend }, dispatch); };
   return <ErrorRow message={view.line} action={view.action && onClick ? { label: view.action.label, onClick } : null} />;
 }
 

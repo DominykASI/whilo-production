@@ -243,7 +243,8 @@ describe("createWebhookRoomPost", () => {
       store,
       cfg: cfg as never,
       roomTalks: (speaker, target): RoomTalksVerdict =>
-        target.memberIds.includes(speaker.id) ? { ok: true } : { ok: false, problem: "not-member" },
+        target.archivedAt != null ? { ok: false, problem: "archived" }
+          : target.memberIds.includes(speaker.id) ? { ok: true } : { ok: false, problem: "not-member" },
     });
     globalThis.fetch = fetchImpl;
     return { group, appended, roomPost: roomPost!, roomMember: roomMember! };
@@ -323,5 +324,16 @@ describe("createWebhookRoomPost", () => {
       error: "@Maus is not a member of the room “Ops”. Add @Maus to the room, or point the webhook at a room it is in." });
     expect(h.roomMember("maus-1", "room-gone")).toEqual({ ok: false, status: 404,
       error: "The room this webhook posts to no longer exists. Point the webhook at another room, or delete it." });
+  });
+
+  it("refuses an archived room at configure time and at delivery, naming the restore step", async () => {
+    const h = host(chatterbox, mp3);
+    restore();
+    h.group.archivedAt = Date.now();
+    expect(h.roomMember("maus-1", "room-1")).toEqual({ ok: false, status: 403,
+      error: "the room “Ops” is archived — restore it before this webhook can post there" });
+    await expect(h.roomPost({ ...trigger, groupId: "room-1" } as WebhookTrigger, { text: "Deploy done" }))
+      .rejects.toMatchObject({ status: 403 });
+    expect(h.appended).toEqual([]);
   });
 });

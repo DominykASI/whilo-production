@@ -290,6 +290,7 @@ export function createTeamMessages(deps: TeamMessagesDeps) {
     const again = line.sendId ? store.messagesFor(threadId).find((message) => message.sendId === line.sendId) : undefined;
     if (again) return { status: 202, message: again };
     if (recent(threadId).length >= MESSAGE_PERSON_HOURLY) return { status: 429, error: tooMany().text };
+    if (store.groupByThread(threadId)?.archivedAt != null) return { status: 403, error: "This room is archived — restore it before replying there." };
     const posted = store.appendMessage(threadId, { role: "user", kind: "text", text, replyToId, ...(line.sendId ? { sendId: line.sendId } : {}),
       ...(line.sender ? { sender: line.sender } : {}), ...(line.reaction ? { reaction: line.reaction } : {}) });
     const back = answerFromInbox(threadId, null, item, text);

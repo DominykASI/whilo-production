@@ -59,7 +59,7 @@ export interface ModelSelection {
 }
 
 /** Which cloud computer backs computer: "cloud"; absent means Boat. */
-export type CloudBackend = "box" | "vps";
+export type CloudBackend = "box" | "vps" | "daytona";
 
 /** A place a bot can act. `cloud` covers both cloud backends. */
 export type Surface = "cloud" | "vm" | "local" | "browser";
@@ -878,6 +878,10 @@ export interface WireGroup {
   /** The newest message on screen the last time the person read this
    * conversation. The New divider goes after it. */
   lastReadMessageId?: string;
+  /** transient: unread messages that tag this reader (`@you`/their name, `@everyone` outside a DM), counted
+   * server-side over the whole transcript — exact regardless of pagination. Per reader on a Team Cloud; a
+   * client that finds it absent (an older server) counts the loaded messages itself. */
+  mentionCount?: number;
   createdAt: number;
   /** true for auto-created bot-bot channels. */
   dm?: boolean;

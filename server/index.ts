@@ -93,7 +93,7 @@ import { runtimeRequestCardFields } from "./request-card.ts";
 import type { DirectSendInput, DirectSendReceipt } from "./direct-send.ts";
 import { finishedWithoutSummaryLine, ROOM_SUMMARY_REASK, roomTurnNarrationIds, roomTurnReply } from "./room-reply.ts";
 import { pickComputer } from "./computer-selection.ts";
-import * as boat from "./boat.ts"; import { keyHint, keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
+import * as boat from "./boat.ts"; import * as daytona from "./daytona.ts"; import { keyHint, keyStatus, nestedKeyStatus, withoutKeyHints } from "./key-hint.ts";
 import { cloudComputerRpc } from "./cloud-computer-tools.ts";
 import { chartRenderer, compileChart, dataEngine, validateVegaLite } from "./data/deps.ts";
 import { BUILT_IN_DATA_SYSTEM_PROMPT } from "./data/instructions.ts";
@@ -101,7 +101,7 @@ import { DATA_INTERNAL_MCP_PATH, dataRpc } from "./data/rpc.ts";
 import { createHighLevelHost } from "./highlevel/host.ts";
 import { HIGHLEVEL_INTERNAL_MCP_PATH } from "./highlevel/rpc.ts";
 import { createHighLevelService } from "./highlevel/service.ts";
-import { createHighLevelRoutes } from "./routes/highlevel.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createPostizRoutes } from "./routes/postiz.ts"; import { createPostiz } from "./postiz/service.ts"; import { createPluggyRoutes } from "./routes/pluggy.ts"; import { createPluggyService } from "./pluggy/service.ts";
+import { createHighLevelRoutes } from "./routes/highlevel.ts"; import { createEmailRoutes } from "./routes/email.ts"; import { createEmailHost, EMAIL_INTERNAL_MCP_PATH } from "./email/host.ts"; import { createEmailService } from "./email/service.ts"; import { createPostizRoutes } from "./routes/postiz.ts"; import { createPostiz } from "./postiz/service.ts"; import { createPostizGrowth } from "./postiz/growth.ts"; import { createPluggyRoutes } from "./routes/pluggy.ts"; import { createPluggyService } from "./pluggy/service.ts";
 import { createPhones } from "./host/phones.ts";
 import { NOT_THE_OWNER } from "./phones/owner.ts";
 import { PHONE_INTERNAL_MCP_PATH } from "./phones/rpc.ts";
@@ -614,6 +614,7 @@ import { createRoomHoldRoutes } from "./routes/room-holds.ts";
 import { checkedGroupResponder, createGroupRoutes } from "./routes/groups.ts";
 import { createChannelRoutes } from "./routes/channels.ts";
 import { archiveRefusal, channelRefusal } from "./channel-access-guard.ts";
+import { roomMentionCount } from "./room-mentions.ts";
 import { createScheduledMessageRoutes, createScheduledMessageStore, createScheduledMessageSweep, scheduledTriggerAsUsage, scheduledTriggerOf } from "./scheduled-messages.ts";
 import { createTaskRoutes } from "./routes/tasks.ts";
 import { createMissionRoutes } from "./routes/missions.ts";
@@ -973,7 +974,7 @@ let cloudHome: ReturnType<typeof settleCloudHome> | null = null; const teamHost 
   serverProfile: { read: () => cfg.profile, clear: () => { adminActorScope.exit(() => saveConfig({ profile: { name: "", email: "", aboutMe: "", avatarUrl: "" } })); Object.assign(cfg, loadConfig()); } } });
 const teamOwners = createTeamOwners({ team: CLOUD_TEAM, dataDir: DATA_DIR, sessions, store: () => store, audienceOf: (threadId) => teamHost.audienceOf(threadId), starters: threadStarters }); const whiloOwnChat = createWhiloOwnChat({ bots: () => store.bots, starters: threadStarters, personKey: (email) => personKey({ id: "", email }), moveNotes: (from, to, person) => moveMemoryLayer(from, to, personLanguages.forLine(person)) });
 const presenceHere = new PresenceDirectory();
-const personRooms = createPersonRooms({ reads: CLOUD_TEAM ? createRoomReads(DATA_DIR) : null, store: () => store, newestMessageId: (threadId) => readCursor(threadId).lastReadMessageId, publicGroupState, broadcast });
+const personRooms = createPersonRooms({ reads: CLOUD_TEAM ? createRoomReads(DATA_DIR) : null, store: () => store, newestMessageId: (threadId) => readCursor(threadId).lastReadMessageId, personName: (person) => teamHost.personName(person), publicGroupState, broadcast });
 
 function actorKey(auth: RequestAuth & { kind: "session" }): string {
   return CLOUD_OWNER_KEY && auth.scopes.includes("admin") ? CLOUD_OWNER_KEY : personKey(auth.session);
@@ -1626,8 +1627,10 @@ type InternalCapability = {
   orphanExpiresAt: number;
   localVmTarget?: LocalVmTarget;
   teamComputerId?: string;
-  /** Set only by the harness at attach; null: mounted, and the first call creates or wakes the Boat. */
+  /** Set only by the harness at attach; null: mounted, and the first call creates or wakes the cloud computer. */
   boxId?: string | null;
+  /** Which cloud provider `boxId` names; absent means Boat (team computers and older turns). */
+  cloudBackend?: "box" | "daytona";
   browserSession?: string;
   roomHandoffId?: string;
   attachedFiles?: number;
@@ -1898,7 +1901,7 @@ function clearFailedAutoPin(botId: string, threadId: string, place: Surface): bo
 }
 
 async function asPlaceFailure(
-  error: unknown, place: Surface, source: PlaceSource, bot: { id: string; name: string }, backend: "box" | "vps" = "box",
+  error: unknown, place: Surface, source: PlaceSource, bot: { id: string; name: string }, backend: "box" | "vps" | "daytona" = "box",
 ): Promise<unknown> {
   if (error instanceof DirectTurnSetupCancelled || error instanceof ComputerWaitParked || error instanceof PlaceUnavailableError) return error;
   const failure = error instanceof Error ? error : new Error(String(error));
@@ -1914,7 +1917,7 @@ async function asPlaceFailure(
     message: failure.message,
     ...(typeof boatCode === "string" ? { code: boatCode } : {}),
     ...(providerStatus !== undefined ? { status: providerStatus } : {}),
-  }, boat.boatAccount(cfg)?.included === true);
+  }, backend === "box" && boat.boatAccount(cfg)?.included === true);
   const row: PlaceRow = { state: read.state, params: { bot: bot.name, ...read.params }, source };
   if (row.state === "cc-at-once") row.params.holders = await cloudComputerHolders(bot.id);
   return placeUnavailable(place, row, Boolean(CLOUD_HOME));
@@ -2505,9 +2508,9 @@ function controlIntegration(
   botId: string,
   threadId: string,
   generation: string,
-  machine: "this computer" | { localVmTarget?: LocalVmTarget; boxId?: string | null } = {},
+  machine: "this computer" | { localVmTarget?: LocalVmTarget; boxId?: string | null; cloudBackend?: "box" | "daytona" } = {},
 ) {
-  const { localVmTarget, boxId } = machine === "this computer" ? {} : machine;
+  const { localVmTarget, boxId, cloudBackend } = machine === "this computer" ? {} : machine;
   return {
     url: `http://127.0.0.1:${PORT}/api/internal/computer-control?botId=${encodeURIComponent(botId)}`,
     token: mintInternalCapability({
@@ -2518,6 +2521,7 @@ function controlIntegration(
       kind: "computer",
       ...(localVmTarget ? { localVmTarget } : {}),
       ...(boxId !== undefined ? { boxId } : {}),
+      ...(cloudBackend ? { cloudBackend } : {}),
       ...(teamComputerTurns.get(threadId) ? { teamComputerId: teamComputerTurns.get(threadId)!.computerId } : {}),
       skillAuthoring: false,
       createdBots: 0,
@@ -2585,7 +2589,8 @@ async function moveOffComputerEngine(): Promise<void> {
   const moves = store.retireInstances(removed, replacement, {
     driverKind: instance?.driverKind,
     canWorkOnCloud: canWorkOnCloud(cloudEngine(instance)),
-    keepCloud: (bot) => boat.boatConfigured(cfg) && bot.cloudBackend !== "vps" && !inheritedTeamComputer(bot),
+    keepCloud: (bot) => bot.cloudBackend !== "vps" && !inheritedTeamComputer(bot) &&
+      (bot.cloudBackend === "daytona" ? daytona.daytonaConfigured(cfg) : boat.boatConfigured(cfg)),
   });
   writeComputerEngineMoveLines(moves, (move) => {
     const bot = store.bot(move.botId);
@@ -4230,6 +4235,19 @@ function readCursor(threadId: string): { lastReadMessageId?: string } {
   return newest ? { lastReadMessageId: newest } : {};
 }
 
+/** The room's exact mention badge for the one reader a non-team workspace has: unread messages tagging the
+ * profile's name (or `@you`/`@everyone`), counted over the whole transcript. A Team Cloud's per-person count is
+ * `personRooms.groupForPerson`'s; the shared frame carries 0 there so a stale stored value never leaks. */
+function groupMentionCount(record: GroupRecord): number {
+  if (record.dm || !record.unread || CLOUD_TEAM) return 0;
+  return roomMentionCount({
+    messages: store.activePath(record.threadId),
+    lastReadMessageId: record.lastReadMessageId,
+    profileName: cfg.profile?.name,
+    botNames: record.memberIds.map((id) => store.bot(id)?.name).filter((name): name is string => Boolean(name)),
+  });
+}
+
 function publicGroupState(record: GroupRecord): WireGroup {
   // The organization library's part hashes stay server-side.
   const { installedPackage: _installedPackage, ...group } = record;
@@ -4254,6 +4272,7 @@ function publicGroupState(record: GroupRecord): WireGroup {
     description: record.description ?? null,
     turnTimeoutMinutes: record.turnTimeoutMinutes ?? null,
     archivedAt: record.archivedAt ?? null,
+    mentionCount: groupMentionCount(record),
     usage: usage ?? null,
     memberContext: roomMemberContexts.forThread(group.threadId) ?? null,
     busyBotId: currentSpeaker?.botId ?? (activeWorking ? record.busyBotId : null),
@@ -5774,15 +5793,15 @@ const computerPreviews = createComputerPreviews();
 const vpsJoinRequests = new Map<string, Promise<void>>();
 const orphanBoatLifecycleBusyIds = new Set<string>();
 const boatInventoryRequestsBusyIds = new Set<string>();
-type RemoteComputerProvider = "box" | "vps";
+type RemoteComputerProvider = "box" | "vps" | "daytona";
 const computerProviderConfigTransitions = new Set<RemoteComputerProvider>();
 const localVmIdleMs = () => localVmIdleTimeoutMinutes(cfg) * 60_000;
 const LOCAL_VM_DESKTOP_WAIT_MS = 90_000;
 const localVmIdles = new Map<string, ComputerIdleTimer>();
 const cloudComputerPower = createCloudComputerPower({
   cfg, owners: managedBoatOwners, broadcast, log: line => console.warn(line), routines: () => routines?.listRoutines() ?? [],
-  routineComputer: routine => { const bot = store.bot(routine.botId); return bot && turnProvider(bot, routine.runOn) === "box" ? botComputerControlKey(bot) : null; },
-  busy: owner => computerProviderConfigTransitions.has("box") || boatLifecycleBusyBots.has(owner) || managedBoatOwners().some(entry => entry.botId === owner && entry.inUse),
+  routineComputer: routine => { const bot = store.bot(routine.botId); const provider = bot && turnProvider(bot, routine.runOn); return bot && (provider === "box" || provider === "daytona") ? botComputerControlKey(bot) : null; },
+  busy: owner => computerProviderConfigTransitions.has("box") || computerProviderConfigTransitions.has("daytona") || boatLifecycleBusyBots.has(owner) || managedBoatOwners().some(entry => entry.botId === owner && entry.inUse),
   claim: owner => { const team = teamComputers.list().find(entry => teamComputerOwner(entry.id) === owner); return team ? claimTeamComputerLifecycle(team) : claimBotComputerLifecycle(owner); },
 });
 
@@ -5937,9 +5956,9 @@ function cloudEngine(instance: ReturnType<typeof registry.get>, model?: string):
   };
 }
 
-/** The agent process holds only a turn-scoped capability naming this Boat, never a Boat credential. */
-function cloudComputerTools(botId: string, owner: TurnOwner, boxId: string | null): NonNullable<SendTurnInput["integrations"]>["localComputer"] {
-  const control = controlIntegration(botId, owner.threadId, owner.generation, { boxId });
+/** The agent process holds only a turn-scoped capability naming this cloud computer, never a provider credential. */
+function cloudComputerTools(botId: string, owner: TurnOwner, boxId: string | null, cloudBackend?: "box" | "daytona"): NonNullable<SendTurnInput["integrations"]>["localComputer"] {
+  const control = controlIntegration(botId, owner.threadId, owner.generation, { boxId, ...(cloudBackend ? { cloudBackend } : {}) });
   return {
     command: process.execPath,
     args: [SPAWNED_PROXIES.harnessMcp, "computer"],
@@ -6022,14 +6041,14 @@ function mountBotBoat(
         if (!attached) throw new Error(opts.existingOnly ? "this bot no longer has a cloud computer of its own" : "the cloud computer could not be created or reached");
       } catch (error) {
         slot.cause = error instanceof Error ? error.message : String(error);
-        throw keepTransient(error, opts.source ? await asPlaceFailure(error, "cloud", opts.source, bot, "box") : error);
+        throw keepTransient(error, opts.source ? await asPlaceFailure(error, "cloud", opts.source, bot, bot.cloudBackend === "daytona" ? "daytona" : "box") : error);
       }
       slot.boxId = attached.boxId;
       opts.onClaimed(attached.capture);
     },
   };
   autoVmClaims.set(owner.threadId, slot);
-  return cloudComputerTools(bot.id, owner, null);
+  return cloudComputerTools(bot.id, owner, null, bot.cloudBackend === "daytona" ? "daytona" : "box");
 }
 
 function claimedBoatId(capability: InternalCapability): string | undefined {
@@ -6037,7 +6056,7 @@ function claimedBoatId(capability: InternalCapability): string | undefined {
   return slot?.owner.generation === capability.generation && slot.claimed ? slot.boxId : undefined;
 }
 
-/** The Cloud place is the consent boundary to create or wake a Boat (which un-pauses billing); Auto never reaches here. */
+/** The Cloud place is the consent boundary to create or wake a cloud computer (which starts billing); Auto never reaches here. */
 async function attachBotBoat(bot: BotRecord, owner: TurnOwner, start: { budgetMs: number; onSeated: () => void; existingOnly?: boolean }) {
   // Claim before any network await so setup itself cannot race another turn.
   await bindTurnComputer(owner, `computer:box-bot:${bot.id}`, true);
@@ -6045,16 +6064,20 @@ async function attachBotBoat(bot: BotRecord, owner: TurnOwner, start: { budgetMs
   const machine = await withinBudget(cloudComputerPower.start(bot, owner, { existingOnly: start.existingOnly, budgetMs: start.budgetMs }), start.budgetMs, CLOUD_COMPUTER_DID_NOT_START);
   if (!machine) return null;
   await bindTurnComputer(owner, `computer:box:${machine.id}`);
+  const machineId = machine.id as string;
   return {
-    boxId: machine.id as string,
-    capture: () => boat.screenshotBoat(cfg, bot.id, machine.id),
+    boxId: machineId,
+    capture: bot.cloudBackend === "daytona"
+      ? () => daytona.screenshotDaytona(cfg, bot.id, machineId)
+      : () => boat.screenshotBoat(cfg, bot.id, machineId),
   };
 }
 
-function managedBoatOwners(): boat.ManagedBoatOwner[] {
+function managedBoatOwners(): Array<boat.ManagedBoatOwner & { backend?: "box" | "daytona" }> {
   return [...store.bots.map((bot) => ({
     botId: bot.id,
     name: bot.name,
+    backend: (bot.cloudBackend === "daytona" ? "daytona" : "box") as "box" | "daytona",
     // A machine is not safe to mutate while any app-level work or human control lease still names its owner.
     inUse:
       bot.busy === true ||
@@ -6078,7 +6101,9 @@ function botHasActiveTurn(botId: string): boolean {
 function providerTransitionMessage(provider: RemoteComputerProvider): string {
   return provider === "box"
     ? "Boat account settings are being updated — wait for them to finish"
-    : "VPS connection settings are being updated — wait for them to finish";
+    : provider === "daytona"
+      ? "Daytona account settings are being updated — wait for them to finish"
+      : "VPS connection settings are being updated — wait for them to finish";
 }
 
 function providerOperationConflict(provider: RemoteComputerProvider): string | null {
@@ -6086,7 +6111,7 @@ function providerOperationConflict(provider: RemoteComputerProvider): string | n
     return "stop the active VPS turn before changing the SSH config alias";
   }
   if (managedBoatOwners().some((owner) => owner.inUse)) {
-    return `stop active bot work and computer control before changing ${provider === "box" ? "the Boat account" : "the VPS connection"}`;
+    return `stop active bot work and computer control before changing ${provider === "box" ? "the Boat account" : provider === "daytona" ? "the Daytona account" : "the VPS connection"}`;
   }
   if (boatLifecycleBusyBots.size > 0 || computerPreviews.size > 0) {
     return "wait for cloud computer actions to finish before changing provider settings";
@@ -6101,7 +6126,7 @@ function providerOperationConflict(provider: RemoteComputerProvider): string | n
     )) {
       return "finish reconciling pending cloud computer creation before changing the Boat account";
     }
-  } else if (vps.vpsLifecycleBusy()) {
+  } else if (provider === "vps" ? vps.vpsLifecycleBusy() : false) {
     return "wait for VPS computer actions to finish before changing the SSH config alias";
   }
   return null;
@@ -6119,10 +6144,12 @@ function turnSurfacePlan(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string
 }
 
 function turnProvider(bot: BotRecord, runOn?: RoutineRunOn, threadId?: string): RemoteComputerProvider | null {
-  if (runOn === "cloud" || inheritedTeamComputer(bot)) return "box";
+  if (inheritedTeamComputer(bot)) return "box";
+  if (runOn === "cloud") return bot.cloudBackend === "daytona" ? "daytona" : "box";
   const wants = turnSurfacePlan(bot, runOn, threadId).computer;
   if (wants !== undefined && wants !== "cloud") return null;
-  return bot.cloudBackend === "vps" ? "vps" : wants === "cloud" ? "box" : null;
+  if (bot.cloudBackend === "vps") return "vps";
+  return wants === "cloud" ? (bot.cloudBackend === "daytona" ? "daytona" : "box") : null;
 }
 
 /** A query never grants lifecycle authority. */
@@ -6180,6 +6207,17 @@ async function selectableComputers(bot: BotRecord) {
           canCreate = Boolean(status?.configured && status.daemonUp && status.container === "missing");
           ownDesktopAwaitsUpdate ||= vpsDesktopOutdated(status);
           reason = status?.problem ? `${status.problem}${vpsDesktopOutdated(status) ? `. ${VPS_OUTDATED_HINT}` : ""}` : reason;
+        } else if (bot.cloudBackend === "daytona" && canWorkOnCloud(cloudEngine(instance))) {
+          if (daytona.daytonaConfigured(cfg)) {
+            const status = await daytona.daytonaStatus(cfg, bot.id);
+            const lifecycle = daytona.daytonaTurnLifecycleAction(status.box?.state ?? null);
+            ready = lifecycle === "attach";
+            canStart = lifecycle === "wake";
+            canCreate = lifecycle === "provision";
+          } else {
+            reason = (cloudPlaceRefusal(cloudEngine(instance, bot.modelSelection.model), "works-on", bot.name)
+              ?? boatNotConfigured(bot, "works-on")).message;
+          }
         } else if (boat.boatConfigured(cfg) && canWorkOnCloud(cloudEngine(instance))) {
           const status = await boat.boatStatus(cfg, bot.id);
           const lifecycle = boat.boatTurnLifecycleAction(status.box?.state ?? null);
@@ -8070,7 +8108,9 @@ async function beginTurn(
       const dwebUrl = process.env.DWEB_URL?.trim();
       if (dwebUrl) integrations.dweb = { url: dwebUrl };
       let teamComputer = computerSkipped || proactive.fence.confines(threadId) || botApiThread(threadId) ? undefined : inheritedTeamComputer(bot);
-      const cloudBackend = teamComputer || opts?.runOn === "cloud" || bot.cloudBackend !== "vps" ? "box" : "vps";
+      const cloudBackend: RemoteComputerProvider = teamComputer ? "box"
+        : bot.cloudBackend === "vps" ? (opts?.runOn === "cloud" ? "box" : "vps")
+        : bot.cloudBackend === "daytona" ? "daytona" : "box";
       const mountsComputerMcp = instance.adapter.capabilities.computerMcp === true;
       const mountsLocalComputer = instance.adapter.capabilities.localComputerMcp === true;
       const dispatchTask = store.taskByThread(bot.id, threadId);
@@ -8329,7 +8369,8 @@ async function beginTurn(
           integrations.localComputer = mountTeamBoat(teamComputer, bot.id, resourceOwner, canWorkOnCloud(cloudEngine(instance)), { onClaimed: adoptClaimedCapture, onRejected: surfaceLazyClaimRejection("the team's cloud computer") });
           computerKind = "box";
         }
-        if (!teamComputer && cloudBackend === "box" && boat.boatConfigured(cfg) && wants === "cloud") {
+        if (!teamComputer && (cloudBackend === "box" || cloudBackend === "daytona") && wants === "cloud" &&
+            (cloudBackend === "daytona" ? daytona.daytonaConfigured(cfg) : boat.boatConfigured(cfg))) {
           integrations.localComputer = mountBotBoat(bot, resourceOwner, {
             source: placeSource,
             onClaimed: adoptClaimedCapture,
@@ -8338,10 +8379,11 @@ async function beginTurn(
           });
           computerKind = "box";
         }
-        if (wants === "cloud" && cloudBackend === "box" && !boat.boatConfigured(cfg)) {
+        if (wants === "cloud" && (cloudBackend === "box" || cloudBackend === "daytona") &&
+            !(cloudBackend === "daytona" ? daytona.daytonaConfigured(cfg) : boat.boatConfigured(cfg))) {
           throw boatNotConfigured(bot, placeSource ?? "works-on");
         }
-        if (wants === "cloud" && cloudBackend === "box" && computerKind !== "box") {
+        if (wants === "cloud" && (cloudBackend === "box" || cloudBackend === "daytona") && computerKind !== "box") {
           throw new Error("the cloud computer could not be created or reached");
         }
       } catch (error) {
@@ -8950,7 +8992,11 @@ routines = new RoutineManager({
     if (!source || source.group || source.bot.id !== run.botId) return null;
     return source.threadId;
   },
-  createGoalTask: (groupId, title) => store.createGroupTask(groupId, title, false),
+  createGoalTask: (groupId, title) => {
+    // An archived room takes no new goal thread: the run fails before a thread is left behind in it.
+    const group = store.group(groupId);
+    return group && group.archivedAt == null ? store.createGroupTask(groupId, title, false) : null;
+  },
   isResultsThread: (botId, threadId) => {
     const bot = store.bot(botId);
     const task = store.taskByThread(botId, threadId);
@@ -9231,6 +9277,14 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
         }
         const ownedBoatComputers = cloudInventory.instances.filter((instance) => instance.ownerBotId === bot.id);
 
+        const daytonaInventory = await daytona.listManagedDaytonas(cfg, managedBoatOwners());
+        if (daytonaInventory.configured && !daytonaInventory.available) {
+          return deletionResponse(503, {
+            error: `${daytonaInventory.problem ?? "daytona computer inventory is unavailable"}. The bot was kept so its computer can be retried safely`,
+          });
+        }
+        const ownedDaytonaComputers = daytonaInventory.instances.filter((instance) => instance.ownerBotId === bot.id);
+
         // Revalidate and record the browser cleanup intent before the first irreversible provider mutation.
         revalidate();
         const browserCleanupRequest = browserCleanup.prepare("bot", bot.id);
@@ -9246,6 +9300,9 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
           }
           for (const instance of ownedVpsComputers) {
             await vps.removeManagedVpsComputer(vpsConfigForBot(cfg, bot), managedBoatOwners(), instance.name, instance.name);
+          }
+          for (const instance of ownedDaytonaComputers) {
+            await daytona.deleteManagedDaytona(cfg, managedBoatOwners(), instance.boxId, instance.name);
           }
           if (localVmCleanup) {
             if (localVmCleanup.removeContainer) {
@@ -10168,7 +10225,8 @@ async function runClaimedGroupMemberTurn(
       roomComputerKind = "local";
     }
     if (!roomTeamComputer && roomPlan.computer === "cloud") {
-      if (turnProvider(readyBot) === "vps") {
+      const roomProvider = turnProvider(readyBot);
+      if (roomProvider === "vps") {
         vpsThreadStarted(readyBot.id, threadId);
         roomVpsBotId = readyBot.id;
         const mounted = await mountBotVps(readyBot, resourceOwner, { start: true, onClaimed: showClaimedScreen });
@@ -10177,7 +10235,7 @@ async function runClaimedGroupMemberTurn(
         integrations.localComputer = mounted.integration;
         roomComputerKind = "vps";
       } else {
-        if (!boat.boatConfigured(cfg)) throw boatNotConfigured(readyBot, "room");
+        if (roomProvider === "daytona" ? !daytona.daytonaConfigured(cfg) : !boat.boatConfigured(cfg)) throw boatNotConfigured(readyBot, "room");
         integrations.localComputer = mountBotBoat(readyBot, resourceOwner, { source: "room", onClaimed: showClaimedScreen, onRejected: failRoomClaim });
         roomComputerKind = "box";
       }
@@ -10225,7 +10283,8 @@ async function runClaimedGroupMemberTurn(
   } catch (error) {
     const place = roomPlan.computer;
     if (place !== "cloud" && place !== "vm" && place !== "local") throw error;
-    throw await asPlaceFailure(error, place, "room", readyBot, turnProvider(readyBot) === "vps" ? "vps" : "box");
+    const roomProvider = turnProvider(readyBot);
+    throw await asPlaceFailure(error, place, "room", readyBot, roomProvider === "vps" ? "vps" : roomProvider === "daytona" ? "daytona" : "box");
   }
 
   const roomMembers = readyGroup.memberIds
@@ -10882,6 +10941,10 @@ function startGroupTurn(
 ) {
   const group = store.group(groupId);
   if (!group) throw Object.assign(new Error("no such group"), { status: 404 });
+  // Every room post funnels here (sends, scheduled deliveries, goal runs, calendar calls, drained queues), so the
+  // archive freeze lives at this choke point too: callers that pre-check get their own refusal, the rest get this.
+  const archivedChannel = archiveRefusal(group);
+  if (archivedChannel) throw Object.assign(new Error(archivedChannel.error), { status: archivedChannel.status });
   if (roomSetupPending(group)) {
     throw Object.assign(new Error("finish room setup before sending the first message"), { status: 409 });
   }
@@ -11143,6 +11206,9 @@ function drainQueuedChannelSendsNow(): void {
         ? group.threadId === threadId
         : Boolean(group && store.groupTaskByThread(group.id, threadId));
       if (!group || !ownsThread) return;
+      // Queued sends into an archived channel are dropped like a due scheduled message is: the transcript stays
+      // frozen and nothing is written, not even the drain's failure fallback.
+      if (archiveRefusal(group)) return;
       const head = items[0]!;
       const last = items[items.length - 1]!;
       const joined = items.map((item) => item.text).join("\n\n");
@@ -11200,6 +11266,11 @@ function deliverCalendarCall(call: CalendarCall, scheduledFor: number): void {
     group = ensureCalendarCallRoom(call);
   } catch (error) {
     console.warn(`calendar call "${call.name}" did not start: ${error instanceof Error ? error.message : String(error)}`);
+    return;
+  }
+  // A call linked to an archived room cannot post into it; the freeze outranks the schedule.
+  if (group.archivedAt != null) {
+    console.warn(`calendar call "${call.name}" did not start: its room is archived`);
     return;
   }
   const text = [
@@ -11297,6 +11368,7 @@ function roomPostEligibility(
   }
   if (verdict.problem === "not-member") return { ok: false, status: 403, error: "you are not a member of that room" };
   if (verdict.problem === "private") return { ok: false, status: 403, error: PRIVATE_CHAT_ROOM_WRITE };
+  if (verdict.problem === "archived") return { ok: false, status: 403, error: archiveRefusal(group)?.error ?? "this channel is archived — restore it to post again" };
   // A bot must never settle whether a room's unfinished setup still counts as pending.
   return { ok: false, status: 409, error: "that room is still being set up — it cannot receive messages yet" };
 }
@@ -11890,6 +11962,7 @@ function configStatus() {
       configured: composio.configured(cfg), mode: composio.connectionMode(cfg),
     },
     box: { ...boat.describeBoatAccount(cfg), ...(boat.boatAccount(cfg)?.included ? {} : keyHint(cfg.box?.token)) },
+    daytona: { ...daytona.describeDaytonaAccount(cfg), ...keyHint(cfg.daytona?.token) },
     vps: { configured: Boolean(vpsSshAlias(cfg)), sshAlias: vpsSshAlias(cfg) ?? "" },
     opencodeGo: { ...keyStatus(cfg.opencodeGo?.apiKey), providerKeys: Object.keys(openCodeProviderKeys(cfg)) },
     tts: tts.describeVoice(cfg),
@@ -12571,7 +12644,9 @@ const mcpConfig = createMcpConfig({
   connectionsChanged: (change) => void routineHolds?.connections(change), probeAs: mcpServersHost.probeAs, testElsewhere: (name, server, lender, signal) => lentMcp.test(name, server, lender, signal),
   changed: () => broadcast({ kind: "mcp.changed" }) });
 const persistAnnouncedMcpServers = (next: Record<string, unknown>) => { persistMcpServers(next); broadcast({ kind: "mcp.changed" }); };
-const postiz = createPostiz({ cfg: () => cfg, mcpOAuth, persistMcpServers: persistAnnouncedMcpServers, mcpConfigBusy: mcpConfig.busy, mcpPolicyRefusal, appCatalog: chatAppsMcp, team: teamConnections, loopback: !CLOUD_HOME && !HOSTED_WORKSPACE }); ROUTES.push(createPostizRoutes({ postiz }), createConfigRoutes({
+const postiz = createPostiz({ cfg: () => cfg, mcpOAuth, persistMcpServers: persistAnnouncedMcpServers, mcpConfigBusy: mcpConfig.busy, mcpPolicyRefusal, appCatalog: chatAppsMcp, team: teamConnections, loopback: !CLOUD_HOME && !HOSTED_WORKSPACE });
+const postizGrowth = createPostizGrowth({ cfg: () => cfg, loopback: !CLOUD_HOME && !HOSTED_WORKSPACE });
+ROUTES.push(createPostizRoutes({ postiz, growth: postizGrowth }), createConfigRoutes({
   store, cfg, registry, sessions, browserCleanup, browserLive, browserRuntime, usedBrowserSessions, decider,
   sharedComputers, sharedComputerControl, closeBrowser, browserEngineSwitched,
   hostedModels: Boolean(hostedModels),
@@ -13349,6 +13424,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         return json(res, 200, { result: await cloudComputerRpc(body, {
           cfg, signal: abort.signal, folder: () => messageFileRootsForThread(internalCapability.botId, internalCapability.threadId)[0],
           boxId: () => internalCapability.boxId ?? claimedBoatId(internalCapability),
+          backend: () => internalCapability.cloudBackend ?? "box",
           gate: () => computerCallGate(internalCapability, abort.signal),
           assertActive: requireActiveInternalCapability,
         }) });
@@ -14546,6 +14622,8 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           return json(res, proposed.status, proposed.body);
         }
         if (action === "new_thread") {
+          const threadArchived = archiveRefusal(room);
+          if (threadArchived) return json(res, threadArchived.status, { error: threadArchived.error });
           const opened = openRoomThread({ store, turn: internalCapability, room, name, savingCredential: phoneSecretSubmissions.hasGroup(room.id) });
           return json(res, opened.status, opened.body);
         }
@@ -15409,9 +15487,17 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       const bot = computerPreviewBot(m[1], url);
       if (!bot) return json(res, 404, { error: "no such bot" });
       const surface = url.searchParams.has("threadId") ? await computerPreviewSurface(bot, bot.threadId) : "cloud";
-      if (surface !== "cloud") return json(res, 200, { surface, configured: false, backend: bot.cloudBackend === "vps" ? "vps" : "box" });
+      const backend = bot.cloudBackend === "vps" ? "vps" : bot.cloudBackend === "daytona" ? "daytona" : "box";
+      if (surface !== "cloud") return json(res, 200, { surface, configured: false, backend });
       const teamComputer = inheritedTeamComputer(bot);
       if (teamComputer) return json(res, 200, { surface, backend: "box", teamComputer: { id: teamComputer.id, name: teamComputer.name }, ...(await boat.boatStatus(cfg, teamComputerOwner(teamComputer.id))) });
+      if (bot.cloudBackend === "daytona") {
+        const status = await daytona.daytonaStatus(cfg, bot.id);
+        return json(res, 200, {
+          surface, backend: "daytona", ...status,
+          box: status.box ? { ...status.box, state: daytona.daytonaPanelState(status.box.state) } : null,
+        });
+      }
       return bot.cloudBackend === "vps"
         ? json(res, 200, { surface, backend: "vps", ...(await vps.vpsComputerStatus(vpsConfigForBot(cfg, bot), bot.id)) })
         : json(res, 200, { surface, backend: "box", ...(await boat.boatStatus(cfg, bot.id)) });
@@ -15492,7 +15578,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       if (m[2] === "join" && bot.cloudBackend === "vps") {
         for (let pending; (pending = vpsJoinRequests.get(botId));) await pending;
       }
-      const remoteProvider: RemoteComputerProvider = bot.cloudBackend === "vps" ? "vps" : "box";
+      const remoteProvider: RemoteComputerProvider = bot.cloudBackend === "vps" ? "vps" : bot.cloudBackend === "daytona" ? "daytona" : "box";
       if (computerProviderConfigTransitions.has(remoteProvider)) {
         return json(res, 409, { error: providerTransitionMessage(remoteProvider) });
       }
@@ -15550,6 +15636,53 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
             vpsJoinRequests.delete(botId);
             joinSettled();
           }
+        }
+      }
+      if (bot.cloudBackend === "daytona") {
+        const activeDaytonaTurn = botHasActiveTurn(botId);
+        if (["provision", "sleep"].includes(m[2]) && activeDaytonaTurn) {
+          return json(res, 409, {
+            error: CLOUD_COMPUTER_BUSY_ERROR,
+          });
+        }
+        let daytonaCommand: string | undefined;
+        if (m[2] === "exec") {
+          const body = await readBody(req);
+          daytonaCommand = String(body?.command ?? "");
+          if (daytonaCommand.length > daytona.MAX_REMOTE_COMMAND_LENGTH) {
+            return json(res, 400, {
+              error: `command is too long (maximum ${daytona.MAX_REMOTE_COMMAND_LENGTH} characters)`,
+            });
+          }
+        }
+        if (bot.computer !== "cloud" && !threadPreview) {
+          return json(res, 409, {
+            error: "Choose Cloud computer before changing or opening this cloud computer. Auto only checks existing computer state.",
+          });
+        }
+        if (m[2] === "remove") {
+          return json(res, 409, { error: "a cloud computer has no container to remove — put it to sleep instead" });
+        }
+        if (m[2] === "screenshot") {
+          res.setHeader("cache-control", "private, no-store");
+          try { return json(res, 200, await computerPreviews.capture(botId, () => daytona.screenshotDaytona(cfg, botId))); }
+          finally { cloudComputerPower.used(botId); }
+        }
+        const releaseComputerLifecycle = claimBotComputerLifecycle(botId, m[2] === "join");
+        try {
+          switch (m[2]) {
+            case "provision":
+              return json(res, 200, await daytona.provisionDaytona(cfg, botId, bot.name));
+            case "join":
+              return json(res, 200, await (activeDaytonaTurn || (threadPreview && bot.computer !== "cloud") ? daytona.joinReadyDaytona(cfg, botId) : daytona.joinDaytona(cfg, botId)));
+            case "sleep":
+              return json(res, 200, await daytona.sleepDaytona(cfg, botId));
+            case "exec":
+              return json(res, 200, await daytona.execOnDaytona(cfg, botId, daytonaCommand ?? ""));
+          }
+        } finally {
+          releaseComputerLifecycle();
+          if (m[2] !== "sleep") cloudComputerPower.used(botId);
         }
       }
       const activeBoatTurn = botHasActiveTurn(botId);

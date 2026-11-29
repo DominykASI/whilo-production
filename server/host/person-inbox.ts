@@ -342,6 +342,7 @@ export function createPersonInbox(deps: PersonInboxDeps) {
         return { status: 410, text: `The conversation ${item.from} asked from is gone, so the answer can't reach it.` };
       }
       if (group) {
+        if (group.archivedAt != null) return { status: 410, text: `The room ${item.from} asked from is archived, so the answer can't be posted there.` };
         store.appendMessage(threadId, { role: "bot", kind: "text", text: `${label(threadId)}: ${text}`, relay, from: { botId: asker.id, name: asker.name, color: asker.color } });
         store.patchGroup(group.id, { unread: true });
       } else {

@@ -12051,8 +12051,14 @@ describe("harness HTTP API", () => {
     expect(autoStart.status).toBe(200);
     expect(autoStart.body.bot.autoStartVps).toBe(true);
     expect((await api("PATCH", `/api/bots/${bot.id}`, { autoStartVps: "yes" })).status).toBe(400);
-    const invalid = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "daytona" });
+    const invalid = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "bogus" });
     expect(invalid.status).toBe(400);
+    const daytona = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "daytona" });
+    expect(daytona.status, JSON.stringify(daytona.body)).toBe(200);
+    expect(daytona.body.bot.cloudBackend).toBe("daytona");
+    const backToVps = await api("PATCH", `/api/bots/${bot.id}`, { cloudBackend: "vps" });
+    expect(backToVps.status, JSON.stringify(backToVps.body)).toBe(200);
+    expect(backToVps.body.bot.cloudBackend).toBe("vps");
 
     // A bot can be pointed at its own server; with none of its containers anywhere, the empty scan lets it move.
     const perBot = await api("PATCH", `/api/bots/${bot.id}`, { vpsAlias: "alpha-vps" });

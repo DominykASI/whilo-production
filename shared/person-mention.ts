@@ -124,6 +124,28 @@ export function mentionablePeople(people: ReadonlyArray<{ key: string; name: str
   }).filter((person) => person.names.length > 0);
 }
 
+const EVERYONE = "everyone";
+
+/** Whether the prose of `text` tags the reader: their `@you`/name tag, or `@everyone` when `everyone` allows the
+ * broadcast. Code spans and blocks never count — the same mask the composer and the badge share. */
+export function proseMentionsReader(text: string, personNames: readonly string[], botNames: readonly string[], everyone: boolean): boolean {
+  const prose = proseOnly(text);
+  let at = -1;
+  while ((at = prose.indexOf("@", at + 1)) !== -1) {
+    if (!isMentionBoundary(prose, at)) continue;
+    const rest = prose.slice(at + 1);
+    if (personTagAt(rest, personNames, botNames) !== undefined) return true;
+    if (
+      everyone &&
+      rest.slice(0, EVERYONE.length).toLowerCase() === EVERYONE &&
+      !isMentionNameContinuation(rest.slice(EVERYONE.length))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The teammates a text tags, in prose only (never inside code), each once with the line or paragraph that tags them.
  * Only a longer bot name wins; a tie is the teammate's, as for the person's own tag. */
 export function teammateMentions(text: string, people: readonly MentionablePerson[], botNames: readonly string[] = []): Array<{ key: string; excerpt: string }> {

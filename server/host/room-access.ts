@@ -19,7 +19,8 @@ export type RoomTalksVerdict =
   | { ok: false; problem: "dm" }
   | { ok: false; problem: "not-member" }
   | { ok: false; problem: "private" }
-  | { ok: false; problem: "setup" };
+  | { ok: false; problem: "setup" }
+  | { ok: false; problem: "archived" };
 
 const NOT_A_MEMBER = "The addressed agent isn't a member of this room; work sent to it again goes to it directly, in a thread of its own";
 const LEFT_THE_ROOM = "The addressed agent is no longer a member of this room, so its room job stopped; work sent to it again goes to it directly, in a thread of its own";
@@ -74,6 +75,8 @@ export function createRoomAccess({ store, privateTo = () => null, lookedAfterBy 
   /** `fromThreadId`: the conversation a bot speaks from; a webhook speaks from none. */
   function roomTalks(bot: { id: string }, group: GroupRecord, fromThreadId?: string): RoomTalksVerdict {
     if (group.dm) return { ok: false, problem: "dm" };
+    // An archived room's transcript is frozen for everyone, bots and webhooks included; only unarchiving reopens it.
+    if (group.archivedAt != null) return { ok: false, problem: "archived" };
     if (!group.memberIds.includes(bot.id)) return { ok: false, problem: "not-member" };
     if (fromThreadId !== undefined && privateTo(fromThreadId)) return { ok: false, problem: "private" };
     if (roomSetupPending(group)) return { ok: false, problem: "setup" };

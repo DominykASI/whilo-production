@@ -49,3 +49,38 @@ it("forgets a person's lines in every room, and one person's line in one room", 
   const reloaded = createRoomReads(dir);
   expect([reloaded.readUpTo("a", "p_ada"), reloaded.readUpTo("b", "p_ada")]).toEqual([undefined, undefined]);
 });
+
+it("counts each person's mention badge over the whole transcript, resetting on their read line", async () => {
+  const { createPersonRooms } = await import("./room-reads.ts");
+  const dir = mkdtempSync(join(tmpdir(), "room-reads-"));
+  const reads = createRoomReads(dir);
+  const path = [
+    { id: "m1", role: "user", kind: "text", text: "hi", at: 1 },
+    { id: "m2", role: "bot", kind: "text", text: "@Ada hello", at: 2 },
+    { id: "m3", role: "bot", kind: "text", text: "@everyone standup", at: 3 },
+    { id: "m4", role: "bot", kind: "text", text: "no tag", at: 4 },
+  ];
+  const rooms = createPersonRooms({
+    reads,
+    store: () => ({
+      activePath: () => path,
+      messagesFor: () => path,
+      bot: (id: string) => ({ name: id === "b1" ? "Builder" : undefined }),
+    }),
+    newestMessageId: () => "m4",
+    personName: (person) => (person === "p_ada" ? "Ada" : "Ben"),
+    publicGroupState: (room) => room as never,
+    broadcast: () => {},
+  });
+  const group = {
+    id: "room", threadId: "room-thread", name: "Room", memberIds: ["b1"], dm: false,
+    defaultResponder: { kind: "everyone" }, bulletin: "", unread: true, createdAt: 1, working: false,
+    mentionCount: 0,
+  } as never;
+  // Never read: the cursor falls back to the last line a person wrote (m1); both tags after it count.
+  expect(rooms.groupForPerson(group, "p_ada")!.mentionCount).toBe(2);
+  // A teammate named Ben still earns the @everyone count but not @Ada's.
+  expect(rooms.groupForPerson(group, "p_ben")!.mentionCount).toBe(1);
+  reads.read("room", "p_ada", "m4");
+  expect(rooms.groupForPerson(group, "p_ada")!.mentionCount).toBe(0);
+});

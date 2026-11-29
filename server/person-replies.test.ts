@@ -78,6 +78,16 @@ describe("a person's one-tap reply", () => {
     expect(store.messagesFor(room.threadId).at(-1)).toMatchObject({ text: "@Otter: 👍", reaction: "👍" });
   });
 
+  it("refuses a reply into an archived room, whether it would start a turn or wait in the queue", async () => {
+    const { store, otter, room, calls, replies, asked } = fixture({ roomWorking: true });
+    store.patchGroup(room.id, { archivedAt: Date.now() });
+    const target = { ...asked(room.threadId, { botId: otter.id, name: otter.name, color: otter.color }), reactedWith: "👍" };
+    await expect(replies.deliver({ auth: OWNER, threadId: room.threadId, owner: otter, target, answer: "👍", sendId: "reaction-archived-0001", about: "message" }))
+      .rejects.toMatchObject({ status: 403, message: expect.stringContaining("archived") });
+    expect(calls.room).toEqual([]);
+    expect(queuedChannelMessage(room.id, room.threadId, "reaction-archived-0001")).toBeNull();
+  });
+
   it("refuses a reply to a bot that left the room", async () => {
     const { store, room, replies, asked } = fixture();
     const loner = store.createBot({ name: "Loner" });

@@ -45,6 +45,8 @@ describe("roomTalks", () => {
     expect(roomTalks(bots.insider!, room({ setupCompletedAt: null, setupSkippedAt: null })))
       .toEqual({ ok: false, problem: "setup" });
     expect(roomTalks(bots.insider!, room({ setupCompletedAt: 1 }))).toEqual({ ok: true });
+    expect(roomTalks(bots.insider!, room({ archivedAt: 1_000 }))).toEqual({ ok: false, problem: "archived" });
+    expect(roomTalks(bots.stranger!, room({ archivedAt: 1_000 }))).toEqual({ ok: false, problem: "archived" });
   });
 });
 

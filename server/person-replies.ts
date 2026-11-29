@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { ResolvedSender } from "../shared/wire.ts";
+import { archiveRefusal } from "./channel-access-guard.ts";
 import { cancelChannelMessage, queuedChannelMessage, queueChannelMessage } from "./channel-queue.ts";
 import type { ReplyTarget } from "./replies.ts";
 import type { RequestAuth } from "./request-auth.ts";
@@ -90,6 +91,9 @@ export function createPersonReplies(deps: PersonReplyDeps) {
       if (group) {
         const current = store.group(group.id);
         if (!current || !owned) throw conflict(`the room switched tasks before it could receive the answer`);
+        // An archived room's transcript is frozen: the answer is refused, not queued for a drain that would drop it.
+        const archived = archiveRefusal(current);
+        if (archived) throw Object.assign(new Error(archived.error), { status: archived.status });
         if (deps.groupThreadIsWorking(current.id, threadId)) {
           queueChannelMessage(current.id, threadId, text, { replyToId: target.id, sendId, mode: "chat", sender, trigger, reaction: target.reactedWith, mentions: [owner.id] });
           return { queued: true };
