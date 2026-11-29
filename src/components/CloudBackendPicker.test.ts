@@ -16,9 +16,10 @@ const picker = (value: "box" | "daytona" | "vps" = "box") => renderToStaticMarku
 describe("CloudBackendPicker", () => {
   afterEach(() => { fixture.config = null; });
 
-  it("offers Boat or a self-hosted VPS on a desktop or self-hosted server", () => {
+  it("offers Whilo Cloud or a self-hosted VPS on a desktop or self-hosted server", () => {
     fixture.config = { cloudHome: false };
-    expect(picker()).toContain("Self-hosted VPS");
+    expect(picker()).toContain("Your VPS");
+    expect(picker()).toContain("Whilo Cloud");
   });
 
   it("is hidden on My Cloud", () => {
@@ -26,11 +27,11 @@ describe("CloudBackendPicker", () => {
     expect(picker()).toBe("");
   });
 
-  it.each(["box", "daytona", "vps"] as const)("offers every backend whichever is chosen (%s)", (value) => {
+  it.each(["box", "daytona", "vps"] as const)("never names a cloud provider whichever is chosen (%s)", (value) => {
     const markup = picker(value);
-    expect(markup).toContain("Boat");
-    expect(markup).toContain("Daytona");
-    expect(markup).toContain("Self-hosted VPS");
+    expect(markup).toContain("Whilo Cloud");
+    expect(markup).toContain("Your VPS");
+    expect(markup).not.toMatch(/Boat|Daytona|boat\.dev|daytona\.io/);
     expect(markup).not.toContain("disabled");
     expect(markup).not.toMatch(/ACP model provider/);
   });

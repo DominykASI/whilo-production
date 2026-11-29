@@ -116,7 +116,7 @@ it("refuses an own Boat key while this installation has computers on the include
   expect((await api("GET", "/api/config")).body.box).toEqual({ configured: true, included: true });
   const refused = await api("PUT", "/api/config", { box: { token: OWN } });
   expect(refused.status).toBe(409);
-  expect(refused.body.error).toBe("that Boat token cannot access the remembered cloud computers from this installation");
+  expect(refused.body.error).toBe("that cloud computer token cannot access the remembered cloud computers from this installation");
   expect((await api("GET", "/api/config")).body.box).toEqual({ configured: true, included: true });
   expect(readFileSync(join(home, ".whilo", "config.json"), "utf8")).not.toContain(OWN);
   expect(crossed()).toEqual([]);

@@ -61,18 +61,16 @@ describe("U1: one line and at most one action for every state", () => {
   });
 
   it("keeps jargon out of what subscribers read", () => {
-    // Boat is named where its account is needed, and credited (our sponsor) where a bot first gets its cloud desktop.
-    const boatAllowed = new Set<PlaceState>(["cc-needs-key", "cc-provider", "cc-new"]);
     for (const state of PLACE_STATES) {
       const view = placeViewOf(state, { ...PARAMS, words: "x" }, { role: "admin", server: "my-cloud" });
       const words = `${view.short} ${view.line} ${view.action?.label ?? ""}`;
-      if (!boatAllowed.has(state)) expect(words, state).not.toMatch(/Boat/);
+      expect(words, state).not.toMatch(/Boat/);
       expect(words, state).not.toMatch(/\bbox\b|OMB|MausBot|Hosted desktop|Cloud box|Works on to Auto|\btools?\b/i);
       if (state.startsWith("cc-")) expect(words, state).not.toMatch(/\bVM\b/);
     }
     for (const [id, sentence] of Object.entries(PLACE_WORDS)) {
       expect(sentence, id).not.toMatch(/\bbox\b|OMB|MausBot|Hosted desktop|Cloud box|Works on to Auto|\btools?\b/i);
-      if (id !== "add-boat-key") expect(sentence, id).not.toMatch(/Boat/);
+      expect(sentence, id).not.toMatch(/Boat/);
     }
   });
 
@@ -98,7 +96,7 @@ describe("U1: one line and at most one action for every state", () => {
     expect(placeViewOf("auto", {}, { role: "admin", server: "mac" }).line)
       .toBe("Uses the built-in browser, a private desktop on this computer, or this computer's screen, whichever the task needs.");
     expect(placeViewOf("cc-provider", { bot: "Scout", words: "Start the $20/month Boat plan." }, admin))
-      .toMatchObject({ short: "Couldn't start", line: "Your Boat account couldn't start Scout's cloud desktop: Start the $20/month Boat plan." });
+      .toMatchObject({ short: "Couldn't start", line: "Your cloud computer account couldn't start Scout's cloud desktop: Start the $20/month Boat plan." });
   });
 });
 

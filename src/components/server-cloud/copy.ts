@@ -8,7 +8,7 @@ export const SERVER_CLOUD_COPY = {
   "serverCloud.newServer": "Buy a Cloud",
   "serverCloud.signIn": "Sign in to Whilo Cloud",
   "serverCloud.managePlan": "Manage plan",
-  "serverCloud.loading": "Loading your Cloud",
+  "serverCloud.loading": "Loading the Cloud",
   "serverCloud.sectionTitle": "Your clouds",
   "serverCloud.sectionCount": "{count} clouds",
   "serverCloud.sectionCountOne": "1 cloud",

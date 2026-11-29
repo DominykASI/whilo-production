@@ -431,7 +431,7 @@ describe("Where the bot works", () => {
   it("offers the one next action for the chosen place, and a User is told to ask an Admin", () => {
     fixture.config = { ...fixture.config, box: { configured: false } };
     const rendered = render(makeBot({ computer: "cloud" }));
-    expect(placeLine(rendered)).toBe("Bots here can get their own cloud desktops from Boat, a paid service.Connect Boat");
+    expect(placeLine(rendered)).toBe("Bots here can get their own cloud desktops from a paid cloud computer service.Connect cloud account");
     (rendered.nodes.find((node) => node.props["data-testid"] === "place-action")!.props.onClick as () => void)();
     expect(fixture.dispatch).toHaveBeenCalledWith({ type: "toggleAppSettings", open: true, section: "connections" });
 
@@ -439,18 +439,18 @@ describe("Where the bot works", () => {
     fixture.values = [];
     phaseIndex = -1;
     const user = render(makeBot({ computer: "cloud" }));
-    expect(placeLine(user)).toBe("Bots here can get their own cloud desktops from Boat, a paid service. Ask an Admin to change it.");
+    expect(placeLine(user)).toBe("Bots here can get their own cloud desktops from a paid cloud computer service. Ask an Admin to change it.");
     expect(user.nodes.some((node) => node.props["data-testid"] === "place-action")).toBe(false);
   });
 
-  it("saves a Boat key pasted into the panel as one from the Computer panel", () => {
+  it("saves a cloud computer key pasted into the panel as one from the Computer panel", () => {
     fixture.config = { ...fixture.config, box: { configured: false } };
     fixture.seed = { phase: "unconfigured", resolved: { botId: "scout", threadId: "thread-scout", computer: "cloud", cloudBackend: "box" } };
     const rows = render(makeBot({ computer: "cloud" })).nodes.filter((node) => node.type === KeyRow);
     expect(rows.map((node) => ({ id: node.props.id, via: node.props.via }))).toEqual([{ id: "box", via: "computer_panel" }]);
   });
 
-  it("keeps a Boat key saved in the panel in view, masked and connected, after the panel moves on", () => {
+  it("keeps a cloud computer key saved in the panel in view, masked and connected, after the panel moves on", () => {
     fixture.config = { ...fixture.config, box: { configured: false } };
     fixture.seed = { phase: "unconfigured", resolved: { botId: "scout", threadId: "thread-scout", computer: "cloud", cloudBackend: "box" } };
     const before = render(makeBot({ computer: "cloud" }));

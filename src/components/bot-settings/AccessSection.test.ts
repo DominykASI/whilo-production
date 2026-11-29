@@ -208,8 +208,8 @@ describe("AccessSection Works on", () => {
     ]);
   });
 
-  it("hides the Boat or VPS choice on My Cloud, whose cloud computers are the plan's", () => {
-    expect(render(makeBot())).toContain("Cloud backend");
+  it("hides the cloud or VPS choice on My Cloud, whose cloud computers are the plan's", () => {
+    expect(render(makeBot())).toContain("Cloud computer");
     fixture.config = { cloudHome: true } as Partial<ConfigStatus>;
     expect(render(makeBot())).not.toContain("Cloud backend");
     expect(render(makeBot({ computer: "cloud" }))).not.toContain("Boat");
@@ -291,7 +291,7 @@ describe("a VPS bot's own server", () => {
     const { api } = await import("@/state/store");
     const drafted = renderToStaticMarkup(createElement(StoreProvider, null,
       createElement(BotEditorContext.Provider, { value: { request: api, draft: true } }, createElement(AccessSection, { bot: vpsBot, derived: makeDerived() }))));
-    expect(drafted).toContain("Self-hosted VPS");
+    expect(drafted).toContain("Your VPS");
     expect(drafted).not.toContain("Server (SSH alias)");
   });
 });

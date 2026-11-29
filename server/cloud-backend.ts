@@ -1,6 +1,6 @@
 export const CLOUD_BACKEND_CHANGE_ERROR = "stop the active turn before changing the cloud backend";
 export const BOAT_ACCOUNT_RESOURCES_ERROR =
-  "remove this installation's cloud computers before changing or clearing the Boat account";
+  "remove this installation's cloud computers before changing or clearing the cloud computer account";
 export const VPS_ALIAS_RESOURCES_ERROR =
   "remove this installation's VPS computers before changing or clearing the SSH config alias";
 

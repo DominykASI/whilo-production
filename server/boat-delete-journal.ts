@@ -109,7 +109,7 @@ function stateError(detail: string, cause?: unknown): Error & { status: number }
   return Object.assign(
     new Error(
       `Cloud computer deletion is paused because its recovery state is ${detail}. `
-      + "Check the Boat provider before repairing Whilo's local state.",
+      + "Check the cloud computer service before repairing Whilo's local state.",
     ),
     { status: 503, cause },
   );

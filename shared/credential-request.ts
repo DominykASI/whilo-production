@@ -11,15 +11,15 @@ export const CREDENTIAL_TARGETS = {
     helpUrl: "https://console.x.ai/",
   },
   boxToken: {
-    label: "Boat API key",
-    description: "Gives bots an isolated cloud computer when Boat is selected.",
-    placeholder: "Paste your Boat API key",
+    label: "Cloud computer API key",
+    description: "Gives bots an isolated cloud computer.",
+    placeholder: "Paste your cloud computer API key",
     helpUrl: "https://docs.boat.dev/api-keys",
   },
   daytonaToken: {
-    label: "Daytona API key",
-    description: "Gives bots an isolated cloud computer when Daytona is selected.",
-    placeholder: "Paste your Daytona API key",
+    label: "Cloud computer API key (advanced)",
+    description: "Gives bots an isolated cloud computer on a second cloud account.",
+    placeholder: "Paste your cloud computer API key",
     helpUrl: "https://app.daytona.io/dashboard/keys",
   },
   opencodeGoApiKey: {

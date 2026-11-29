@@ -275,7 +275,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         let boatDeletions = changingBoatToken ? boatDeletionSnapshot() : [];
         if (changingBoatToken && boatDeletions.length > 0 && !nextBoatToken) {
           return json(res, 409, {
-            error: "finish or retry pending cloud computer deletion before removing the Boat account",
+            error: "finish or retry pending cloud computer deletion before removing the cloud computer account",
           });
         }
         let replacementProvedByDeletion = false;
@@ -306,7 +306,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
             replacingRejectedBoatToken = currentBoatInventory.credentialRejected === true && Boolean(nextBoatToken);
             if (!replacementProvedByDeletion && !replacingRejectedBoatToken) {
               return json(res, 503, {
-                error: `${currentBoatInventory.problem ?? "cloud computer inventory is unavailable"}. Keep the current Boat account and retry`,
+                error: `${currentBoatInventory.problem ?? "cloud computer inventory is unavailable"}. Keep the current cloud computer account and retry`,
               });
             }
             // A rejected old key cannot authorize its own rotation.
@@ -323,7 +323,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
               const inspected = await boat.inspectBoatIdentity({ box: { token: currentBoatToken } }, recovery.boxId);
               if (!inspected.available) {
                 return json(res, 503, {
-                  error: `${inspected.problem ?? "a remembered cloud computer could not be verified"}. Keep the current Boat account and retry`,
+                  error: `${inspected.problem ?? "a remembered cloud computer could not be verified"}. Keep the current cloud computer account and retry`,
                 });
               }
               if (!inspected.identity) {
@@ -333,7 +333,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
               }
               const listed = currentById.get(inspected.identity.boxId);
               if (listed && listed.name !== inspected.identity.name) {
-                return json(res, 503, { error: "boat.dev returned conflicting cloud computer identities; keep the current Boat account and retry" });
+                return json(res, 503, { error: "the cloud computer service returned conflicting identities; keep the current cloud computer account and retry" });
               }
               currentById.set(inspected.identity.boxId, inspected.identity);
               journalBoatResources.push(inspected.identity);
@@ -390,25 +390,25 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         const replacement = await boat.listManagedBoats(
           { box: { token: nextBoatToken } }, managedBoatOwners(), { adoptLegacy: false },
         );
-        if (!replacement.available) return json(res, 503, { error: replacement.problem ?? "Could not verify the replacement Boat key. Your saved key and computers are unchanged." });
+        if (!replacement.available) return json(res, 503, { error: replacement.problem ?? "Could not verify the replacement cloud computer key. Your saved key and computers are unchanged." });
       }
       if (changingBoatToken && (!currentBoatToken || replacementProvedByDeletion || replacingRejectedBoatToken) && boatRecovery.length > 0) {
         if (!nextBoatToken) {
-          return json(res, 409, { error: "restore the Boat account that owns the remembered cloud computers before clearing it" });
+          return json(res, 409, { error: "restore the cloud computer account that owns the remembered cloud computers before clearing it" });
         }
         for (const recovery of boatRecovery) {
           if (!recovery.boxId) {
-            return json(res, 409, { error: "finish reconciling pending cloud computer creation before changing the Boat account" });
+            return json(res, 409, { error: "finish reconciling pending cloud computer creation before changing the cloud computer account" });
           }
           if (replacementProvedByDeletion && deletingBoatIds.has(recovery.boxId)) continue;
           const inspected = await boat.inspectBoatIdentity({ box: { token: nextBoatToken } }, recovery.boxId);
           if (!inspected.available) {
             return json(res, 503, {
-              error: `${inspected.problem ?? "a remembered cloud computer could not be verified"}. Retry with the Boat account that created it`,
+              error: `${inspected.problem ?? "a remembered cloud computer could not be verified"}. Retry with the cloud computer account that created it`,
             });
           }
           if (!inspected.identity || !(await boat.boatNameMatchesBot(recovery.botId, inspected.identity.name))) {
-            return json(res, 409, { error: "that Boat token cannot access the remembered cloud computers from this installation" });
+            return json(res, 409, { error: "that cloud computer token cannot access the remembered cloud computers from this installation" });
           }
         }
       }
@@ -422,7 +422,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           );
           if (!replacementInventory.available) {
             return json(res, 503, {
-              error: `${replacementInventory.problem ?? "cloud computer inventory is unavailable"}. Keep the current Boat account and retry`,
+              error: `${replacementInventory.problem ?? "cloud computer inventory is unavailable"}. Keep the current cloud computer account and retry`,
             });
           }
           replacementResources = replacementInventory.instances.map((instance) => ({
@@ -436,11 +436,11 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
             const inspected = await boat.inspectBoatIdentity({ box: { token: nextBoatToken } }, identity.boxId);
             if (!inspected.available) {
               return json(res, 503, {
-                error: `${inspected.problem ?? "a remembered cloud computer could not be verified"}. Keep the current Boat account and retry`,
+                error: `${inspected.problem ?? "a remembered cloud computer could not be verified"}. Keep the current cloud computer account and retry`,
               });
             }
             if (!inspected.identity || inspected.identity.name !== identity.name) {
-              return json(res, 409, { error: "the replacement Boat token does not access the same cloud computers" });
+              return json(res, 409, { error: "the replacement cloud computer token does not access the same cloud computers" });
             }
             replacementById.set(inspected.identity.boxId, inspected.identity);
           }
