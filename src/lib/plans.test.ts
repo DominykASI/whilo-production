@@ -1,32 +1,30 @@
 import { describe, expect, it } from "vitest";
 
 import { DOMYNIK_MODELS, RENTAL_TIERS, annualMonthly, estimateApiCost, formatContext, formatUsd, monthlyFromHours } from "@/lib/monetization";
-import { PERSONAL_PLANS, PLAN_IDS, PLANS, TEAM_PLANS, isNamedPlanValue, plan, planForTier, planTier, planValueKey, planWithCreditTier } from "@/lib/plans";
+import { PERSONAL_PLANS, PLAN_IDS, PLANS, TEAM_PLANS, isNamedPlanValue, plan, planCtaHref, planForTier, planTier, planValueKey, planWithCreditTier, promoMonthlyPrice } from "@/lib/plans";
 
 describe("plans", () => {
-  it("has a unique id per plan, covering the requested ladder", () => {
+  it("has a unique id per plan, covering the Individual / Teams / Enterprise ladder", () => {
     const ids = PLANS.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual([...PLAN_IDS]);
-    expect(ids).toEqual(["premium", "agent-pro-plus", "team"]);
+    expect(ids).toEqual(["individual", "teams", "enterprise"]);
   });
 
-  it("splits personal from enterprise without losing the team tier", () => {
-    expect(PERSONAL_PLANS.map((entry) => entry.id)).toEqual(["premium", "agent-pro-plus"]);
-    expect(TEAM_PLANS.map((entry) => entry.id)).toEqual(["team"]);
+  it("splits personal from enterprise without losing the team and sales tiers", () => {
+    expect(PERSONAL_PLANS.map((entry) => entry.id)).toEqual(["individual"]);
+    expect(TEAM_PLANS.map((entry) => entry.id)).toEqual(["teams", "enterprise"]);
     expect(PERSONAL_PLANS.length + TEAM_PLANS.length).toBe(PLANS.length);
   });
 
-  it("keeps Premium priced above zero and the paid tiers priced above it", () => {
-    expect(plan("premium").priceMonthly).toBeGreaterThan(0);
-    for (const entry of PLANS.filter((candidate) => candidate.priceMonthly !== null)) {
-      expect(entry.priceMonthly).toBeGreaterThan(0);
-    }
-  });
-
-  it("charges less per month on the annual billing", () => {
+  it("keeps every paid tier priced above zero and annual below monthly", () => {
     for (const entry of PLANS) {
-      if (entry.priceMonthly === null || entry.priceMonthly === 0) continue;
+      if (entry.priceMonthly === null) continue;
+      expect(entry.priceMonthly).toBeGreaterThan(0);
+      expect(entry.priceAnnualMonthly).toBeLessThan(entry.priceMonthly);
+    }
+    for (const entry of PLANS.flatMap((candidate) => candidate.creditTiers ?? [])) {
+      expect(entry.priceMonthly).toBeGreaterThan(0);
       expect(entry.priceAnnualMonthly).toBeLessThan(entry.priceMonthly);
     }
   });
@@ -36,10 +34,12 @@ describe("plans", () => {
     expect(TEAM_PLANS.filter((entry) => entry.highlight)).toHaveLength(0);
   });
 
-  it("maps the Agent Pro+ plan to the server's stored pro tier", () => {
-    expect(planTier("agent-pro-plus")).toBe("pro");
-    expect(planTier("premium")).toBe("premium");
-    expect(planForTier("pro")?.id).toBe("agent-pro-plus");
+  it("maps marketing plan ids to the server's stored tier names", () => {
+    expect(planTier("individual")).toBe("pro");
+    expect(planTier("teams")).toBe("team");
+    expect(planTier("enterprise")).toBe("enterprise");
+    expect(planForTier("pro")?.id).toBe("individual");
+    expect(planForTier("team")?.id).toBe("teams");
     expect(planForTier(undefined)).toBeUndefined();
     expect(planForTier("nope")).toBeUndefined();
   });
@@ -56,25 +56,57 @@ describe("plans", () => {
     expect(planValueKey("unlimited")).toBe("plans.value.unlimited");
   });
 
-  it("lets Agent Pro+ pick Pro+, Max or Ultra, with the price and credit following the choice", () => {
-    const proPlus = plan("agent-pro-plus");
-    expect(proPlus.creditTiers?.map((tier) => tier.id)).toEqual(["pro-plus", "max", "ultra"]);
-    const base = planWithCreditTier(proPlus, "pro-plus");
-    const max = planWithCreditTier(proPlus, "max");
-    const ultra = planWithCreditTier(proPlus, "ultra");
-    expect(base.priceMonthly).toBe(39);
-    expect(max.priceMonthly).toBe(99);
-    expect(ultra.priceMonthly).toBe(249);
-    expect(max.priceMonthly!).toBeGreaterThan(base.priceMonthly!);
-    expect(ultra.priceMonthly!).toBeGreaterThan(max.priceMonthly!);
-    const credits = (entry: typeof proPlus) => entry.limitKeys.find((limit) => limit.key === "plans.limit.credits")?.value;
-    expect(credits(max)).toBe("20,000");
-    expect(credits(ultra)).toBe("40,000");
+  it("lets Individual pick Premium, Pro+, Max or Ultra, with price, credits and specs following the choice", () => {
+    const individual = plan("individual");
+    expect(individual.creditTiers?.map((tier) => tier.id)).toEqual(["premium", "pro-plus", "max", "ultra"]);
+    const premium = planWithCreditTier(individual, "premium");
+    const proPlus = planWithCreditTier(individual, "pro-plus");
+    const max = planWithCreditTier(individual, "max");
+    const ultra = planWithCreditTier(individual, "ultra");
+    expect([premium.priceMonthly, proPlus.priceMonthly, max.priceMonthly, ultra.priceMonthly]).toEqual([10, 39, 99, 249]);
+    expect([premium.priceAnnualMonthly, proPlus.priceAnnualMonthly, max.priceAnnualMonthly, ultra.priceAnnualMonthly]).toEqual([8, 31, 79, 199]);
+    const credits = (entry: typeof individual) => entry.limitKeys.find((limit) => limit.key === "plans.limit.credits")?.value;
+    expect([credits(premium), credits(proPlus), credits(max), credits(ultra)]).toEqual(["2,000", "10,000", "20,000", "40,000"]);
+    expect([premium.tokenValueUsd, proPlus.tokenValueUsd, max.tokenValueUsd, ultra.tokenValueUsd]).toEqual([25, 110, 220, 600]);
+    // Each tier carries its own limits, benefits and spec block.
+    expect(premium.limitKeys.find((limit) => limit.key === "plans.limit.agents")?.value).toBe("5");
+    expect(ultra.limitKeys.find((limit) => limit.key === "plans.limit.agents")?.value).toBe("100");
+    expect(premium.specs?.[0]?.value).toBe("1");
+    expect(ultra.specs?.[0]?.value).toBe("10");
+    expect(ultra.benefitKeys.some((benefit) => benefit.key === "plans.benefit.priority")).toBe(true);
+    expect(premium.benefitKeys.some((benefit) => benefit.key === "plans.benefit.priority")).toBe(false);
+  });
+
+  it("lets Teams pick Pro+ or Ultra with seats, credits and specs following the choice", () => {
+    const teams = plan("teams");
+    expect(teams.creditTiers?.map((tier) => tier.id)).toEqual(["team-pro", "team-ultra"]);
+    const pro = planWithCreditTier(teams, "team-pro");
+    const ultra = planWithCreditTier(teams, "team-ultra");
+    expect([pro.priceMonthly, ultra.priceMonthly]).toEqual([149, 499]);
+    expect([pro.priceAnnualMonthly, ultra.priceAnnualMonthly]).toEqual([119, 399]);
+    const seats = (entry: typeof teams) => entry.limitKeys.find((limit) => limit.key === "plans.limit.seats")?.value;
+    expect([seats(pro), seats(ultra)]).toEqual(["10", "25"]);
+    expect(pro.specs?.length).toBeGreaterThan(0);
   });
 
   it("returns the plan untouched when no credit tier matches", () => {
-    expect(planWithCreditTier(plan("premium"), "whatever")).toEqual(plan("premium"));
-    expect(planWithCreditTier(plan("agent-pro-plus"), null).priceMonthly).toBe(39);
+    expect(planWithCreditTier(plan("individual"), "whatever")).toEqual(plan("individual"));
+    expect(planWithCreditTier(plan("individual"), null).priceMonthly).toBe(39);
+  });
+
+  it("sends checkout plans to signup and the Enterprise card to sales", () => {
+    expect(planCtaHref(plan("individual"))).toBe("/app?signup=1&plan=individual");
+    expect(planCtaHref(plan("teams"))).toBe("/app?signup=1&plan=teams");
+    expect(planCtaHref(plan("enterprise"))).toMatch(/^mailto:sales@onerall\.com\?subject=/);
+  });
+
+  it("applies the Black Friday promo to Individual monthly tiers only", () => {
+    const individual = plan("individual");
+    expect(promoMonthlyPrice(planWithCreditTier(individual, "pro-plus"))).toBe(19.5);
+    expect(promoMonthlyPrice(planWithCreditTier(individual, "premium"))).toBe(5);
+    expect(promoMonthlyPrice(planWithCreditTier(individual, "pro-plus"), new Date("2026-12-01T00:00:00-03:00"))).toBeNull();
+    expect(promoMonthlyPrice(plan("teams"))).toBeNull();
+    expect(promoMonthlyPrice(plan("enterprise"))).toBeNull();
   });
 });
 

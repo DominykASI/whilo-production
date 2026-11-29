@@ -3,7 +3,7 @@ export type PlanAudience = "personal" | "enterprise";
 /** How the plan is bought: `checkout` opens the signup flow, `sales` opens a conversation. */
 export type PlanCta = "checkout" | "sales";
 
-export type PlanId = "premium" | "agent-pro-plus" | "team";
+export type PlanId = "individual" | "teams" | "enterprise";
 
 export interface PlanLimit {
   key: string;
@@ -14,13 +14,31 @@ export interface PlanBenefit {
   key: string;
 }
 
-/** A credit/size step the buyer picks inside a plan — the card stays one, the tier changes price and limits. */
+/** One cell of the spec block at the foot of a card: a label key and a display value (or a key for a translated value). */
+export interface PlanSpecRow {
+  labelKey: string;
+  value?: string;
+  valueKey?: string;
+}
+
+/**
+ * A tier the buyer picks inside one card — the card stays one, the tier changes price, limits,
+ * benefits and the spec block. `limitKeys`/`benefitKeys`/`specs` replace the plan's own lists when
+ * present, so each tier carries its full spec instead of sharing the card's.
+ */
 export interface PlanCreditTier {
   id: string;
   nameKey: string;
   credits: string;
+  /** Approximate token value of the monthly credits, in USD, shown as "up to $X in model tokens". */
+  tokenValueUsd?: number;
   priceMonthly: number;
   priceAnnualMonthly: number;
+  /** Preselected in the card's dropdown (the tier the marketing pushes). */
+  popular?: boolean;
+  limitKeys?: PlanLimit[];
+  benefitKeys?: PlanBenefit[];
+  specs?: PlanSpecRow[];
 }
 
 export interface Plan {
@@ -38,46 +56,58 @@ export interface Plan {
   ctaKey: string;
   limitKeys: PlanLimit[];
   benefitKeys: PlanBenefit[];
-  /** Present when the plan lets the buyer choose a tier (e.g. Pro+ / Max / Ultra) inside one card. */
+  /** The spec block at the foot of the card; a credit tier's own `specs` replace it. */
+  specs?: PlanSpecRow[];
+  /** Set by planWithCreditTier from the picked tier; the card shows it under the price. */
+  tokenValueUsd?: number;
+  /** Present when the plan lets the buyer choose a tier inside one card. */
   creditTiers?: PlanCreditTier[];
 }
 
 export const PLAN_CURRENCY = "USD" as const;
 
-export const PLAN_IDS: readonly PlanId[] = ["premium", "agent-pro-plus", "team"];
+export const PLAN_IDS: readonly PlanId[] = ["individual", "teams", "enterprise"];
 
-// Three cards, in order: Premium, Agent (Pro+ / Max / Ultra in one card), Team.
+// Hosted-computer spec the fleet can actually deliver: server/daytona.ts provisions the
+// `daytona-small` snapshot (1 vCPU / 1 GiB / 3 GiB per Daytona's docs; the org ceiling is
+// 4 vCPU / 8 GiB / 10 GiB). Boat computers are not spec'd in code, so the per-machine row
+// stays at the Daytona default and egress is "fair use" — no published quota exists to quote.
+const HOSTED_MACHINE_SPEC = "1 vCPU · 1 GB RAM · 3 GB storage";
+
+const PLATFORM_BENEFITS: PlanBenefit[] = [
+  { key: "plans.benefit.n8n" },
+  { key: "plans.benefit.automations" },
+  { key: "plans.benefit.orchestration" },
+];
+
+const computerSpecs = (computers: string): PlanSpecRow[] => [
+  { labelKey: "plans.spec.computers", value: computers },
+  { labelKey: "plans.spec.perComputer", value: HOSTED_MACHINE_SPEC },
+  { labelKey: "plans.spec.egress", valueKey: "plans.spec.fairUse" },
+];
+
+const individualLimits = (agents: string, concurrent: string, credits: string): PlanLimit[] => [
+  { key: "plans.limit.agents", value: agents },
+  { key: "plans.limit.routines", value: "unlimited" },
+  { key: "plans.limit.concurrent", value: concurrent },
+  { key: "plans.limit.credits", value: credits },
+];
+
+const CORE_BENEFITS: PlanBenefit[] = [
+  { key: "plans.benefit.everyModel" },
+  { key: "plans.benefit.workflows" },
+  { key: "plans.benefit.voice" },
+  { key: "plans.benefit.hostedComputers" },
+];
+
+// Three cards: Individual (Premium / Pro+ / Max / Ultra in one card), Teams (Pro+ / Ultra),
+// Enterprise (custom, sold by conversation).
 export const PLANS: readonly Plan[] = [
   {
-    id: "premium",
+    id: "individual",
     audience: "personal",
-    nameKey: "plans.premium.name",
-    taglineKey: "plans.premium.tagline",
-    priceMonthly: 10,
-    priceAnnualMonthly: 8,
-    currency: PLAN_CURRENCY,
-    seats: 1,
-    highlight: false,
-    cta: "checkout",
-    ctaKey: "plans.cta.startTrial",
-    limitKeys: [
-      { key: "plans.limit.agents", value: "5" },
-      { key: "plans.limit.routines", value: "unlimited" },
-      { key: "plans.limit.concurrent", value: "3" },
-      { key: "plans.limit.credits", value: "2,000" },
-    ],
-    benefitKeys: [
-      { key: "plans.benefit.everyModel" },
-      { key: "plans.benefit.hostedServer" },
-      { key: "plans.benefit.voice" },
-      { key: "plans.benefit.workflows" },
-    ],
-  },
-  {
-    id: "agent-pro-plus",
-    audience: "personal",
-    nameKey: "plans.proPlus.name",
-    taglineKey: "plans.proPlus.tagline",
+    nameKey: "plans.individual.name",
+    taglineKey: "plans.individual.tagline",
     priceMonthly: 39,
     priceAnnualMonthly: 31,
     currency: PLAN_CURRENCY,
@@ -86,44 +116,151 @@ export const PLANS: readonly Plan[] = [
     badgeKey: "plans.badge.mostPopular",
     cta: "checkout",
     ctaKey: "plans.cta.startTrial",
-    limitKeys: [
-      { key: "plans.limit.agents", value: "20" },
-      { key: "plans.limit.routines", value: "unlimited" },
-      { key: "plans.limit.concurrent", value: "10" },
-      { key: "plans.limit.credits", value: "10,000" },
-    ],
-    benefitKeys: [
-      { key: "plans.benefit.everyModel" },
-      { key: "plans.benefit.hostedServers3" },
-      { key: "plans.benefit.computerUse" },
-      { key: "plans.benefit.priority" },
-    ],
+    limitKeys: individualLimits("20", "10", "10,000"),
+    benefitKeys: [...CORE_BENEFITS, { key: "plans.benefit.computerUse" }, ...PLATFORM_BENEFITS],
     creditTiers: [
-      { id: "pro-plus", nameKey: "plans.credit.proPlus.name", credits: "10,000", priceMonthly: 39, priceAnnualMonthly: 31 },
-      { id: "max", nameKey: "plans.credit.max.name", credits: "20,000", priceMonthly: 99, priceAnnualMonthly: 79 },
-      { id: "ultra", nameKey: "plans.credit.ultra.name", credits: "40,000", priceMonthly: 249, priceAnnualMonthly: 199 },
+      {
+        id: "premium",
+        nameKey: "plans.credit.premium.name",
+        credits: "2,000",
+        tokenValueUsd: 25,
+        priceMonthly: 10,
+        priceAnnualMonthly: 8,
+        limitKeys: individualLimits("5", "3", "2,000"),
+        benefitKeys: [...CORE_BENEFITS, ...PLATFORM_BENEFITS],
+        specs: computerSpecs("1"),
+      },
+      {
+        id: "pro-plus",
+        nameKey: "plans.credit.proPlus.name",
+        credits: "10,000",
+        tokenValueUsd: 110,
+        priceMonthly: 39,
+        priceAnnualMonthly: 31,
+        popular: true,
+        limitKeys: individualLimits("20", "10", "10,000"),
+        benefitKeys: [...CORE_BENEFITS, { key: "plans.benefit.computerUse" }, ...PLATFORM_BENEFITS],
+        specs: computerSpecs("3"),
+      },
+      {
+        id: "max",
+        nameKey: "plans.credit.max.name",
+        credits: "20,000",
+        tokenValueUsd: 220,
+        priceMonthly: 99,
+        priceAnnualMonthly: 79,
+        limitKeys: individualLimits("40", "20", "20,000"),
+        benefitKeys: [...CORE_BENEFITS, { key: "plans.benefit.computerUse" }, { key: "plans.benefit.priority" }, ...PLATFORM_BENEFITS],
+        specs: computerSpecs("6"),
+      },
+      {
+        id: "ultra",
+        nameKey: "plans.credit.ultra.name",
+        credits: "40,000",
+        tokenValueUsd: 600,
+        priceMonthly: 249,
+        priceAnnualMonthly: 199,
+        limitKeys: individualLimits("100", "40", "40,000"),
+        benefitKeys: [...CORE_BENEFITS, { key: "plans.benefit.computerUse" }, { key: "plans.benefit.priority" }, ...PLATFORM_BENEFITS],
+        specs: computerSpecs("10"),
+      },
     ],
   },
   {
-    id: "team",
+    id: "teams",
     audience: "enterprise",
-    nameKey: "plans.team.name",
-    taglineKey: "plans.team.tagline",
-    priceMonthly: 169,
-    priceAnnualMonthly: 135,
+    nameKey: "plans.teams.name",
+    taglineKey: "plans.teams.tagline",
+    priceMonthly: 149,
+    priceAnnualMonthly: 119,
     currency: PLAN_CURRENCY,
     seats: 10,
     highlight: false,
-    badgeKey: "plans.badge.team",
+    badgeKey: "plans.badge.forTeams",
     cta: "checkout",
     ctaKey: "plans.cta.getStarted",
     limitKeys: [
       { key: "plans.limit.seats", value: "10" },
+      { key: "plans.limit.agents", value: "40" },
+      { key: "plans.limit.concurrent", value: "20" },
+      { key: "plans.limit.credits", value: "50,000" },
+    ],
+    benefitKeys: [
+      { key: "plans.benefit.sharedWorkspace" },
+      ...CORE_BENEFITS,
+      { key: "plans.benefit.computerUse" },
+      ...PLATFORM_BENEFITS,
+    ],
+    creditTiers: [
+      {
+        id: "team-pro",
+        nameKey: "plans.credit.teamPro.name",
+        credits: "50,000",
+        tokenValueUsd: 550,
+        priceMonthly: 149,
+        priceAnnualMonthly: 119,
+        popular: true,
+        limitKeys: [
+          { key: "plans.limit.seats", value: "10" },
+          { key: "plans.limit.agents", value: "40" },
+          { key: "plans.limit.concurrent", value: "20" },
+          { key: "plans.limit.credits", value: "50,000" },
+        ],
+        benefitKeys: [
+          { key: "plans.benefit.sharedWorkspace" },
+          ...CORE_BENEFITS,
+          { key: "plans.benefit.computerUse" },
+          ...PLATFORM_BENEFITS,
+        ],
+        specs: computerSpecs("10"),
+      },
+      {
+        id: "team-ultra",
+        nameKey: "plans.credit.teamUltra.name",
+        credits: "150,000",
+        tokenValueUsd: 1650,
+        priceMonthly: 499,
+        priceAnnualMonthly: 399,
+        limitKeys: [
+          { key: "plans.limit.seats", value: "25" },
+          { key: "plans.limit.agents", value: "custom" },
+          { key: "plans.limit.concurrent", value: "custom" },
+          { key: "plans.limit.credits", value: "150,000" },
+        ],
+        benefitKeys: [
+          { key: "plans.benefit.sharedWorkspace" },
+          ...CORE_BENEFITS,
+          { key: "plans.benefit.computerUse" },
+          { key: "plans.benefit.priority" },
+          { key: "plans.benefit.auditExport" },
+          ...PLATFORM_BENEFITS,
+        ],
+        specs: computerSpecs("30"),
+      },
+    ],
+  },
+  {
+    id: "enterprise",
+    audience: "enterprise",
+    nameKey: "plans.enterprise.name",
+    taglineKey: "plans.enterprise.tagline",
+    priceMonthly: null,
+    priceAnnualMonthly: null,
+    currency: PLAN_CURRENCY,
+    seats: null,
+    highlight: false,
+    cta: "sales",
+    ctaKey: "plans.cta.talkToSales",
+    limitKeys: [
+      { key: "plans.limit.seats", value: "custom" },
       { key: "plans.limit.agents", value: "custom" },
       { key: "plans.limit.concurrent", value: "custom" },
       { key: "plans.limit.credits", value: "custom" },
     ],
     benefitKeys: [
+      { key: "plans.benefit.everyModel" },
+      { key: "plans.benefit.computerUse" },
+      ...PLATFORM_BENEFITS,
       { key: "plans.benefit.scim" },
       { key: "plans.benefit.auditExport" },
       { key: "plans.benefit.vpc" },
@@ -136,9 +273,9 @@ export const PERSONAL_PLANS: readonly Plan[] = PLANS.filter((plan) => plan.audie
 export const TEAM_PLANS: readonly Plan[] = PLANS.filter((plan) => plan.audience === "enterprise");
 
 
-/** Black Friday: Agent 50% off until end of November 2026 (applies to the Agent ladder card). */
+/** Black Friday: 50% off the Individual ladder until end of November 2026 (every tier, monthly billing). */
 export const BLACK_FRIDAY_PROMO = {
-  planId: "agent-pro-plus" as const,
+  planId: "individual" as const,
   discountPercent: 50,
   endsAt: "2026-11-30T23:59:59-03:00",
   label: "Black Friday 50% OFF",
@@ -155,7 +292,7 @@ export function promoMonthlyPrice(plan: Plan, now = new Date()): number | null {
   return Math.round(plan.priceMonthly * (1 - BLACK_FRIDAY_PROMO.discountPercent / 100) * 100) / 100;
 }
 
-/** The plan as it stands for the credit tier the buyer picked: price and credit limit follow the choice. */
+/** The plan as it stands for the tier the buyer picked: price, limits, benefits, specs and token value follow the choice. */
 export function planWithCreditTier(plan: Plan, tierId: string | null): Plan {
   const tier = plan.creditTiers?.find((entry) => entry.id === tierId);
   if (!tier) return plan;
@@ -163,7 +300,10 @@ export function planWithCreditTier(plan: Plan, tierId: string | null): Plan {
     ...plan,
     priceMonthly: tier.priceMonthly,
     priceAnnualMonthly: tier.priceAnnualMonthly,
-    limitKeys: plan.limitKeys.map((limit) => (limit.key === "plans.limit.credits" ? { ...limit, value: tier.credits } : limit)),
+    tokenValueUsd: tier.tokenValueUsd,
+    limitKeys: tier.limitKeys ?? plan.limitKeys.map((limit) => (limit.key === "plans.limit.credits" ? { ...limit, value: tier.credits } : limit)),
+    benefitKeys: tier.benefitKeys ?? plan.benefitKeys,
+    specs: tier.specs ?? plan.specs,
   };
 }
 
@@ -175,7 +315,9 @@ export function plan(id: PlanId): Plan {
 
 /** The tier name the server's cloud-plan-tier host stores for a plan id. */
 export function planTier(id: PlanId): string {
-  return id === "agent-pro-plus" ? "pro" : id;
+  if (id === "individual") return "pro";
+  if (id === "teams") return "team";
+  return id;
 }
 
 /** A limit's display value: a raw number stays as written, the two named values are translated by the caller. */
@@ -201,7 +343,7 @@ export function planCtaHref(plan: Plan): string {
 
 /** The plan's own name for places that have no text catalog at hand, such as a mail subject. */
 function planIdLabel(id: PlanId): string {
-  if (id === "agent-pro-plus") return "Agent";
-  if (id === "team") return "Team";
-  return id.charAt(0).toUpperCase() + id.slice(1);
+  if (id === "individual") return "Individual";
+  if (id === "teams") return "Teams";
+  return "Enterprise";
 }

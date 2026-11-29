@@ -59,7 +59,9 @@ interface PlanCardProps {
  */
 export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProps) {
   const s = SKIN[skin];
-  const [creditTier, setCreditTier] = useState<string | null>(plan.creditTiers?.[0]?.id ?? null);
+  const [creditTier, setCreditTier] = useState<string | null>(
+    plan.creditTiers?.find((tier) => tier.popular)?.id ?? plan.creditTiers?.[0]?.id ?? null,
+  );
   const shown = planWithCreditTier(plan, creditTier);
   const monthly = billing === "annual" ? shown.priceAnnualMonthly : shown.priceMonthly;
   const promo = billing === "monthly" ? promoMonthlyPrice(shown) : null;
@@ -141,6 +143,11 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
         {promo === null && billing === "annual" && monthly !== null && monthly > 0 && shown.priceMonthly !== null && (
           <p className="text-[11px] text-accent">Save ~20% vs monthly ({formatUsd(shown.priceMonthly)}/mo)</p>
         )}
+        {shown.tokenValueUsd != null && shown.tokenValueUsd > 0 && (
+          <p className="text-[11px] font-medium text-ink-secondary">
+            {whiloText("plans.credit.tokenValue", { value: formatUsd(shown.tokenValueUsd) })}
+          </p>
+        )}
       </div>
 
       <ul className={cn("flex flex-col gap-2.5 border-t pt-5", s.rule)} aria-label={`${whiloText(plan.nameKey)} limits`}>
@@ -153,7 +160,7 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
       </ul>
 
       <ul className="flex flex-1 flex-col gap-2" aria-label={`${whiloText(plan.nameKey)} benefits`}>
-        {plan.benefitKeys.map((benefit) => (
+        {shown.benefitKeys.map((benefit) => (
           <li key={benefit.key} className="flex items-start gap-2 text-[13px] text-ink-secondary">
             <Check size={15} aria-hidden="true" className="mt-0.5 shrink-0 text-accent" />
             <span>{whiloText(benefit.key)}</span>
@@ -161,16 +168,29 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
         ))}
       </ul>
 
-      {onChoose ? (
-        <button type="button" onClick={() => choose(plan.id)} aria-label={label} className={ctaClass}>
-          {whiloText(plan.ctaKey)}
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      ) : (
+      {shown.specs && shown.specs.length > 0 && (
+        <dl className={cn("grid grid-cols-3 gap-2 border-t pt-4", s.rule)} aria-label={`${whiloText(plan.nameKey)} specs`}>
+          {shown.specs.map((row) => (
+            <div key={row.labelKey} className="flex flex-col gap-0.5">
+              <dt className="text-[10px] font-medium uppercase tracking-wide text-ink-tertiary">{whiloText(row.labelKey)}</dt>
+              <dd className="text-[12px] font-semibold tabular-nums text-ink-secondary">
+                {row.valueKey ? whiloText(row.valueKey) : row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {plan.cta === "sales" || !onChoose ? (
         <a href={planCtaHref(plan)} onClick={() => planCtaClicked(plan.id, billing)} aria-label={label} className={ctaClass}>
           {whiloText(plan.ctaKey)}
           <ArrowRight size={16} aria-hidden="true" />
         </a>
+      ) : (
+        <button type="button" onClick={() => choose(plan.id)} aria-label={label} className={ctaClass}>
+          {whiloText(plan.ctaKey)}
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
       )}
     </article>
   );

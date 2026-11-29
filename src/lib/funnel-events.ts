@@ -23,7 +23,7 @@ const PREVIEW_OUTCOME = ["preview", "settled", "browser", "refused", "failed"] a
 const CHURN_REASON = ["feature", "price", "setup", "broken", "later", "other"] as const;
 
 /** The marketing plans the pricing pages sell, which are not the live Cloud tiers. */
-const MARKETING_PLAN = ["premium", "agent-pro-plus", "team"] as const;
+const MARKETING_PLAN = ["individual", "teams", "enterprise"] as const;
 
 const PLAN_OR_NONE = [...CLOUD_PLAN, ...MARKETING_PLAN] as const;
 const TIER_OR_NONE = [...CLOUD_TIER, "none", "unknown"] as const;

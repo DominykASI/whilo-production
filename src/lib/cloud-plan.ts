@@ -147,12 +147,12 @@ export function offerPlanLabel(plan: CloudOfferPlan): string {
   return Object.hasOwn(PLAN_LABEL, plan.tier) ? PLAN_LABEL[plan.tier]! : plan.label ?? cloudPlanLabel(plan.tier);
 }
 
-/** The Cloud tier a plan bought in the app lands on: Premium is the base Cloud, Agent Pro+ the Pro tier, Team a team Cloud.
- * The sheet then opens with that plan already chosen instead of the Admin's recommended one. */
+/** The Cloud tier a plan bought in the app lands on: Individual opens on Pro, Teams on Max; Enterprise sells by
+ * conversation, so it opens the sheet with no preselection. The sheet then opens with that plan already chosen
+ * instead of the Admin's recommended one. */
 export function cloudTierForPlan(planId: string): string | null {
-  if (planId === "premium") return "starter";
-  if (planId === "agent-pro-plus") return "pro";
-  if (planId === "team") return "max";
+  if (planId === "individual") return "pro";
+  if (planId === "teams") return "max";
   return null;
 }
 

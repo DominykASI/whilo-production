@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { ArrowRight, Boxes, Cpu, Gauge, Server, ShieldCheck, Sparkles, Terminal, Zap } from "lucide-react";
+import { ArrowRight, Bot, Boxes, Cpu, Gauge, LibraryBig, Server, ShieldCheck, Terminal, Workflow, Zap } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { pricingViewed } from "@/lib/funnel-events";
 import { DOMYNIK_MODELS, RENTAL_TIERS, estimateApiCost, formatContext, formatUsd } from "@/lib/monetization";
-import { PERSONAL_PLANS, TEAM_PLANS, PLAN_CURRENCY, type Plan } from "@/lib/plans";
+import { PLANS, PLAN_CURRENCY } from "@/lib/plans";
 import { whiloText } from "@/lib/whilo-workflow-text";
 import { PlanCard, type Billing } from "./PlanCard";
 
@@ -14,20 +14,20 @@ const FAQ = [
     a: "Yes. Start with a free trial on any paid plan — every local tool, workflow and routine on your machine, no card charged until the trial ends. Move up only when you need more throughput, hosted capacity or team controls.",
   },
   {
-    q: "What is Premium?",
-    a: "Premium is the everyday plan for a solo operator: 5 agents, unlimited routines, 3 concurrent runs and a hosted server included, across every supported model. It is the simplest way to run agents all day.",
-  },
-  {
-    q: "What do Agent Pro+ Max and Ultra include?",
-    a: "Agent Pro+ is the ladder for operators shipping daily. Choose Max or Ultra and pick how much credit you want each month — the price follows your choice — with 40 agents, unlimited routines, 20 concurrent runs and three hosted servers. Black Friday: 50% OFF até 30/11.",
+    q: "What is Individual?",
+    a: "One card, four tiers: Premium for everyday agent work, then Pro+, Max and Ultra as your credit and compute needs grow. Every tier includes n8n hosting, 15,000+ ready automations and the autonomous orchestration agent.",
   },
   {
     q: "What is a credit?",
-    a: "A credit is a unit of agent work — model calls, browser steps and tool runs draw from the same monthly pool. Each plan includes a predictable allowance so teams can budget usage before scaling.",
+    a: "A credit is a unit of agent work — model calls, browser steps and tool runs draw from the same monthly pool. Each tier includes a predictable allowance, worth up to the token value shown on the card, so you can budget usage before scaling.",
   },
   {
-    q: "How does renting a server work?",
-    a: "Choose a size, run it by the hour for burst workloads or keep a monthly cap for always-on swarms, then release it when the job is done. It is the fastest way to add compute without changing plans.",
+    q: "What do Teams Pro+ and Ultra add?",
+    a: "Shared seats, a shared workspace and pooled credits for the whole team — 10 seats on Pro+, 25 on Ultra — with the same n8n hosting, automation library and orchestration agent included.",
+  },
+  {
+    q: "What is n8n hosting?",
+    a: "n8n runs inside your Whilo plan: deploy workflows, connect your tools and let agents operate them — no separate n8n bill, no server to maintain. Paired with 15,000+ ready automations, your business gets a running start.",
   },
   {
     q: "What is the Domynik API?",
@@ -35,19 +35,19 @@ const FAQ = [
   },
   {
     q: "Can I cancel or talk to sales?",
-    a: "Paid plans are designed to be flexible: keep Starter data, cancel when you no longer need the extra capacity, and contact sales for Enterprise, custom seats, VPC or procurement requirements.",
+    a: "Paid plans are designed to be flexible: keep your data, cancel when you no longer need the extra capacity, and contact sales for Enterprise, custom seats, VPC or procurement requirements.",
   },
 ];
 
-const HIGHLIGHTS = [
-  { icon: Sparkles, title: "Agents that actually run", body: "Workflows, routines, agenda and multi-agent execution in one place — from a solo operator to a full company of agents." },
-  { icon: Server, title: "Revenue channel: server rental", body: "Rent compute by the hour for bursts, swarms and heavy jobs. Pay for capacity only when you need it." },
-  { icon: Terminal, title: "Revenue channel: Domynik API", body: "Sell intelligence inside your own product with Whilo's Domynik models, metered usage and simple token pricing." },
+const DIFFERENTIATORS = [
+  { icon: Workflow, title: "n8n hosting included", body: "n8n runs inside your plan — deploy automations on our infrastructure with no separate bill or server to maintain." },
+  { icon: LibraryBig, title: "15,000+ ready automations", body: "A library of proven automations delivered for your business — install, adapt and run them with the orchestration agent." },
+  { icon: Bot, title: "Autonomous orchestration", body: "The agent that designs, builds and runs your workflows end to end — the best automation-building agent in the world, on every plan." },
 ];
 
 const TRUST_POINTS = [
-  "3 plans: Premium · Agent Pro+ (Max / Ultra) · Enterprise",
-  "2 extra monetization channels: Servers + Domynik API",
+  "3 plans: Individual · Teams · Enterprise",
+  "n8n hosting + 15,000 automations on every plan",
   "Midnight public pricing experience",
   "Whilo branding end-to-end",
 ];
@@ -56,31 +56,39 @@ function WhiloMark({ className }: { className?: string }) {
   return <img src="/app-icon.svg" alt="" className={className} />;
 }
 
-function PlanBand({
-  id,
-  title,
-  subtitle,
-  plans,
-  billing,
-}: {
-  id: string;
-  title: string;
-  subtitle: string;
-  plans: readonly Plan[];
-  billing: Billing;
-}) {
+function PlansSection({ billing }: { billing: Billing }) {
   return (
-    <section id={id} data-plan-band={id} className="scroll-mt-24 flex flex-col gap-7">
+    <section id="plans" data-plan-band="plans" className="scroll-mt-24 flex flex-col gap-7">
       <div className="flex flex-col items-center gap-2 text-center">
-        <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">{title}</h2>
-        <p className="max-w-2xl text-[14px] text-ink-secondary">{subtitle}</p>
-        <p className="text-[12px] font-medium text-accent/90">{plans.length} plans</p>
+        <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Three plans. Every automation included.</h2>
+        <p className="max-w-2xl text-[14px] text-ink-secondary">
+          Pick Individual and choose Premium, Pro+, Max or Ultra inside one card — or take Teams for shared seats, and Enterprise when you need custom scale.
+        </p>
       </div>
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {plans.map((plan) => (
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        {PLANS.map((plan) => (
           <PlanCard key={plan.id} plan={plan} billing={billing} skin="site" />
         ))}
       </div>
+      <p className="text-center text-[12px] text-ink-secondary">
+        All prices in {PLAN_CURRENCY}. Black Friday: 50% OFF on Individual monthly plans until 30/11.
+      </p>
+    </section>
+  );
+}
+
+function DifferentiatorsStrip() {
+  return (
+    <section aria-label="What every plan includes" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      {DIFFERENTIATORS.map(({ icon: Icon, title, body }) => (
+        <article key={title} className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.02] p-6">
+          <span className="flex size-10 items-center justify-center rounded-2xl bg-accent/15 text-accent">
+            <Icon size={19} aria-hidden="true" />
+          </span>
+          <h3 className="text-[15px] font-bold text-ink">{title}</h3>
+          <p className="text-[13px] leading-5 text-ink-secondary">{body}</p>
+        </article>
+      ))}
     </section>
   );
 }
@@ -220,7 +228,7 @@ function ApiBand() {
 export function PricingSite() {
   const [billing, setBilling] = useState<Billing>("monthly");
   useEffect(() => { pricingViewed("pricing_site"); }, []);
-  const totalPlans = PERSONAL_PLANS.length + TEAM_PLANS.length;
+  const totalPlans = PLANS.length;
   return (
     <div data-skin="midnight" data-pricing-page className="min-h-dvh bg-[#08080b] font-sans text-ink antialiased">
       <div aria-hidden className="pointer-events-none fixed left-[var(--rail-beside,0px)] right-0 top-0 h-[560px] bg-[radial-gradient(60%_60%_at_50%_0%,rgba(31,107,247,0.22),transparent_70%)]" />
@@ -244,10 +252,10 @@ export function PricingSite() {
             <span className="size-1.5 rounded-full bg-emerald-400" /> {totalPlans} plans · 2 extra monetization channels · midnight skin
           </span>
           <h1 className="max-w-4xl bg-gradient-to-b from-ink via-ink to-ink-secondary bg-clip-text text-4xl font-extrabold leading-[1.05] tracking-tight text-transparent sm:text-6xl">
-            Premium for daily work. Pro+ to scale without limits.
+            Agents that build your automations — n8n included.
           </h1>
           <p className="max-w-2xl text-[15px] leading-6 text-ink-secondary">
-            Three clear plans — <strong className="font-semibold text-ink">Premium</strong>, <strong className="font-semibold text-ink">Agent Pro+ (Max / Ultra)</strong> and <strong className="font-semibold text-ink">Enterprise</strong> — plus extra revenue with server rentals and the Domynik API.
+            <strong className="font-semibold text-ink">Individual</strong> from $10/mo with four tiers in one card, <strong className="font-semibold text-ink">Teams</strong> for shared seats, and <strong className="font-semibold text-ink">Enterprise</strong> for custom scale — every plan ships with n8n hosting, 15,000+ ready automations and autonomous orchestration.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             {TRUST_POINTS.map((point) => (
@@ -275,22 +283,10 @@ export function PricingSite() {
           </div>
         </section>
 
-        <PlanBand id="personal-plans" title="For you" subtitle="Premium and Agent Pro+ (Max / Ultra) for solo operators and power users." plans={PERSONAL_PLANS} billing={billing} />
-        <PlanBand id="team-plans" title="Enterprise" subtitle="Custom seats, procurement and dedicated support for your company." plans={TEAM_PLANS} billing={billing} />
+        <DifferentiatorsStrip />
+        <PlansSection billing={billing} />
         <ServersBand />
         <ApiBand />
-
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {HIGHLIGHTS.map(({ icon: Icon, title, body }) => (
-            <article key={title} className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.02] p-6">
-              <span className="flex size-10 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <h3 className="text-[15px] font-bold text-ink">{title}</h3>
-              <p className="text-[13px] leading-5 text-ink-secondary">{body}</p>
-            </article>
-          ))}
-        </section>
 
         <section id="faq" className="flex flex-col gap-6">
           <h2 className="text-center text-2xl font-bold tracking-tight text-ink sm:text-3xl">Questions, answered</h2>
@@ -307,16 +303,16 @@ export function PricingSite() {
         </section>
 
         <section className="flex flex-col items-center gap-5 rounded-[2rem] border border-white/10 bg-gradient-to-b from-accent/[0.14] to-transparent px-8 py-14 text-center">
-          <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Start on Premium. Scale with Pro+ when the work grows.</h2>
+          <h2 className="max-w-2xl text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Start at $10. Scale with credits, seats and compute.</h2>
           <p className="max-w-xl text-[14px] text-ink-secondary">
-            Begin with Premium, move to Agent Pro+ (Max / Ultra) for throughput, and reach Enterprise for custom scale — monetizing further with hourly servers and the Domynik API.
+            Begin on Individual — Premium, Pro+, Max or Ultra, your pick — move to Teams for shared seats, and reach Enterprise for custom scale.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
-            <a href="/app?signup=1&plan=premium" className="flex h-12 items-center gap-2 rounded-xl bg-accent px-7 text-[15px] font-semibold text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
-              Start with Premium <ArrowRight size={17} aria-hidden="true" />
+            <a href="/app?signup=1&plan=individual" className="flex h-12 items-center gap-2 rounded-xl bg-accent px-7 text-[15px] font-semibold text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
+              Start free trial <ArrowRight size={17} aria-hidden="true" />
             </a>
-            <a href="/app?signup=1&plan=agent-pro-plus" className="flex h-12 items-center rounded-xl border border-white/15 bg-white/[0.03] px-6 text-[15px] font-semibold text-ink transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
-              Try Agent Pro+
+            <a href="/app?signup=1&plan=teams" className="flex h-12 items-center rounded-xl border border-white/15 bg-white/[0.03] px-6 text-[15px] font-semibold text-ink transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
+              Try Teams
             </a>
             <a href="mailto:sales@onerall.com?subject=Whilo%20Sales" className="flex h-12 items-center rounded-xl border border-white/15 bg-white/[0.03] px-6 text-[15px] font-semibold text-ink transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70">
               Talk to sales
