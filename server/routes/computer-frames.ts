@@ -37,9 +37,9 @@ export function mapComputers(input: {
   const bots = input.bots.filter((bot) => !bot.hidden);
   const teams = input.teamComputers.filter((computer) => computer.section !== null);
   const sharedBy = (computer: (typeof teams)[number]) => bots.filter((bot) =>
-    bot.computer === undefined && bot.cloudBackend !== "vps" && sectionKey(bot.section) === computer.section);
+    bot.computer === undefined && bot.cloudBackend !== "vps" && bot.cloudBackend !== "daytona" && sectionKey(bot.section) === computer.section);
   const usesTeam = new Set(teams.flatMap((computer) => sharedBy(computer).map((bot) => bot.id)));
-  const own = bots.filter((bot) => bot.cloudBackend !== "vps" && (bot.computer === "cloud" || (!usesTeam.has(bot.id) && input.machine(bot.id) !== undefined)));
+  const own = bots.filter((bot) => bot.cloudBackend !== "vps" && bot.cloudBackend !== "daytona" && (bot.computer === "cloud" || (!usesTeam.has(bot.id) && input.machine(bot.id) !== undefined)));
   return [
     ...own.map((bot) => ({
       id: bot.id, kind: "bot" as const, name: bot.name, botIds: [bot.id],

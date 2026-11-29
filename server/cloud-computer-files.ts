@@ -9,6 +9,7 @@ import { open } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, posix, relative, win32 } from "node:path";
 import { assertBoatNotDeleting, boatAccount, boatErrorMessage, boatFetch } from "./boat.ts";
 import type { AppConfig } from "./config.ts";
+import * as daytona from "./daytona.ts";
 import { boatProviderApi } from "./included-services.ts";
 import { inSecretFolder, SECRET_FILE_REFUSAL } from "./secret-folder.ts";
 import { isInside, resolveThroughLinks } from "./sentinel/paths.ts";
@@ -122,11 +123,23 @@ export async function copyFromComputer(
     signal.throwIfAborted();
     return { error: "The cloud computer could not be reached to copy the file. Try again in a minute." };
   }
+  return saveStreamedDownload(response, placed, wanted, args.path, signal, options);
+}
+
+/** Streams a file answer to a temporary name beside its place and renames it there, so a failed copy never leaves half a file. */
+async function saveStreamedDownload(
+  response: Response,
+  placed: { root: string; file: string },
+  wanted: string,
+  remotePath: string,
+  signal: AbortSignal,
+  options: CopyOptions,
+): Promise<CopyOutcome> {
   const free = (options.freeBytes ?? diskFree)(placed.root);
   const declared = Number(response.headers.get("content-length") ?? Number.NaN);
-  const landed = !response.ok ? { error: linkRefusal(response.status, args.path) }
-    : declared > COPY_MAX_BYTES ? { error: tooBig(args.path, declared) }
-    : declared + DISK_RESERVE_BYTES > free ? { error: noSpace(args.path, declared, free) }
+  const landed = !response.ok ? { error: linkRefusal(response.status, remotePath) }
+    : declared > COPY_MAX_BYTES ? { error: tooBig(remotePath, declared) }
+    : declared + DISK_RESERVE_BYTES > free ? { error: noSpace(remotePath, declared, free) }
     : land(placed, wanted);
   if ("error" in landed) {
     await response.body?.cancel().catch(() => {});
@@ -144,12 +157,12 @@ export async function copyFromComputer(
         const chunk = await reader?.read();
         if (!chunk || chunk.done) break;
         bytes += chunk.value.byteLength;
-        if (bytes > COPY_MAX_BYTES) return { error: tooBig(args.path, COPY_MAX_BYTES, true) };
-        if (bytes + DISK_RESERVE_BYTES > free) return { error: noSpace(args.path, bytes, free, true) };
+        if (bytes > COPY_MAX_BYTES) return { error: tooBig(remotePath, COPY_MAX_BYTES, true) };
+        if (bytes + DISK_RESERVE_BYTES > free) return { error: noSpace(remotePath, bytes, free, true) };
         try {
           await handle.write(chunk.value);
         } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ENOSPC") return { error: noSpace(args.path, bytes, free, true) };
+          if ((error as NodeJS.ErrnoException).code === "ENOSPC") return { error: noSpace(remotePath, bytes, free, true) };
           throw error;
         }
       }
@@ -211,6 +224,123 @@ export async function copyToComputer(
     await response.body?.cancel().catch(() => {});
     if (!response.ok) return { error: linkRefusal(response.status, args.path) };
     return { path: link.path, bytes: info.size };
+  } finally {
+    await handle.close().catch(() => {});
+  }
+}
+
+/** What a Daytona toolbox answer means on a copy; its JSON error body is read for the message, never logged. */
+async function daytonaCopyError(response: Response, path: string, verb: "from" | "to"): Promise<string> {
+  if (response.status === 404) return `${path} is not on the cloud computer.`;
+  if (response.status === 401 || response.status === 403) return "The cloud computer refused the copy. Try the copy again.";
+  const body = await response.json().catch(() => null) as { message?: unknown } | null;
+  const theirs = typeof body?.message === "string" ? body.message.trim() : "";
+  return theirs || `The cloud computer answered ${response.status} to copying ${verb === "from" ? "from" : "to"} it. Try again in a minute.`;
+}
+
+/** Daytona's toolbox serves the file itself behind the same bearer the management API uses; the stream guards are Boat's. */
+export async function copyFromDaytona(
+  cfg: AppConfig,
+  boxId: string,
+  folder: string,
+  args: { path: string; to?: string },
+  signal: AbortSignal,
+  options: CopyOptions = {},
+): Promise<CopyOutcome> {
+  const wanted = args.to ?? posix.basename(args.path);
+  if (!wanted) return { error: "Name the file to copy, or say where it goes with to." };
+  const placed = placeInFolder(folder, wanted);
+  if ("error" in placed) return placed;
+  let sandbox;
+  try {
+    sandbox = await daytona.daytonaRunningSandbox(cfg, boxId);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "The cloud computer could not be reached to copy the file." };
+  }
+  let response: Response;
+  try {
+    response = await daytona.daytonaToolbox(cfg, sandbox, `/files/download?path=${encodeURIComponent(args.path)}`, { signal });
+  } catch {
+    signal.throwIfAborted();
+    return { error: "The cloud computer could not be reached to copy the file. Try again in a minute." };
+  }
+  if (!response.ok) {
+    const message = await daytonaCopyError(response, args.path, "from");
+    await response.body?.cancel().catch(() => {});
+    return { error: message };
+  }
+  return saveStreamedDownload(response, placed, wanted, args.path, signal, options);
+}
+
+/** /files/upload-v2 takes multipart `file`; the body is streamed from disk so a 2 GiB file is not held in memory. */
+export async function copyToDaytona(
+  cfg: AppConfig,
+  boxId: string,
+  folder: string,
+  args: { from: string; path: string },
+  signal: AbortSignal,
+): Promise<CopyOutcome> {
+  const placed = placeInFolder(folder, args.from);
+  if ("error" in placed) return placed;
+  let handle;
+  try {
+    handle = await open(placed.file, constants.O_RDONLY | noFollow);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") return { error: `${args.from} is not in your working folder.` };
+    if (code === "ELOOP") return { error: `${args.from} leads outside your working folder.` };
+    throw error;
+  }
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) return { error: `${args.from} is not a file.` };
+    if (info.size > COPY_MAX_BYTES) return { error: tooBig(args.from, info.size) };
+    let sandbox;
+    try {
+      sandbox = await daytona.daytonaRunningSandbox(cfg, boxId);
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "The cloud computer could not be reached for the copy." };
+    }
+    const boundary = `----whilo-${randomBytes(12).toString("hex")}`;
+    const name = basename(args.path);
+    const head = Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name.replace(/[^\w. -]/g, "_")}"\r\nContent-Type: application/octet-stream\r\n\r\n`,
+    );
+    const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+    const fileStream = handle.createReadStream({ start: 0, end: info.size - 1, autoClose: false });
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          controller.enqueue(head);
+          for await (const chunk of fileStream) controller.enqueue(chunk as Uint8Array);
+          controller.enqueue(tail);
+          controller.close();
+        } catch (error) {
+          controller.error(error);
+        }
+      },
+      cancel() { fileStream.destroy(); },
+    });
+    let response: Response;
+    try {
+      response = await daytona.daytonaToolbox(cfg, sandbox, `/files/upload-v2?path=${encodeURIComponent(args.path)}`, {
+        method: "POST",
+        body,
+        signal,
+        headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+        duplex: "half",
+      } as RequestInit);
+    } catch {
+      signal.throwIfAborted();
+      return { error: `The upload of ${args.from} was interrupted; the cloud computer still has its old file, if any. Try again.` };
+    }
+    if (!response.ok) {
+      const message = await daytonaCopyError(response, args.path, "to");
+      await response.body?.cancel().catch(() => {});
+      return { error: message };
+    }
+    const uploaded = await response.json().catch(() => null) as { path?: unknown } | null;
+    return { path: typeof uploaded?.path === "string" ? uploaded.path : args.path, bytes: info.size };
   } finally {
     await handle.close().catch(() => {});
   }

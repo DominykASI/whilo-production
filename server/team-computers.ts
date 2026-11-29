@@ -54,8 +54,8 @@ export class TeamComputers {
     return this.list().find(entry => entry.section !== null && entry.section === (section?.trim() || ""));
   }
   forBot(bot: { computer?: string; cloudBackend?: string; section?: string }): TeamComputerRecord | undefined {
-    // Explicit destinations are permissions, not suggestions. Only Auto inherits.
-    return bot.computer === undefined && bot.cloudBackend !== "vps" ? this.forSection(bot.section) : undefined;
+    // Explicit destinations are permissions, not suggestions. Only Auto inherits, and only onto Boat's team computer.
+    return bot.computer === undefined && bot.cloudBackend !== "vps" && bot.cloudBackend !== "daytona" ? this.forSection(bot.section) : undefined;
   }
   create(name: string, id: string = randomUUID()): TeamComputerRecord {
     const entries = this.list();

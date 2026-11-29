@@ -43,6 +43,7 @@ import * as vps from "../vps-computer.ts";
 import { refusalBody, userError, userErrorFields } from "../user-errors.ts";
 import type { ServerErrorBody } from "../../shared/server-text.ts";
 import type { Postiz } from "../postiz/service.ts";
+import * as daytona from "../daytona.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BusyFlag {
@@ -50,7 +51,7 @@ export interface BusyFlag {
   set(busy: boolean): void;
 }
 
-export type RemoteComputerProvider = "box" | "vps";
+export type RemoteComputerProvider = "box" | "vps" | "daytona";
 
 export type ModelSelectionCheck = { ok: true; selection: ModelSelection } | ({ ok: false; status: number } & ServerErrorBody);
 
@@ -229,9 +230,13 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
         }
       }
       if (patch.box?.token !== undefined) patch.box.token = patch.box.token.trim();
+      if (patch.daytona?.token !== undefined) patch.daytona.token = patch.daytona.token.trim();
       const currentBoatToken = cfg.box?.token?.trim() ?? "";
       const nextBoatToken = patch.box?.token === undefined ? currentBoatToken : patch.box.token;
       const changingBoatToken = patch.box?.token !== undefined && nextBoatToken !== currentBoatToken;
+      const currentDaytonaToken = cfg.daytona?.token?.trim() ?? "";
+      const nextDaytonaToken = patch.daytona?.token === undefined ? currentDaytonaToken : patch.daytona.token;
+      const changingDaytonaToken = patch.daytona?.token !== undefined && nextDaytonaToken !== currentDaytonaToken;
       const currentVpsAlias = vpsSshAlias(cfg);
       const nextVpsAlias = patch.vps === undefined
         ? currentVpsAlias
@@ -240,6 +245,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       const transitioningProviders: RemoteComputerProvider[] = [
         ...(changingBoatToken ? ["box" as const] : []),
         ...(changingVpsAlias ? ["vps" as const] : []),
+        ...(changingDaytonaToken ? ["daytona" as const] : []),
       ];
       providerConfigBusy.set(true);
       const changingLocalVmMode = patch.localVm?.mode !== undefined && patch.localVm.mode !== localVmMode(cfg);
@@ -372,6 +378,11 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
       const newBoatToken = patch.box?.token;
       if (newBoatToken?.trim()) {
         const check = await boat.verifyToken(newBoatToken);
+        if (!check.ok) return json(res, 400, { error: check.message, ...(check.rejected ? { code: "key_rejected" } : {}) });
+      }
+      const newDaytonaToken = patch.daytona?.token;
+      if (newDaytonaToken?.trim()) {
+        const check = await daytona.verifyDaytonaToken(newDaytonaToken);
         if (!check.ok) return json(res, 400, { error: check.message, ...(check.rejected ? { code: "key_rejected" } : {}) });
       }
       if (replacingRejectedBoatToken) {
@@ -529,6 +540,7 @@ export function createConfigRoutes(deps: ConfigRouteDeps): RouteHandler {
           if (persisted.xai?.key !== undefined) persisted.xai.key = "";
           if (persisted.composio?.apiKey !== undefined) persisted.composio.apiKey = "";
           if (persisted.box?.token !== undefined) persisted.box.token = "";
+          if (persisted.daytona?.token !== undefined) persisted.daytona.token = "";
           if (persisted.opencodeGo?.apiKey !== undefined) persisted.opencodeGo.apiKey = "";
           if (persisted.tts?.key !== undefined) persisted.tts.key = "";
           if (persisted.tts?.fishKey !== undefined) persisted.tts.fishKey = "";

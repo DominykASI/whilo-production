@@ -1,6 +1,7 @@
 export const WORKSPACE_CREDENTIALS = [
   { section: "xai", field: "key", name: "xaiApiKey", env: "XAI_API_KEY" },
   { section: "box", field: "token", name: "boxToken", env: "BOX_TOKEN" },
+  { section: "daytona", field: "token", name: "daytonaToken", env: "DAYTONA_API_KEY" },
   { section: "tts", field: "key", name: "ttsKey", env: "WHILO_TTS_KEY" },
   { section: "tts", field: "fishKey", name: "fishAudioKey", env: "WHILO_FISH_AUDIO_API_KEY" },
   { section: "tts", field: "geminiKey", name: "geminiTtsKey", env: "WHILO_GEMINI_API_KEY" },

@@ -1,5 +1,6 @@
 import { z, type ZodString } from "zod";
 import * as boat from "../boat.ts";
+import * as daytona from "../daytona.ts";
 import type { ComputerControl } from "../computer-control.ts";
 import { isValidSshAlias, localVmMaxInstances, localVmMode, type AppConfig } from "../config.ts";
 import {
@@ -202,7 +203,27 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
     // Read-only; lifecycle changes are revalidated against a fresh provider listing. The path keeps its historical /boxes segment.
     if (method === "GET" && path === "/api/computers/boxes") {
       res.setHeader("cache-control", "private, no-store");
-      return json(res, 200, await boat.listManagedBoats(cfg, managedBoatOwners()));
+      const owners = managedBoatOwners();
+      const [boatInventory, daytonaInventory] = await Promise.all([
+        boat.listManagedBoats(cfg, owners),
+        daytona.listManagedDaytonas(cfg, owners),
+      ]);
+      // The panel reads Boat's state vocabulary; Daytona's maps onto it here, at the wire edge only.
+      const panelState = (state: string) =>
+        state === "started" ? "running"
+          : state === "creating" || state === "starting" || state === "pulling_snapshot" || state === "resuming" ? "provisioning"
+          : state === "stopped" || state === "paused" || state === "archived" ? "archived"
+          : state === "stopping" ? "archiving"
+          : state;
+      return json(res, 200, {
+        configured: boatInventory.configured || daytonaInventory.configured,
+        available: (boatInventory.configured ? boatInventory.available : true) && (daytonaInventory.configured ? daytonaInventory.available : true),
+        problem: boatInventory.problem ?? daytonaInventory.problem ?? null,
+        instances: [
+          ...boatInventory.instances,
+          ...daytonaInventory.instances.map((instance) => ({ ...instance, state: panelState(instance.state) })),
+        ],
+      });
     }
     m = path.match(/^\/api\/computers\/boxes\/([\w-]+)\/(sleep|delete)$/);
     if (m && method === "POST") {
@@ -210,12 +231,29 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
         return json(res, 415, { error: "content-type must be application/json" });
       }
       const body = await readBody(req);
-      if (computerProviderConfigTransitions.has("box")) {
-        return json(res, 409, { error: providerTransitionMessage("box") });
+      const owners = managedBoatOwners();
+      const boxId = m[1];
+      const daytonaInventory = await daytona.listManagedDaytonas(cfg, owners);
+      const isDaytona = daytonaInventory.configured && daytonaInventory.available &&
+        daytonaInventory.instances.some((instance) => instance.boxId === boxId);
+      const provider: RemoteComputerProvider = isDaytona ? "daytona" : "box";
+      if (computerProviderConfigTransitions.has(provider)) {
+        return json(res, 409, { error: providerTransitionMessage(provider) });
+      }
+      if (isDaytona) {
+        if (daytonaInventory.configured && !daytonaInventory.available) {
+          return json(res, 503, { error: daytonaInventory.problem ?? "Daytona computer inventory is unavailable" });
+        }
+        if (m[2] === "sleep") {
+          return json(res, 200, await daytona.sleepManagedDaytona(cfg, owners, m[1]));
+        }
+        if (typeof body?.confirmName !== "string" || body.confirmName.length > 100) {
+          return json(res, 400, { error: "confirmName must be the cloud computer name shown in Settings" });
+        }
+        return json(res, 202, await daytona.deleteManagedDaytona(cfg, owners, m[1], body.confirmName));
       }
       const releaseInventoryRequest = claimBoatInventoryRequest(m[1]);
       try {
-        const owners = managedBoatOwners();
         if (m[2] === "sleep") {
           return json(res, 200, await boat.sleepManagedBoat(cfg, owners, m[1], claimManagedBoatMutation));
         }

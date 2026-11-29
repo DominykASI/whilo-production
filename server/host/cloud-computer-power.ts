@@ -1,10 +1,12 @@
-// A Boat this installation runs is on only while something uses it: a turn or a person wakes it, and it goes to sleep once
-// it has been idle for CLOUD_COMPUTER_IDLE_MS and no routine that uses it is due within ROUTINE_DUE_SOON_MS. Boat bills
-// while a computer is on, up to its own eight-hour auto-stop.
+// A cloud computer this installation runs is on only while something uses it: a turn or a person wakes it, and it goes to sleep once
+// it has been idle for CLOUD_COMPUTER_IDLE_MS and no routine that uses it is due within ROUTINE_DUE_SOON_MS. Boat and Daytona bill
+// while a computer is on; the VPS has its own lifecycle and never reaches this timer.
 import * as boat from "../boat.ts";
 import { boatCreateRecoverySnapshot } from "../boat-create-idempotency.ts";
 import { BOAT_DELETING, BOAT_DELETION_FINISHED, hasPendingBoatDeletionForBot } from "../boat-delete-journal.ts";
 import { backgroundCommandRunning } from "../cloud-computer-background.ts";
+import { daytonaBackgroundRunning } from "../cloud-computer-daytona-background.ts";
+import * as daytona from "../daytona.ts";
 import { ComputerIdleTimer } from "../computer-idle.ts";
 import type { AppConfig } from "../config.ts";
 import { redactSecretsInText } from "../redact.ts";
@@ -24,20 +26,35 @@ export const CLOUD_COMPUTER_DID_NOT_START = "the cloud computer didn't start in 
 const REMOVAL_POLL_MS = 3_000;
 
 type ScheduledRoutine = Pick<Routine, "botId" | "runOn" | "enabled" | "nextRunAt">;
+export type CloudComputerBackend = "box" | "daytona";
+export type CloudComputerOwner = boat.ManagedBoatOwner & { backend?: CloudComputerBackend };
 
 export interface CloudComputerPowerDeps {
   cfg: AppConfig;
   /** Keyed by the computer's owner: a bot id, or a team computer's owner key. True while any turn, routine run, person's
-   * control, lifecycle action or provider change still uses it. */
+   * control, lifecycle action or provider change still uses it. `backend` names the cloud provider the owner uses. */
   busy(owner: string): boolean;
   /** Takes the owner's lifecycle lane synchronously, so no turn starts on it until released; throws when it is taken or in use. */
   claim(owner: string): () => void;
-  owners(): boat.ManagedBoatOwner[];
+  owners(): CloudComputerOwner[];
   routines(): readonly ScheduledRoutine[];
   /** The owner of the cloud computer this routine's turns use, or null when they use none. */
   routineComputer(routine: ScheduledRoutine): string | null;
   broadcast(payload: Record<string, unknown>): void;
   log(line: string): void;
+}
+
+interface CloudProvider {
+  configured(): boolean;
+  find(owner: string): Promise<any | null>;
+  lifecycle(state: string | null): "attach" | "provision" | "wake";
+  /** A state that needs no wake and no sleep: asleep, or gone for good. */
+  settled(state: string): boolean;
+  ready(owner: string, budgetMs: number): Promise<any | null>;
+  provision(bot: BotRecord, deadline: number): Promise<void>;
+  sleep(owner: string): Promise<unknown>;
+  backgroundRunning(machineId: string): Promise<boolean>;
+  list(owners: CloudComputerOwner[]): Promise<{ available: boolean; problem: string | null; instances: { ownerBotId: string | null; state: string }[] }>;
 }
 
 export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
@@ -59,16 +76,61 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
     timers.delete(owner);
   }
 
+  /** A start that failed removes the computer it created, so the next one can meet that removal still under way. */
+  async function provisionBoatOnceRemoved(bot: BotRecord, deadline: number): Promise<void> {
+    for (;;) {
+      try {
+        await boat.provisionBoat(cfg, bot.id, bot.name);
+        return;
+      } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code;
+        if ((code !== BOAT_DELETING && code !== BOAT_DELETION_FINISHED) || closed || Date.now() + REMOVAL_POLL_MS >= deadline) throw error;
+        if (code === BOAT_DELETING) await new Promise(resolve => setTimeout(resolve, REMOVAL_POLL_MS));
+      }
+    }
+  }
+
+  const providers: Record<CloudComputerBackend, CloudProvider> = {
+    box: {
+      configured: () => boat.boatConfigured(cfg),
+      find: (owner) => boat.findBoat(cfg, owner),
+      lifecycle: (state) => boat.boatTurnLifecycleAction(state),
+      settled: (state) => boat.SLEEPING_BOAT_STATES.has(state) || state === "removing",
+      ready: (owner, budgetMs) => boat.readyBoat(cfg, owner, budgetMs),
+      provision: provisionBoatOnceRemoved,
+      sleep: (owner) => boat.sleepBoat(cfg, owner),
+      backgroundRunning: (machineId) => backgroundCommandRunning(cfg, machineId),
+      list: (owners) => boat.listManagedBoats(cfg, owners, { adoptLegacy: false }),
+    },
+    daytona: {
+      configured: () => daytona.daytonaConfigured(cfg),
+      find: (owner) => daytona.findDaytona(cfg, owner),
+      lifecycle: (state) => daytona.daytonaTurnLifecycleAction(state),
+      settled: (state) => daytona.SLEEPING_DAYTONA_STATES.has(state) || ["destroyed", "destroying", "error", "build_failed"].includes(state),
+      ready: (owner, budgetMs) => daytona.readyDaytona(cfg, owner, budgetMs),
+      provision: async (bot) => { await daytona.provisionDaytona(cfg, bot.id, bot.name); },
+      sleep: (owner) => daytona.sleepDaytona(cfg, owner),
+      backgroundRunning: (machineId) => daytonaBackgroundRunning(cfg, machineId),
+      list: (owners) => daytona.listManagedDaytonas(cfg, owners),
+    },
+  };
+
+  const backendOf = (bot: BotRecord): CloudComputerBackend => bot.cloudBackend === "daytona" ? "daytona" : "box";
+  const backendOfOwner = (owner: string): CloudComputerBackend =>
+    deps.owners().find((entry) => entry.botId === owner)?.backend ?? "box";
+
   /** The claim is the last step before the stop, after every await: work that arrived meanwhile keeps the computer on. */
   async function sleepIfIdle(owner: string): Promise<void | "busy"> {
-    if (!boat.boatConfigured(cfg) || hasPendingBoatDeletionForBot(owner)) return forget(owner);
-    if (boatCreateRecoverySnapshot().some((entry) => entry.botId === owner && !entry.resolved)) return "busy";
-    const machine = await boat.findBoat(cfg, owner);
+    const provider = providers[backendOfOwner(owner)];
+    if (!provider.configured()) return forget(owner);
+    if (backendOfOwner(owner) === "box" && (hasPendingBoatDeletionForBot(owner) ||
+        boatCreateRecoverySnapshot().some((entry) => entry.botId === owner && !entry.resolved))) return "busy";
+    const machine = await provider.find(owner);
     if (closed) return;
     const state = typeof machine?.state === "string" ? machine.state : null;
-    if (!state || boat.SLEEPING_BOAT_STATES.has(state)) return forget(owner);
-    if (boat.boatTurnLifecycleAction(state) !== "attach" || busy(owner)) return "busy";
-    if (typeof machine?.id === "string" && await backgroundCommandRunning(cfg, machine.id)) return "busy";
+    if (!state || provider.settled(state)) return forget(owner);
+    if (provider.lifecycle(state) !== "attach" || busy(owner)) return "busy";
+    if (typeof machine?.id === "string" && await provider.backgroundRunning(machine.id)) return "busy";
     if (closed) return;
     let release: () => void;
     try {
@@ -77,7 +139,7 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
       return "busy";
     }
     try {
-      await boat.sleepBoat(cfg, owner);
+      await provider.sleep(owner);
     } finally {
       release();
     }
@@ -87,7 +149,9 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
 
   /** Starts, or restarts, this owner's idle window. */
   function used(owner: string): void {
-    if (closed || !boat.boatConfigured(cfg)) return;
+    if (closed) return;
+    const provider = providers[backendOfOwner(owner)];
+    if (!provider.configured()) return;
     let timer = timers.get(owner);
     if (!timer) {
       timer = new ComputerIdleTimer(CLOUD_COMPUTER_IDLE_MS, () => busy(owner), () => sleepIfIdle(owner), (error, retryInMs) => {
@@ -118,7 +182,7 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
     attached(turn, bot.id);
     starting.set(bot.id, (starting.get(bot.id) ?? 0) + 1);
     try {
-      return await startBotBoat(bot, opts.existingOnly === true, Date.now() + (opts.budgetMs ?? CLOUD_COMPUTER_START_BUDGET_MS));
+      return await startBotComputer(backendOf(bot), bot, opts.existingOnly === true, Date.now() + (opts.budgetMs ?? CLOUD_COMPUTER_START_BUDGET_MS));
     } finally {
       const left = (starting.get(bot.id) ?? 1) - 1;
       if (left > 0) starting.set(bot.id, left);
@@ -126,53 +190,59 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
     }
   }
 
-  async function startBotBoat(bot: BotRecord, existingOnly: boolean, deadline: number) {
-    let b = await boat.findBoat(cfg, bot.id);
-    const lifecycleOf = () => boat.boatTurnLifecycleAction(typeof b?.state === "string" ? b.state : null);
+  async function startBotComputer(backend: CloudComputerBackend, bot: BotRecord, existingOnly: boolean, deadline: number) {
+    const provider = providers[backend];
+    let machine = await provider.find(bot.id);
+    const lifecycleOf = () => provider.lifecycle(typeof machine?.state === "string" ? machine.state : null);
     let lifecycle = lifecycleOf();
     if (lifecycle === "provision" && existingOnly) return null;
     if (lifecycle === "provision") {
       broadcast({ kind: "computer", botId: bot.id, state: "provisioning", place: "cloud" });
-      await provisionOnceRemoved(bot, deadline);
-      b = await boat.findBoat(cfg, bot.id);
+      await provider.provision(bot, deadline);
+      machine = await provider.find(bot.id);
       lifecycle = lifecycleOf();
     }
-    // An archived Boat answers every action with an error until it resumes: wake it once here.
+    // A sleeping Boat or Daytona answers every action with an error until it resumes: wake it once here.
     if (lifecycle === "wake") {
       broadcast({ kind: "computer", botId: bot.id, state: "waking", place: "cloud" });
-      b = (await boat.readyBoat(cfg, bot.id, Math.max(1_000, deadline - Date.now()))) ?? b;
+      machine = (await provider.ready(bot.id, Math.max(1_000, deadline - Date.now()))) ?? machine;
       lifecycle = lifecycleOf();
     }
-    return b && lifecycle === "attach" ? b : null;
-  }
-
-  /** A start that failed removes the computer it created, so the next one can meet that removal still under way. */
-  async function provisionOnceRemoved(bot: BotRecord, deadline: number): Promise<void> {
-    for (;;) {
-      try {
-        await boat.provisionBoat(cfg, bot.id, bot.name);
-        return;
-      } catch (error) {
-        const code = (error as { code?: unknown } | null)?.code;
-        if ((code !== BOAT_DELETING && code !== BOAT_DELETION_FINISHED) || closed || Date.now() + REMOVAL_POLL_MS >= deadline) throw error;
-        if (code === BOAT_DELETING) await new Promise(resolve => setTimeout(resolve, REMOVAL_POLL_MS));
-      }
-    }
+    return machine && lifecycle === "attach" ? machine : null;
   }
 
   /** At startup: what a previous run left on gets the same window. Orphans (no owner left) stay for Settings → Computers. */
   async function armRunning(retryInMs = CLOUD_COMPUTER_IDLE_MS): Promise<void> {
-    if (closed || !boat.boatConfigured(cfg)) return;
-    const inventory = await boat.listManagedBoats(cfg, deps.owners(), { adoptLegacy: false }).catch(() => null);
     if (closed) return;
-    if (!inventory?.available) {
-      deps.log(`cloud computers: could not list them to time the ones left on, retrying in ${Math.ceil(retryInMs / 60_000)} min: ${inventory?.problem ?? "listing failed"}`);
+    const owners = deps.owners();
+    // Both providers are considered even with no owners: a computer left on by a deleted bot still needs its window,
+    // and each provider's own configured() gates whether listing it costs a call.
+    const backends = [...new Set<CloudComputerBackend>(["box", "daytona", ...owners.map((owner) => owner.backend ?? "box")])];
+    const inventories = await Promise.all(backends.map(async (backend) => {
+      if (!providers[backend].configured()) return { backend, inventory: null, problem: null as string | null };
+      try {
+        const inventory = await providers[backend].list(owners.filter((owner) => (owner.backend ?? "box") === backend));
+        return { backend, inventory, problem: inventory.available ? null : (inventory.problem ?? `${backend} computer listing failed`) };
+      } catch {
+        return { backend, inventory: null, problem: "listing failed" };
+      }
+    }));
+    if (closed) return;
+    let failed: string | null = null;
+    for (const { backend, inventory, problem } of inventories) {
+      if (problem) {
+        failed ??= problem;
+        continue;
+      }
+      if (!inventory) continue;
+      for (const instance of inventory.instances) {
+        if (instance.ownerBotId && !providers[backend].settled(instance.state)) used(instance.ownerBotId);
+      }
+    }
+    if (failed) {
+      deps.log(`cloud computers: could not list them to time the ones left on, retrying in ${Math.ceil(retryInMs / 60_000)} min: ${failed}`);
       listingRetry = setTimeout(() => void armRunning(Math.min(retryInMs * 2, MAX_LISTING_RETRY_MS)), retryInMs);
       listingRetry.unref?.();
-      return;
-    }
-    for (const instance of inventory.instances) {
-      if (instance.ownerBotId && !boat.SLEEPING_BOAT_STATES.has(instance.state) && instance.state !== "removing") used(instance.ownerBotId);
     }
   }
 

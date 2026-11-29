@@ -83,8 +83,8 @@ export interface PlaceFacts {
   plan?: boolean;
   /** Where cloud computers come from here: the plan's, the person's own Boat key, or nowhere. */
   boat: "included" | "own-key" | "none";
-  /** The cloud computer's provider: Boat, or the person's own server. */
-  backend?: "box" | "vps";
+  /** The cloud computer's provider: Boat or Daytona, or the person's own server. */
+  backend?: "box" | "vps" | "daytona";
   engine: {
     name: string;
     model?: string;

@@ -5,7 +5,11 @@ import { isRedditAddress, REDDIT_REFUSAL } from "./browser/egress/reddit.ts";
 import {
   backgroundStatus, commandLateText, EXEC_LATE, PROCESS_ID_PATTERN, startInBackground, STATUS_WAIT_MAX_SECONDS, STDERR_TAIL_CHARS, STDOUT_TAIL_CHARS,
 } from "./cloud-computer-background.ts";
-import { copyFromComputer, copyToComputer } from "./cloud-computer-files.ts";
+import {
+  daytonaBackgroundStatus, daytonaCommandLateText, startDaytonaInBackground,
+} from "./cloud-computer-daytona-background.ts";
+import { copyFromComputer, copyFromDaytona, copyToComputer, copyToDaytona } from "./cloud-computer-files.ts";
+import * as daytona from "./daytona.ts";
 import type { AppConfig } from "./config.ts";
 import { controlRefusal, type ControlState } from "./control-client.ts";
 import { COMPUTER_COPY_BUDGET_MS, HARNESS_CALL_BUDGET_MS } from "./harness-budget.ts";
@@ -72,6 +76,90 @@ export type CloudComputerResult = {
   isError?: boolean;
 };
 
+const daytonaText = (value: string, isError = false): CloudComputerResult =>
+  ({ ...(isError ? { isError } : {}), content: [{ type: "text", text: value }] });
+
+function daytonaUseError(status: number, body: any): string {
+  const theirs = typeof body?.message === "string" ? body.message.trim() : "";
+  return theirs || `The cloud computer answered ${status}. Try again in a minute.`;
+}
+
+/** The Daytona half of `runCloudComputerTool`: the same advertised tools over the sandbox toolbox API. */
+async function runDaytonaComputerTool(
+  cfg: AppConfig,
+  boxId: string,
+  name: string,
+  args: Record<string, unknown>,
+  signal: AbortSignal,
+  folder?: string | null,
+): Promise<CloudComputerResult> {
+  const a = args;
+  if (COPY_TOOLS.has(name)) {
+    if (!folder) return { isError: true, content: [{ type: "text", text: "This turn has no working folder to copy into or out of." }] };
+    const copied = name === "copy_from_computer"
+      ? await copyFromDaytona(cfg, boxId, folder, a as { path: string; to?: string }, signal)
+      : await copyToDaytona(cfg, boxId, folder, a as { from: string; path: string }, signal);
+    return "error" in copied ? { isError: true, content: [{ type: "text", text: copied.error }] } : { content: [{ type: "text", text: JSON.stringify(copied) }] };
+  }
+  if (name === "screenshot") {
+    const shot = await daytona.screenshotDaytona(cfg, "", boxId, { signal });
+    signal.throwIfAborted();
+    return { content: [{ type: "image", mimeType: "image/png", data: shot.png }] };
+  }
+  const use = async (path: string, payload: unknown): Promise<CloudComputerResult> => {
+    const res = await daytona.daytonaComputerUse(cfg, boxId, path, { method: "POST", body: JSON.stringify(payload), signal });
+    signal.throwIfAborted();
+    return res.ok ? daytonaText(JSON.stringify({ ok: true })) : daytonaText(daytonaUseError(res.status, res.body), true);
+  };
+  switch (name) {
+    case "get_screen_size": {
+      const res = await daytona.daytonaComputerUse(cfg, boxId, "/computeruse/display/info", { signal });
+      signal.throwIfAborted();
+      const displays = Array.isArray(res.body?.displays) ? res.body.displays : [];
+      const display = displays.find((entry: any) => entry?.isActive === true) ?? displays[0];
+      if (!res.ok || typeof display?.width !== "number" || typeof display?.height !== "number") {
+        return daytonaText(daytonaUseError(res.status, res.body), true);
+      }
+      return daytonaText(`${display.width} ${display.height}`);
+    }
+    case "click":
+      return use("/computeruse/mouse/click", {
+        button: String(a.button ?? "left"), x: a.x, y: a.y,
+        clicks: typeof a.count === "number" ? a.count : 1,
+        ...(a.count === 2 ? { double: true } : {}),
+      });
+    case "move": return use("/computeruse/mouse/move", { x: a.x, y: a.y });
+    case "drag": return use("/computeruse/mouse/drag", { startX: a.x, startY: a.y, endX: a.to_x, endY: a.to_y });
+    case "type_text": return use("/computeruse/keyboard/type", { text: String(a.text) });
+    case "key_press": {
+      const key = String(a.key);
+      // A "+"-joined chord is a hotkey; a bare key name goes to the key endpoint.
+      return key.includes("+")
+        ? use("/computeruse/keyboard/hotkey", { keys: key })
+        : use("/computeruse/keyboard/key", { key });
+    }
+    case "scroll": return use("/computeruse/mouse/scroll", { x: a.x, y: a.y, direction: String(a.direction), amount: typeof a.amount === "number" ? a.amount : 3 });
+    case "open_url": {
+      const result = await daytona.runDaytonaCommandOn(cfg, boxId, `nohup xdg-open ${quote(String(a.url))} >/dev/null 2>&1 </dev/null &`, { signal });
+      signal.throwIfAborted();
+      if (result.ok) return daytonaText("Browser launch requested. Page loading is not confirmed; inspect the screen before continuing.");
+      return daytonaText(JSON.stringify(result), true);
+    }
+    case "exec":
+      if (a.background === true) return startDaytonaInBackground(cfg, boxId, String(a.command), signal);
+      return runDaytonaExec(cfg, boxId, String(a.command), signal);
+    case "exec_status": return daytonaBackgroundStatus(cfg, boxId, a as { process_id: string; wait_seconds?: number }, signal);
+    default: return { isError: true, content: [{ type: "text", text: "Unknown cloud computer tool." }] };
+  }
+}
+
+async function runDaytonaExec(cfg: AppConfig, boxId: string, command: string, signal: AbortSignal): Promise<CloudComputerResult> {
+  const result = await daytona.runDaytonaCommandOn(cfg, boxId, command, { signal });
+  signal.throwIfAborted();
+  if (result.timedOut) return { isError: true, content: [{ type: "text", text: EXEC_LATE }] };
+  return { isError: !result.ok, content: [{ type: "text", text: JSON.stringify(result) }] };
+}
+
 /** The caller has already checked the arguments and the person's control. `folder` is the bot's working folder for this turn. */
 export async function runCloudComputerTool(
   cfg: AppConfig,
@@ -80,10 +168,12 @@ export async function runCloudComputerTool(
   args: Record<string, unknown>,
   signal: AbortSignal,
   folder?: string | null,
+  backend: "box" | "daytona" = "box",
 ): Promise<CloudComputerResult> {
   const problem = cloudComputerCallProblem(name, args);
   if (problem) return { isError: true, content: [{ type: "text", text: problem }] };
   signal.throwIfAborted();
+  if (backend === "daytona") return runDaytonaComputerTool(cfg, boxId, name, args, signal, folder);
   if (COPY_TOOLS.has(name)) {
     if (!folder) return { isError: true, content: [{ type: "text", text: "This turn has no working folder to copy into or out of." }] };
     const copied = name === "copy_from_computer"
@@ -129,6 +219,8 @@ export async function cloudComputerRpc(
     boxId(): string | null | undefined;
     /** The bot's working folder, which the copy tools read from and write into. */
     folder?(): string | null | undefined;
+    /** Which cloud provider `boxId` names; Boat when absent. */
+    backend?(): "box" | "daytona";
     gate(): Promise<Pick<ControlState, "held" | "reason" | "blockedReason">>;
     assertActive(): void;
     signal: AbortSignal;
@@ -154,13 +246,15 @@ export async function cloudComputerRpc(
   deps.assertActive();
   const boxId = deps.boxId();
   if (!boxId) return { isError: true, content: [{ type: "text", text: CLOUD_COMPUTER_NOT_READY }] };
+  const backend = deps.backend?.() ?? "box";
   const late = AbortSignal.timeout(Math.max(1, deadline - Date.now()));
   let result: CloudComputerResult;
   try {
-    result = await runCloudComputerTool(deps.cfg, boxId, params.name as string, args as Record<string, unknown>, AbortSignal.any([deps.signal, late]), deps.folder?.());
+    result = await runCloudComputerTool(deps.cfg, boxId, params.name as string, args as Record<string, unknown>, AbortSignal.any([deps.signal, late]), deps.folder?.(), backend);
   } catch (error) {
     if (!late.aborted || deps.signal.aborted) throw error;
-    return { isError: true, content: [{ type: "text", text: commandLateText(params.name, args) ?? (copy ? CLOUD_COMPUTER_COPY_LATE : CLOUD_COMPUTER_LATE) }] };
+    const lateText = backend === "daytona" ? daytonaCommandLateText(params.name, args) : commandLateText(params.name, args);
+    return { isError: true, content: [{ type: "text", text: lateText ?? (copy ? CLOUD_COMPUTER_COPY_LATE : CLOUD_COMPUTER_LATE) }] };
   }
   deps.assertActive();
   return result;

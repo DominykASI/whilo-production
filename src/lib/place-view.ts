@@ -48,7 +48,7 @@ export function placeFacts(input: {
   bot: Pick<Bot, "name" | "modelSelection" | "toolScope" | "cloudBackend">;
   place: PlaceFacts["place"];
   seat: PlaceSeat;
-  config: (FeatureFlagConfig & Pick<ConfigStatus, "box">) | null | undefined;
+  config: (FeatureFlagConfig & Pick<ConfigStatus, "box" | "daytona">) | null | undefined;
   instances: InstanceInfo[];
   local?: PlaceFacts["local"];
   computer?: PlaceFacts["computer"];
@@ -61,8 +61,10 @@ export function placeFacts(input: {
     server: seat.server,
     bot: bot.name,
     plan: seat.plan,
-    boat: config?.box?.configured ? (config.box.included ? "included" : "own-key") : "none",
-    backend: bot.cloudBackend === "vps" ? "vps" : "box",
+    boat: bot.cloudBackend === "daytona"
+      ? (config?.daytona?.configured ? "own-key" : "none")
+      : config?.box?.configured ? (config.box.included ? "included" : "own-key") : "none",
+    backend: bot.cloudBackend === "vps" ? "vps" : bot.cloudBackend === "daytona" ? "daytona" : "box",
     engine: engineFacts(instance, bot.modelSelection.model),
     toolsAllowComputer: canUseMcpServer(bot.toolScope, "computer"),
     browserOn: builtInBrowserEnabled(config) && browserAvailable(config),
@@ -115,7 +117,7 @@ export function usePlaceSeat(config: Pick<ConfigStatus, "cloudHome"> | null | un
 
 export function openPlaceAction(
   id: PlaceActionId,
-  target: { botId: string; threadId?: string; place?: Place },
+  target: { botId: string; threadId?: string; place?: Place; cloudBackend?: Bot["cloudBackend"] },
   dispatch: (action: Action) => void,
 ): boolean {
   const appSettings = (section: "engines" | "computer" | "cloudAccount") =>
@@ -126,7 +128,7 @@ export function openPlaceAction(
     case "change-routine": openBotSettings(dispatch, "routines", { botId: target.botId }); return true;
     case "sign-in": appSettings("engines"); return true;
     case "manage-computers": appSettings("computer"); return true;
-    case "add-boat-key": dispatch(openKeySettings("box")); return true;
+    case "add-boat-key": dispatch(openKeySettings(target.cloudBackend === "daytona" ? "daytona" : "box")); return true;
     case "open-vm-settings":
       window.sessionStorage?.setItem("whilo.settings.section", "computer");
       appSettings("computer");

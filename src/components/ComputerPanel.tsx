@@ -24,6 +24,7 @@ import { RoutinesSection } from "./bot-settings/RoutinesSection";
 import { routineRunLabel, routineRunTone } from "@/lib/routine-display";
 import { AndroidDevicePanel, useAndroidUsbDevices } from "./AndroidDevicePanel";
 import { BrowserPanel } from "./BrowserPanel";
+import { PersonBrowser } from "./browser/PersonBrowser";
 import { usePanelPage, type PanelPage } from "@/lib/page-open";
 const DataPanel = lazy(() => import("./data/DataPanel").then((module) => ({ default: module.DataPanel })));
 const loadLiveDesktop = () => import("./LiveDesktop").then((module) => ({ default: module.LiveDesktop }));
@@ -248,6 +249,8 @@ export function ComputerPanel({
   const errorText = panelErrorText(error);
   const advanced = useAdvancedMode();
   const [storedPanelView, setPanelView] = useState<ComputerPanelView>(() => readComputerPanelView(bot.id));
+  // The browser tab serves the bot's sign-in flows; "For you" lets the person drive the same browser by hand.
+  const [personDrive, setPersonDrive] = useState(false);
   const requestedDataResult = state.dataResultFocus?.botId === bot.id ? state.dataResultFocus : undefined;
   const [dataRequest, setDataRequest] = useState<{ id: string; requestId: number }>();
   const androidStatus = useAndroidUsbDevices();
@@ -323,9 +326,10 @@ export function ComputerPanel({
   const [signInRequest, setSignInRequest] = useState<{ url: string; site: string; nonce: number }>();
   // A published page's Open (usePageOpener): this bot's browser shows, with the page in a new tab.
   const [pageRequest, setPageRequest] = useState<PanelPage>();
-  usePanelPage(bot.id, (page) => { selectPanelView("browser"); setPageRequest(page); });
+  usePanelPage(bot.id, (page) => { setPersonDrive(false); selectPanelView("browser"); setPageRequest(page); });
   useEffect(() => {
     if (!requestedSignIn || requestedSignIn.consumed) return;
+    setPersonDrive(false);
     const view = requestedSignIn.place === "browser" ? "browser" : "computer";
     explicitPanelView.current = true;
     setPanelView(view);
@@ -1085,7 +1089,7 @@ export function ComputerPanel({
 
   const managedPolicy = state.config?.managedPolicy;
   const busyBoat = busyBoatView(boatState, profileBot.busy === true);
-  const cloudComputer: PlaceFacts["computer"] = !computerStatusCurrent || livePlace !== "cloud" || cloudBackend !== "box" ? undefined
+  const cloudComputer: PlaceFacts["computer"] = !computerStatusCurrent || livePlace !== "cloud" || cloudBackend === "vps" ? undefined
     : phase === "starting" ? "starting"
       : phase === "busy-boat" ? (busyBoat.spinner ? "starting" : busyBoat.line === "computer.cloud.asleep" ? "asleep" : "none")
         : phase === "ready" ? "on"
@@ -1099,8 +1103,8 @@ export function ComputerPanel({
     }),
     ...(refusal ? { refusal } : {}),
   });
-  const cloudRefused = bot.computer === "cloud" && cloudBackend === "box" && phase === "error" && error && !(error instanceof LocalizedPanelError)
-    ? cloudRefusal({ message: errorText ?? "", status: Number((error as { status?: unknown }).status ?? 0) || undefined }, state.config?.box?.included === true)
+  const cloudRefused = bot.computer === "cloud" && cloudBackend !== "vps" && phase === "error" && error && !(error instanceof LocalizedPanelError)
+    ? cloudRefusal({ message: errorText ?? "", status: Number((error as { status?: unknown }).status ?? 0) || undefined }, cloudBackend === "box" && state.config?.box?.included === true)
     : undefined;
   const cloudView = viewOf("cloud", cloudRefused);
   const autoView = viewOf("auto");
@@ -1130,7 +1134,7 @@ export function ComputerPanel({
     if (id === "try-again") return setRetry((n) => n + 1);
     if (id === "turn-on-browser") return void turnOnBrowser();
     if (id === "open-vm-settings") return openVmSettings();
-    openPlaceAction(id, { botId: profileBot.id, threadId: profileBot.threadId }, dispatch);
+    openPlaceAction(id, { botId: profileBot.id, threadId: profileBot.threadId, cloudBackend: profileBot.cloudBackend }, dispatch);
   };
   const panelOffers = (id: PlaceActionId | undefined): id is PlaceActionId => Boolean(id) && id !== "watch" && id !== "open-computer-panel"
     && ((id !== "start" && id !== "wake") || (canManageCloud && !profileBot.busy));
@@ -1266,7 +1270,21 @@ export function ComputerPanel({
         <div {...tabPanelProps("browser")} className={cn("flex min-h-0 flex-1 flex-col px-4 pb-4", TAB_PANEL_FOCUS)}>
           {browserSwitchRow}
           {signInHelp?.place === "browser" && <div className="-mt-1 mb-3">{signInBanner()}</div>}
-          <BrowserPanel bot={bot} signIn={signInRequest} page={pageRequest} />
+          <div className="mb-2 flex w-fit items-center gap-0.5 rounded-lg bg-inset p-0.5 text-[12px]" role="group" aria-label={t("browser.person.switch")}>
+            {([false, true] as const).map((you) => (
+              <button
+                key={String(you)}
+                type="button"
+                aria-pressed={personDrive === you}
+                title={t(you ? "browser.person.driveHint" : "browser.person.watchHint", { name: bot.name })}
+                onClick={() => setPersonDrive(you)}
+                className={cn("rounded-md px-2.5 py-1", personDrive === you ? "bg-card text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}
+              >
+                {you ? t("browser.person.forYou") : t("browser.person.forBot", { name: bot.name })}
+              </button>
+            ))}
+          </div>
+          {personDrive ? <PersonBrowser bot={bot} /> : <BrowserPanel bot={bot} signIn={signInRequest} page={pageRequest} />}
           {errorText && (
             <div role="alert" className="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
               {errorText}
@@ -1622,7 +1640,7 @@ export function ComputerPanel({
               <Maximize2 size={14} />
               {t("computer.fullScreen")}
             </button>
-            {cloudPreviewReady && canManageCloud && (cloudBackend === "vps" || boatState !== "archived") && (
+            {cloudPreviewReady && canManageCloud && (cloudBackend === "vps" || (boatState !== "archived" && boatState !== "stopped")) && (
               <button
                 type="button"
                 onClick={() => run("sleep")}
@@ -1659,7 +1677,7 @@ export function ComputerPanel({
                 {t(liveTarget ? "computer.fullScreen" : "computer.openLiveDesktop")}
               </button>
             )}
-            {canManageCloud && (cloudBackend === "vps" || boatState !== "archived") && (
+            {canManageCloud && (cloudBackend === "vps" || (boatState !== "archived" && boatState !== "stopped")) && (
               <button
                 onClick={() => run("sleep")}
                 disabled={pending === "sleep" || profileBot.busy}
