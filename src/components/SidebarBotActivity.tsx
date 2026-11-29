@@ -13,6 +13,7 @@ export function sidebarBotActivityTasks(bot: Bot, queued: Record<string, unknown
     threadId: bot.threadId, title: t("task.newShort"), createdAt: 0,
     busy: bot.busy, activity: bot.activity, unread: bot.unread,
     waitingForTeammates: bot.waitingForTeammates,
+    awaiting: bot.awaiting,
   }];
   return tasks.map((task) => ({ ...task, queued: Boolean(queued[task.threadId]?.length) }))
     .filter((task) => !task.routineRunId)
@@ -102,12 +103,19 @@ export function attentionHasRunningWork(entries: readonly AttentionThread[]): bo
   return entries.some((entry) => entry.task.activity === "working" || (entry.task.busy === true && entry.task.activity !== "waiting-on-you") || entry.task.queued === true);
 }
 
+/** The teammates a waiting thread named, joined for a status label; undefined when the wire carried none. */
+export function awaitingReplyNames(task: Pick<Task, "awaiting">): string | undefined {
+  const names = [...new Set((task.awaiting ?? []).map((row) => row.name).filter((name): name is string => Boolean(name)))];
+  return names.length ? names.join(", ") : undefined;
+}
+
 export function attentionRowStatus(task: AttentionThread["task"]): { active: boolean; Icon: LucideIcon; colorClass: string; label: string } {
   const waiting = task.activity === "waiting-on-you";
   const teammateWait = !waiting && task.waitingForTeammates === true;
   const working = !waiting && !teammateWait && (task.busy || task.activity === "working");
   const active = waiting || teammateWait || working || task.queued || task.unread === true;
-  const label = waiting ? t("task.waiting") : working ? t("chat.activity.working") : teammateWait ? t("task.waitingOnTeammate") : task.queued ? t("task.queued") : t("task.unread");
+  const awaited = teammateWait ? awaitingReplyNames(task) : undefined;
+  const label = waiting ? t("task.waiting") : working ? t("chat.activity.working") : teammateWait ? (awaited ? t("task.waitingOnNames", { names: awaited }) : t("task.waitingOnTeammate")) : task.queued ? t("task.queued") : t("task.unread");
   const Icon = waiting ? CircleAlert : working ? Loader2 : teammateWait || task.queued ? Clock3 : BellDot;
   const colorClass = cn(working && "animate-spin text-success", (waiting || teammateWait) && "text-warning");
   return { active, Icon, colorClass, label };
@@ -216,7 +224,8 @@ export function SidebarBotActivity({ bot, rowThreadId, density, pendingQueued, d
       const waiting = task.activity === "waiting-on-you";
       const teammateWait = !waiting && task.waitingForTeammates === true;
       const working = !waiting && !teammateWait && (task.busy || task.activity === "working");
-      const status = waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? t("sidebar.preview.waitingOnTeammate") : task.queued ? t("task.queued") : t("task.unread");
+      const awaited = teammateWait ? awaitingReplyNames(task) : undefined;
+      const status = waiting ? t("sidebar.preview.waiting") : working ? t("chat.activity.working") : teammateWait ? (awaited ? t("task.waitingOnNames", { names: awaited }) : t("sidebar.preview.waitingOnTeammate")) : task.queued ? t("task.queued") : t("task.unread");
       const title = localizedTaskTitle(task.title);
       const label = `${bot.name}: ${title} · ${status}${task.unread && (waiting || working || teammateWait || task.queued) ? ` · ${t("task.unread")}` : ""}`;
       const Icon = waiting ? CircleAlert : working ? Loader2 : teammateWait || task.queued ? Clock3 : BellDot;

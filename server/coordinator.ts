@@ -195,6 +195,8 @@ export interface Coordinator {
   activeDirect(threadId: string): boolean;
   assignerOf(threadId: string): HandoffView | undefined;
   outstandingDirect(threadId: string): HandoffView[];
+  /** The same rows as `outstandingDirect`, for every waiting direct thread at once: waiting threadId → its open replies. */
+  outstandingDirectByThread(): ReadonlyMap<string, HandoffView[]>;
   /** Direct conversations whose turn waits on teammates: an open handoff it made that owes a reply, or a root parked to resume with no question for the person. */
   awaitingTeammateThreads(): Set<string>;
   liveEdges(): LiveHandoffEdge[];

@@ -13,8 +13,10 @@ import {
   appendComposerDraft,
   appendDraftAttachments,
   changeDraftAttachmentPending,
+  editFailedComposerSend,
   draftRevision,
   failedComposerSends,
+  rememberFailedComposerSend,
   getDraft,
   getDraftAttachments,
   getDraftChannelMode,
@@ -558,5 +560,38 @@ describe("saving typed drafts", () => {
     leavePage();
     expect(writes).toHaveLength(1);
     expect(JSON.parse(writes[0])).toEqual({ "bot:other-window:thread": "theirs" });
+  });
+});
+
+describe("editFailedComposerSend", () => {
+  const store = memoryStorage();
+  beforeEach(() => {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: store });
+  });
+  const input = (sendId: string, text: string, channelMode?: "chat" | "goal") => ({
+    sendId, text, requestText: text, threadId: "task", ...(channelMode ? { channelMode } : {}),
+  });
+
+  it("fills an empty draft with the failed words and mode, drops the row and frees the sendId", () => {
+    const draftId = "bot:edit-failed-empty:task";
+    const failed = rememberFailedComposerSend(draftId, input("edit-failed-send", "Failed words", "goal"));
+    recoverFailedComposerSend({ draftId, revision: draftRevision(draftId), sendId: "edit-failed-send", threadId: "task", text: "Failed words", requestText: "Failed words", attachments: [], channelMode: "goal" });
+    expect(restoredSendId(draftId)).toBe("edit-failed-send");
+    setDraft(store, draftId, "");
+    setDraftChannelMode(store, draftId, "chat");
+    editFailedComposerSend(draftId, failed);
+    expect(getDraft(store, draftId)).toBe("Failed words");
+    expect(getDraftChannelMode(store, draftId)).toBe("goal");
+    expect(failedComposerSends(draftId)).toEqual([]);
+    expect(restoredSendId(draftId)).toBeUndefined();
+  });
+
+  it("leads a draft the person kept typing instead of replacing it", () => {
+    const draftId = "bot:edit-failed-typed:task";
+    const failed = rememberFailedComposerSend(draftId, input("edit-failed-typed-send", "Failed words"));
+    setDraft(store, draftId, "Keep typing");
+    editFailedComposerSend(draftId, failed);
+    expect(getDraft(store, draftId)).toBe("Failed words\n\nKeep typing");
+    expect(failedComposerSends(draftId)).toEqual([]);
   });
 });

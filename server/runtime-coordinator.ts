@@ -458,6 +458,21 @@ export class RuntimeCoordinator implements Coordinator {
     return out;
   }
 
+  outstandingDirectByThread(): ReadonlyMap<string, HandoffView[]> {
+    this.ready();
+    const out = new Map<string, HandoffView[]>();
+    for (const n of this.live()) {
+      if (!n.parentId || n.reply === "none") continue;
+      const parent = this.store.get(n.parentId);
+      if (!parent || isTerminal(parent) || parent.assignee.destination.groupId !== undefined) continue;
+      const threadId = parent.assignee.destination.threadId;
+      const rows = out.get(threadId) ?? [];
+      rows.push(view(n, parent));
+      out.set(threadId, rows);
+    }
+    return out;
+  }
+
   awaitingTeammateThreads(): Set<string> {
     this.ready();
     const threads = new Set<string>();
@@ -558,7 +573,12 @@ export class RuntimeCoordinator implements Coordinator {
       changed: rows => {
         const groups = new Set<string>();
         const threads = new Set<string>();
-        for (const row of rows) {
+        // A child's status is also the waiting thread's `awaiting` row: refresh the requester's thread too.
+        const destinations = rows.flatMap(row => {
+          const parent = row.parentId ? this.store.get(row.parentId) : undefined;
+          return parent ? [row, parent] : [row];
+        });
+        for (const row of destinations) {
           const groupId = row.assignee.destination.groupId;
           if (groupId) groups.add(groupId); else threads.add(row.assignee.destination.threadId);
         }

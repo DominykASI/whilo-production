@@ -111,7 +111,7 @@ import { createWhiloBoardRoutes } from "./routes/whilo-board.ts";
 import { DataSheetRegistry } from "./data/sheet.ts";
 import { DataFailure } from "./data/types.ts";
 import { TeamComputers, teamComputerOwner, type TeamComputerRecord } from "./team-computers.ts";
-import { isEffortLevel, type CardAnswerer, type ResolvedSender, type ScheduledMessage, type SignInRequestCardData, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
+import { isEffortLevel, type CardAnswerer, type ResolvedSender, type ScheduledMessage, type SignInRequestCardData, type WireAwaitingReply, type WireBot, type WireGroup, type WireTask } from "../shared/wire.ts";
 import { CHANNEL_OVERRIDES_MAX, isChannelOverride, type ChannelOverride } from "../shared/channel-override.ts";
 import { SLOWMODE_MAX_SECONDS, isSlowmodeSeconds } from "../shared/channel-slowmode.ts";
 import { isPersistentQuestionCard, shouldSettleRequestCard } from "../shared/ask-question.ts";
@@ -2946,12 +2946,30 @@ try {
 if (browserCleanupReferencesReconciled) browserCleanup.startPending();
 
 let threadsAwaitingTeammates = (): ReadonlySet<string> => new Set<string>();
+let threadsAwaitingReplies = (): ReadonlyMap<string, HandoffView[]> => new Map<string, HandoffView[]>();
 let cacheKeepWarmStatus = (_threadId: string): KeepWarmStatus | undefined => undefined;
-const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threadsAwaitingTeammates()): WireTask => {
+const AWAITING_PREVIEW_MAX = 280;
+const wireAwaitingReply = (handoff: HandoffView): WireAwaitingReply | undefined => {
+  if (handoff.status !== "queued" && handoff.status !== "running" && handoff.status !== "waiting" && handoff.status !== "resume") return undefined;
+  const preview = handoff.text.trim();
+  const name = store.bot(handoff.botId)?.name;
+  return {
+    botId: handoff.botId,
+    status: handoff.status,
+    ...(name ? { name } : {}),
+    ...(preview ? { preview: preview.length > AWAITING_PREVIEW_MAX ? `${preview.slice(0, AWAITING_PREVIEW_MAX)}…` : preview } : {}),
+  };
+};
+const wireAwaiting = (threadId: string, byThread: ReadonlyMap<string, HandoffView[]>): WireAwaitingReply[] | undefined => {
+  const rows = (byThread.get(threadId) ?? []).map(wireAwaitingReply).filter((row): row is WireAwaitingReply => row !== undefined);
+  return rows.length ? rows : undefined;
+};
+const wireTask = (task: TaskRecord, botModel: ModelSelection, awaiting = threadsAwaitingTeammates(), awaitingReplies = threadsAwaitingReplies()): WireTask => {
   // Snoozes heal on read against the server clock; the 0 sentinel ("until new activity") survives reads.
   const { snoozedUntil, ...base } = toWireTask(task, botModel);
   const keepWarm = cacheKeepWarmStatus(task.threadId);
-  const coordinated = { ...base, waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(teamHost.ownTurn(task.threadId) ? { private: true as const } : {}), ...teamMessages.inbox.wire(task.threadId) };
+  const awaited = wireAwaiting(task.threadId, awaitingReplies);
+  const coordinated = { ...base, waitingForTeammates: awaiting.has(task.threadId) && !task.busy, ...(awaited ? { awaiting: awaited } : {}), ...(keepWarm ? { cacheKeepWarm: keepWarm } : {}), ...(teamHost.ownTurn(task.threadId) ? { private: true as const } : {}), ...teamMessages.inbox.wire(task.threadId) };
   const asleep = snoozedUntil === 0 || (snoozedUntil !== undefined && snoozedUntil > Date.now());
   return asleep ? { ...coordinated, snoozedUntil } : coordinated;
 };
@@ -2964,9 +2982,12 @@ const wireBot = (bot: BotRecord): WireBot => {
     ? { ...rest, approvalMode: "ask" as const, autoApprove: false }
     : { ...rest, approvalMode: approvalModeFor(rest) };
   const awaiting = threadsAwaitingTeammates();
+  const awaitingReplies = threadsAwaitingReplies();
+  const awaited = wireAwaiting(bot.threadId, awaitingReplies);
   return { ...visible, waitingForTeammates: awaiting.has(bot.threadId) && !threadBusy(bot.id, bot.threadId),
+    ...(awaited ? { awaiting: awaited } : {}),
     mainThreadId: botMainThread(bot.id),
-    avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting)) } : {}) };
+    avatarUrl: visible.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting, awaitingReplies)) } : {}) };
 };
 
 function toolScopeForTurn(botId: string) {
@@ -2980,7 +3001,9 @@ function toolScopeForTurn(botId: string) {
 const wireTrustedApprovalBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
   const { resumeCursors: _resumeCursors, tasks, approvalGrant: _approvalGrant, lastProfileRequestId: _lastProfileRequestId, lastTeamSetupReceipt: _lastTeamSetupReceipt, packageBase: _packageBase, assignedSkills: _assignedSkills, mainThreadChoice: _mainThreadChoice, ...rest } = bot;
   const awaiting = threadsAwaitingTeammates();
-  return { ...rest, approvalMode: approvalModeFor(rest), mainThreadId: botMainThread(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting)) } : {}) };
+  const awaitingReplies = threadsAwaitingReplies();
+  const awaited = wireAwaiting(bot.threadId, awaitingReplies);
+  return { ...rest, approvalMode: approvalModeFor(rest), ...(awaited ? { awaiting: awaited } : {}), mainThreadId: botMainThread(bot.id), avatarUrl: rest.avatarUrl ?? null, ...(tasks ? { tasks: tasks.map((task) => wireTask(task, bot.modelSelection, awaiting, awaitingReplies)) } : {}) };
 };
 
 function previewSystemPrompt(bot: BotRecord) {
@@ -4243,6 +4266,7 @@ const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoor
   },
 });
 threadsAwaitingTeammates = () => coordinator.awaitingTeammateThreads();
+threadsAwaitingReplies = () => coordinator.outstandingDirectByThread();
 const groupUsageReader = new GroupUsageReader(DATA_DIR);
 try { groupUsageReader.refresh(); } catch {}
 function readCursor(threadId: string): { lastReadMessageId?: string } {

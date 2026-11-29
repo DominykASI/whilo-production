@@ -134,6 +134,7 @@ import { latestFailure, latestReply, type TranscriptSnapshot } from "@/lib/trans
 import { pendingApprovals } from "./PendingApproval";
 import { TranscriptAnnouncer } from "./TranscriptAnnouncer";
 import { JumpToLatestButton } from "./JumpToLatestButton";
+import { AwaitingReplies } from "./AwaitingReplies";
 import { isBotTextRow, joinedCorners, needsStamp, quietRow, simpleRowLayout, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_BUBBLE_TEXT, SIMPLE_STACKED, SIMPLE_USER_BUBBLE, type BubbleJoin } from "./chat-bubble";
 
 const USER_COLLAPSE_CHARS = 600;
@@ -526,6 +527,9 @@ const Bubble = memo(function Bubble({
                 <div className="mt-1 text-[11px] text-ink-tertiary" title={t("chat.sentMidTurnHint")}>
                   {t("chat.sentMidTurn")}
                 </div>
+              )}
+              {message.id.startsWith("optimistic-") && (
+                <div className="mt-1 text-[11px] text-ink-tertiary" role="status">{t("chat.sending")}</div>
               )}
               {message.quickModel && <QuickModelNote model={message.quickModel} />}
               <UserLineNote message={message} />
@@ -1266,6 +1270,7 @@ export function ChatView({ bot: profile }: { bot: Bot }) {
             answering={popping !== null}
             since={busySince}
           />
+          <AwaitingReplies awaiting={bot.awaiting ?? []} />
         </div>
       </div>
 

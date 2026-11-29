@@ -138,6 +138,8 @@ export interface BotMovedTo {
 export interface WireTask extends InboxTask {
   /** Outstanding handoffs, not an active provider turn. */
   waitingForTeammates?: boolean;
+  /** The live teammate requests this thread waits on; absent or empty when none. */
+  awaiting?: WireAwaitingReply[];
   threadId: string;
   title: string;
   createdAt: number;
@@ -277,6 +279,8 @@ export const helperModelAllowed = (bot: { helperModel?: unknown }): boolean => b
  * bot has none). */
 export interface WireBot extends DefaultBotFields, BotAccessFields {
   waitingForTeammates?: boolean;
+  /** The live teammate requests the bot's own thread waits on; per-task waits ride on `tasks`. */
+  awaiting?: WireAwaitingReply[];
   id: string;
   /** The task selected in the UI; running turns keep their own thread id. */
   threadId: string;
@@ -940,6 +944,16 @@ export interface WireGroup {
   heldMessages?: Record<string, RoomHeldMessage[]>;
   /** transient: who waits in each of the room's threads, and on whom; absent or empty when nobody waits. */
   queue?: RoomQueueEntry[];
+}
+
+/** One teammate this direct conversation asked and still waits on: a live
+ * handoff that owes this thread a reply. `preview` is the ask's opening
+ * words, clipped; `name` resolves `botId` when the bot still exists. */
+export interface WireAwaitingReply {
+  botId: string;
+  name?: string;
+  status: "queued" | "running" | "waiting" | "resume";
+  preview?: string;
 }
 
 export interface RoomQueueEntry {

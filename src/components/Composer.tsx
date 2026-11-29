@@ -18,6 +18,7 @@ import {
   draftRevision,
   appendDraftAttachments,
   changeDraftAttachmentPending,
+  editFailedComposerSend,
   forgetFailedComposerSend,
   markDraftEdited,
   prependComposerDraft,
@@ -571,6 +572,14 @@ export function Composer({
   const sendNames = sendLabels({ simple: !advanced, busy, canSteer: steersNow, name: busyName, sendLabel });
   const sendLabelResolved = slowmodeActive ? t("composer.slowmode.wait", { time: slowmodeLabel }) : sendNames.label;
   const sendTitleResolved = slowmodeActive ? t("composer.slowmode.wait", { time: slowmodeLabel }) : sendNames.title;
+  const editFailedSend = (failed: FailedComposerSend) => {
+    editFailedComposerSend(draftId, failed);
+    const replyMessage = failed.replyToId
+      ? [...(group?.messages ?? []), ...(bot ? visibleMessages(bot) : [])].find((message) => message.id === failed.replyToId)
+      : undefined;
+    if (replyMessage) onRestoreReply?.(replyMessage, failed.threadId);
+    refocusInput();
+  };
   const retryFailedSend = (failed: FailedComposerSend) => {
     const failedMode = failed.channelMode ?? "chat";
     if (failed.requestText.includes("<attached-image ") && !imageTargetsSupport(failed.requestText, failedMode)) {
@@ -771,6 +780,14 @@ export function Composer({
               className="shrink-0 rounded px-2 py-1 font-medium hover:bg-danger/10"
             >
               {t("chat.retry")}
+            </button>
+            <button
+              type="button"
+              onClick={() => editFailedSend(failed)}
+              title={t("composer.failed.edit")}
+              className="shrink-0 rounded px-2 py-1 font-medium hover:bg-danger/10"
+            >
+              {t("composer.failed.edit")}
             </button>
             <button
               type="button"

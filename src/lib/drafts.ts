@@ -447,6 +447,24 @@ export function recoverFailedComposerSend(sent: ComposerSendSnapshot): "restored
   return "restored";
 }
 
+/** Edit on a failed send: an empty draft gets the words and the send's channel mode back; a draft the
+ * person kept typing keeps its text and leads with the failed words instead. The failed row is dropped;
+ * the next Send is a new message, so any stored sendId is cleared rather than risk a 409 on changed text. */
+export function editFailedComposerSend(id: string, failed: FailedComposerSend): void {
+  const store = getStore();
+  if (getDraft(store, id).trim() === "") {
+    markDraftEdited(id);
+    restoreComposerDraft(id, {
+      text: failed.text,
+      attachments: getDraftAttachments(store, id),
+      channelMode: failed.channelMode ?? "chat",
+    });
+  } else {
+    prependComposerDraft(id, failed.text);
+  }
+  forgetFailedComposerSend(id, failed.id);
+}
+
 export function forgetFailedComposerSend(id: string, failedId: string): void {
   const remaining = failedComposerSends(id).filter((failed) => failed.id !== failedId);
   if (remaining.length > 0) failedSends.set(id, remaining);

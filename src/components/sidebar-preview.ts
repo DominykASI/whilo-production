@@ -20,7 +20,10 @@ export function lastPreviewable<T extends { kind: string }>(messages: readonly T
 
 export function botPreview(bot: Bot, visible: Message[], instances: InstanceInfo[], advanced: boolean): string {
   if (bot.activity === "waiting-on-you") return t("sidebar.preview.waiting");
-  if (bot.waitingForTeammates) return t("sidebar.preview.waitingOnTeammate");
+  if (bot.waitingForTeammates) {
+    const names = [...new Set((bot.awaiting ?? []).map((row) => row.name).filter((name): name is string => Boolean(name)))];
+    return names.length ? t("sidebar.preview.waitingOnNames", { names: names.join(", ") }) : t("sidebar.preview.waitingOnTeammate");
+  }
   if (bot.busy) return t("sidebar.preview.working");
   return lastLine(bot, visible, instances, advanced);
 }

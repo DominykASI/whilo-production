@@ -1811,3 +1811,31 @@ describe("pace: how soon the host must tick", () => {
     expect(w.coordinator.pace()).toBe("idle");
   });
 });
+
+describe("outstandingDirectByThread: who each waiting thread still owes a reply", () => {
+  it("groups live handoffs by their waiting thread, with each row's run state", async () => {
+    const w = world(hold);
+    w.host.busyAnswer = node => node.botId === "tester";
+    const { node: b } = send(w, chief, "gen-1", undefined, builder, "Build it");
+    send(w, chief, "gen-1", undefined, tester, "Test it");
+    w.coordinator.tick(); await flush();
+    const byThread = w.coordinator.outstandingDirectByThread();
+    const rows = byThread.get("chief-chat");
+    expect(rows?.map(n => n.botId).sort()).toEqual(["builder", "tester"]);
+    expect(rows?.find(n => n.botId === "builder")).toMatchObject({ id: b.id, status: "running" });
+    expect(rows?.find(n => n.botId === "tester")?.status).toBe("queued");
+    expect(byThread.has("builder-work")).toBe(false);
+  });
+
+  it("groups a nested handoff under the intermediate thread it waits on", async () => {
+    const w = world(node => node.botId === "builder" || node.botId === "reviewer" ? "hold" : undefined);
+    const { node: b } = send(w, chief, "gen-1", undefined, builder, "Build it");
+    w.coordinator.tick(); await flush();
+    const reviewer: RoomAddress = { botId: "reviewer", threadId: "reviewer-work" };
+    send(w, builder, "gen-1", b.id, reviewer, "Review it");
+    w.coordinator.tick(); await flush();
+    const byThread = w.coordinator.outstandingDirectByThread();
+    expect(byThread.get("builder-work")?.map(n => n.botId)).toEqual(["reviewer"]);
+    expect(byThread.get("chief-chat")?.map(n => n.botId)).toEqual(["builder"]);
+  });
+});
