@@ -65,6 +65,7 @@ import { BotDropLine, botRowDropClass, useSidebarBotDrag, type BotRowDrag } from
 import { useSidebarSections } from "./SidebarSections";
 import { departmentNames, moveBotsToSection } from "./bot-sections";
 import { sidebarSectionAttention } from "@/lib/sidebar-attention";
+import { REVEAL_SIDEBAR_SECTION_EVENT } from "@/lib/global-search";
 import { botListItemPointerIntent } from "@/lib/sidebar-selection";
 import { SidebarFooter } from "./SidebarFooter";
 import { SidebarPhoneBar } from "./SidebarPhoneBar";
@@ -1113,6 +1114,15 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
 
   const q = query.trim().toLowerCase();
   const sections = useSidebarSections({ simple, rail, density, query: q, label: sectionLabel, sidebarRef });
+  const revealSection = sections.reveal;
+  useEffect(() => {
+    const onReveal = (event: Event) => {
+      const name = (event as CustomEvent<unknown>).detail;
+      if (typeof name === "string" && name) revealSection(name);
+    };
+    window.addEventListener(REVEAL_SIDEBAR_SECTION_EVENT, onReveal);
+    return () => window.removeEventListener(REVEAL_SIDEBAR_SECTION_EVENT, onReveal);
+  }, [revealSection]);
   const botDrag = useSidebarBotDrag({ dispatch, announce: sections.announce, onNamed: sections.focusHeader, onRenamed: sections.renamed,
     onError: (text) => setTeamFeedback({ error: true, text }), onCancelled: () => sidebarRef.current?.focus() });
 

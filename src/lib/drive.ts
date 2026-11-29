@@ -55,6 +55,21 @@ export function driveDocExcerpt(content: string, max = DRIVE_EXCERPT_MAX): strin
   return `${plain.slice(0, max - 1).trimEnd()}…`;
 }
 
+/** A doc the global search asked the Drive page to open. The page may mount
+ * after the request (the surface switch is a dispatch, not a mount), so the
+ * id waits here until DrivePage takes it on mount. */
+let pendingDocId: string | null = null;
+
+export function requestDriveDocOpen(id: string): void {
+  pendingDocId = id;
+}
+
+export function takeDriveDocOpen(): string | null {
+  const id = pendingDocId;
+  pendingDocId = null;
+  return id;
+}
+
 export const driveDocsApi = {
   list: () => api<{ docs: WireDriveDoc[] }>("/api/drive"),
   create: (draft: DriveDocDraft) => api<{ doc: WireDriveDoc }>("/api/drive", { method: "POST", body: JSON.stringify(draft) }),

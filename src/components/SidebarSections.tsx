@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type RefObject } from "react";
+import { useCallback, useRef, useState, type DragEvent, type RefObject } from "react";
 import { FOLDER_DRAG_TYPE } from "@/lib/folder-order";
 import { t } from "@/lib/i18n";
 import {
@@ -49,6 +49,21 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
     const header = [...(sidebarRef.current?.querySelectorAll<HTMLElement>("[data-section]") ?? [])].find((element) => element.dataset.section === name);
     (header?.querySelector<HTMLElement>("button") ?? header ?? sidebarRef.current)?.focus();
   });
+  /** Global search's jump to a department: expand it if collapsed, then scroll its header into view. */
+  const reveal = useCallback((name: string) => {
+    const id = userSectionId(name);
+    setCollapsedIds((current) => {
+      if (!current.includes(id)) return current;
+      const next = current.filter((candidate) => candidate !== id);
+      saveCollapsedSections(next);
+      return next;
+    });
+    requestAnimationFrame(() => {
+      sidebarRef.current
+        ?.querySelector<HTMLElement>(`[data-section="${CSS.escape(name)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
+    });
+  }, [sidebarRef]);
   const resetDrag = () => {
     drag.current = { from: null, over: null };
     setDraggingId(null);
@@ -60,6 +75,7 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
     announcement,
     announce: setAnnouncement,
     focusHeader,
+    reveal,
     collapsed: (id: string) => sidebarSectionCollapsed(id, collapsedIds, density, query),
     toggle: (id: string) => {
       if (!interactive) return;

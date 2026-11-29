@@ -6,7 +6,9 @@ import {
   DRIVE_CONTENT_MAX,
   DRIVE_TITLE_MAX,
   isDriveDocKind,
+  requestDriveDocOpen,
   sortDriveDocs,
+  takeDriveDocOpen,
   type WireDriveDoc,
 } from "./drive";
 
@@ -70,5 +72,13 @@ describe("driveDocExcerpt", () => {
     expect(driveDocExcerpt("")).toBe("");
     expect(driveDocExcerpt("word ".repeat(60))).toMatch(/…$/);
     expect(driveDocExcerpt("word ".repeat(60)).length).toBeLessThanOrEqual(140);
+  });
+});
+
+describe("drive doc open request", () => {
+  it("hands the requested id to the next take and clears it", () => {
+    requestDriveDocOpen("doc-9");
+    expect(takeDriveDocOpen()).toBe("doc-9");
+    expect(takeDriveDocOpen()).toBeNull();
   });
 });

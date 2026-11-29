@@ -12,6 +12,7 @@ import {
   driveDocsApi,
   DRIVE_DOC_KINDS,
   sortDriveDocs,
+  takeDriveDocOpen,
   type DriveDocDraft,
   type DriveDocKind,
   type WireDriveDoc,
@@ -240,6 +241,10 @@ export function DrivePage() {
       .catch(() => setFailed(true));
   };
   useEffect(() => { reload(); }, []);
+  useEffect(() => {
+    const pending = takeDriveDocOpen();
+    if (pending) setSelectedId(pending);
+  }, []);
 
   const sorted = useMemo(() => sortDriveDocs(docs ?? []), [docs]);
   const selected = sorted.find((doc) => doc.id === selectedId) ?? null;
