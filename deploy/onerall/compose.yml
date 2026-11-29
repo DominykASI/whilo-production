@@ -1,0 +1,79 @@
+# Whilo tenant on the ONERALL VPS, served at https://whilo.onerall.com.
+#
+# Same topology as deploy/docker-compose.yml: the server only listens on
+# 127.0.0.1 inside its container (loopback-trust is the auth model), and
+# Caddy shares the container's network namespace to terminate TLS at the
+# edge. The only host ports published are 80/443 for Caddy — the app port
+# 8799 is never exposed.
+#
+#   cp .env.example .env          # DOMAIN is already whilo.onerall.com
+#   docker compose pull whilo && docker compose up -d   # prebuilt image
+#   docker compose up -d --build                        # or build from source
+#
+services:
+  whilo:
+    build:
+      context: ../..
+      args:
+        ENGINES: ${ENGINES:-}
+    # prebuilt on every main push; `docker compose up --build` builds from
+    # source instead. Pin WHILO_IMAGE in .env to roll back to a tag.
+    image: ${WHILO_IMAGE:-ghcr.io/dominykasi/whilo-production:latest}
+    restart: unless-stopped
+    init: true
+    shm_size: 512m
+    # Sized for a small VPS (2 vCPU / 4 GB class): headroom for the server,
+    # one or two bot browsers (Chrome needs shm + a few hundred MB each),
+    # and the engine CLIs.
+    mem_limit: 3g
+    cpus: 2.0
+    pids_limit: 1024
+    volumes:
+      - data:/data
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WHILO_PORT: "8799"
+      WHILO_WEBHOOK_PORT: "8800"
+      # what the app prints as hook URLs — Caddy passes /hooks/* straight through
+      WHILO_WEBHOOK_PUBLIC_URL: https://${DOMAIN}
+      # pairing links for remote clients point here (docs/self-hosting.md)
+      WHILO_PUBLIC_URL: https://${DOMAIN}
+      # Informational for this stack (consumed by deploy/local Caddyfile and
+      # the Tailscale path); kept here so one .env describes the deployment.
+      WHILO_HTTPS_HOST: ${WHILO_HTTPS_HOST:-}
+      # Who may sign in with an emailed code at /pair (docs/self-hosting.md,
+      # "Sign in with your email"). Empty means pairing codes only.
+      WHILO_SIGNIN_EMAILS: ${WHILO_SIGNIN_EMAILS:-}
+      WHILO_SIGNIN_MEMBER_EMAILS: ${WHILO_SIGNIN_MEMBER_EMAILS:-}
+      # Send the codes through your own mail server (same section of the docs).
+      WHILO_SIGNIN_SMTP_URL: ${WHILO_SIGNIN_SMTP_URL:-}
+      WHILO_SIGNIN_SMTP_FROM: ${WHILO_SIGNIN_SMTP_FROM:-}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8799/api/health | grep -q whilo"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: "service:whilo"
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 256
+    depends_on:
+      whilo:
+        condition: service_healthy
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:
