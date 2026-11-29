@@ -5842,6 +5842,7 @@ const cloudComputerPower = createCloudComputerPower({
   routineComputer: routine => { const bot = store.bot(routine.botId); const provider = bot && turnProvider(bot, routine.runOn); return bot && (provider === "box" || provider === "daytona") ? botComputerControlKey(bot) : null; },
   busy: owner => computerProviderConfigTransitions.has("box") || computerProviderConfigTransitions.has("daytona") || boatLifecycleBusyBots.has(owner) || managedBoatOwners().some(entry => entry.botId === owner && entry.inUse),
   claim: owner => { const team = teamComputers.list().find(entry => teamComputerOwner(entry.id) === owner); return team ? claimTeamComputerLifecycle(team) : claimBotComputerLifecycle(owner); },
+  daytonaSnapshot: () => daytona.daytonaSnapshotForTier(cloudPlanTier.tier()),
 });
 
 function inheritedTeamComputer(bot: Pick<BotRecord, "section" | "computer" | "cloudBackend">): TeamComputerRecord | undefined {
@@ -15721,7 +15722,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         try {
           switch (m[2]) {
             case "provision":
-              return json(res, 200, await daytona.provisionDaytona(cfg, botId, bot.name));
+              return json(res, 200, await daytona.provisionDaytona(cfg, botId, bot.name, daytona.daytonaSnapshotForTier(cloudPlanTier.tier())));
             case "join":
               return json(res, 200, await (activeDaytonaTurn || (threadPreview && bot.computer !== "cloud") ? daytona.joinReadyDaytona(cfg, botId) : daytona.joinDaytona(cfg, botId)));
             case "sleep":

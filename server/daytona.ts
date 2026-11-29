@@ -21,6 +21,18 @@ const DAYTONA_TOOLBOX = process.env.WHILO_DAYTONA_TOOLBOX?.trim() || "https://pr
 /** noVNC inside the sandbox, started by the computer-use stack (mastra defaults to the same port). */
 const NOVNC_PORT = 6080;
 const DEFAULT_DAYTONA_SNAPSHOT = "daytona-small";
+/** Snapshot per Cloud plan tier; Daytona's org ceiling is daytona-large (4 vCPU / 8 GiB / 10 GiB). */
+const DAYTONA_SNAPSHOT_BY_TIER: Record<string, string> = {
+  starter: "daytona-small",
+  personal: "daytona-medium",
+  pro: "daytona-large",
+  max: "daytona-large",
+  team: "daytona-large",
+  business: "daytona-large",
+};
+export function daytonaSnapshotForTier(tier: string | undefined): string {
+  return (tier && DAYTONA_SNAPSHOT_BY_TIER[tier]) || DEFAULT_DAYTONA_SNAPSHOT;
+}
 /** Wall-clock minutes a sandbox may live unused before Daytona stops it; 0 leaves stopping to Whilo's idle timer. */
 const DAYTONA_AUTO_STOP_MINUTES = 0;
 
@@ -300,7 +312,7 @@ export async function daytonaStatus(cfg: AppConfig, botId: string) {
   };
 }
 
-export async function provisionDaytona(cfg: AppConfig, botId: string, _botName: string) {
+export async function provisionDaytona(cfg: AppConfig, botId: string, _botName: string, snapshot: string = DEFAULT_DAYTONA_SNAPSHOT) {
   if (!daytonaConfigured(cfg)) {
     throw new Error("Daytona is not configured — add its API key in Settings → API keys");
   }
@@ -312,7 +324,7 @@ export async function provisionDaytona(cfg: AppConfig, botId: string, _botName: 
       method: "POST",
       body: JSON.stringify({
         name: machineName,
-        snapshot: DEFAULT_DAYTONA_SNAPSHOT,
+        snapshot,
         labels: { whilo: "1", "whilo.bot": botId },
         autoStopInterval: DAYTONA_AUTO_STOP_MINUTES,
       }),

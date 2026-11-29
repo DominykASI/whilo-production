@@ -68,11 +68,12 @@ export const PLAN_CURRENCY = "USD" as const;
 
 export const PLAN_IDS: readonly PlanId[] = ["individual", "teams", "enterprise"];
 
-// Hosted-computer spec the fleet can actually deliver: server/daytona.ts provisions the
-// `daytona-small` snapshot (1 vCPU / 1 GiB / 3 GiB per Daytona's docs; the org ceiling is
-// 4 vCPU / 8 GiB / 10 GiB). Boat computers are not spec'd in code, so the per-machine row
-// stays at the Daytona default and egress is "fair use" — no published quota exists to quote.
-const HOSTED_MACHINE_SPEC = "1 vCPU · 1 GB RAM · 3 GB storage";
+// Hosted-computer spec the fleet can actually deliver: server/daytona.ts provisions a
+// snapshot per Cloud plan tier — starter daytona-small (1 vCPU / 1 GiB / 3 GiB), personal
+// daytona-medium (2 / 4 / 8), pro and up daytona-large (4 / 8 / 10), Daytona's org ceiling
+// per its docs. Boat computers are not spec'd in code, and egress is "fair use" — no
+// published quota exists to quote.
+const HOSTED_MACHINE_SPEC = "1–4 vCPU · 1–8 GB RAM · 3–10 GB storage by plan";
 
 const PLATFORM_BENEFITS: PlanBenefit[] = [
   { key: "plans.benefit.n8n" },
@@ -196,7 +197,7 @@ export const PLANS: readonly Plan[] = [
         id: "team-pro",
         nameKey: "plans.credit.teamPro.name",
         credits: "50,000",
-        tokenValueUsd: 550,
+        tokenValueUsd: 250,
         priceMonthly: 149,
         priceAnnualMonthly: 119,
         popular: true,
@@ -218,7 +219,7 @@ export const PLANS: readonly Plan[] = [
         id: "team-ultra",
         nameKey: "plans.credit.teamUltra.name",
         credits: "150,000",
-        tokenValueUsd: 1650,
+        tokenValueUsd: 1000,
         priceMonthly: 499,
         priceAnnualMonthly: 399,
         limitKeys: [

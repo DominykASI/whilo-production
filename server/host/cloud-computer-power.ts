@@ -46,6 +46,8 @@ export interface CloudComputerPowerDeps {
   /** The workspace's cloud-computer plan quota (server/cloud-quota.ts): awake minutes are reported through it, and a
    * start over the plan's ceiling is refused. Absent on installs that are not metered (a desktop's own keys). */
   quota?: Pick<CloudQuota, "addMinutes" | "refusal">;
+  /** Daytona snapshot for new sandboxes, derived from the workspace's cloud plan tier. */
+  daytonaSnapshot?: () => string;
   now?: () => number;
 }
 
@@ -121,7 +123,7 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
       lifecycle: (state) => daytona.daytonaTurnLifecycleAction(state),
       settled: (state) => daytona.SLEEPING_DAYTONA_STATES.has(state) || ["destroyed", "destroying", "error", "build_failed"].includes(state),
       ready: (owner, budgetMs) => daytona.readyDaytona(cfg, owner, budgetMs),
-      provision: async (bot) => { await daytona.provisionDaytona(cfg, bot.id, bot.name); },
+      provision: async (bot) => { await daytona.provisionDaytona(cfg, bot.id, bot.name, deps.daytonaSnapshot?.()); },
       sleep: (owner) => daytona.sleepDaytona(cfg, owner),
       backgroundRunning: (machineId) => daytonaBackgroundRunning(cfg, machineId),
       list: (owners) => daytona.listManagedDaytonas(cfg, owners),
