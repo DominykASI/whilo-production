@@ -11,7 +11,7 @@ import type { ExportablePackageSkill, TeamExportSkip } from "./package-export.ts
 import type { OrgImportContext } from "./package-import.ts";
 import { pair } from "./package-parts.ts";
 import type { SkillListing, SkillPackageStamp } from "./skills.ts";
-import type { InstalledPackageMetadata, Store } from "./store.ts";
+import type { BotRecord, InstalledPackageMetadata, InstalledPlaybook, Store } from "./store.ts";
 import {
   AGENT_MAX_SKILLS,
   canonicalJson,
@@ -403,6 +403,8 @@ export function applyPresetToBot(botId: string, resolved: ResolvedPreset, deps: 
 export interface DefaultsPreset {
   preset: PackagePreset;
   skills: ExportablePackageSkill[];
+  /** Playbook definitions the preset's `playbooks` keys point at. */
+  playbooks?: PackagePlaybook[];
 }
 
 function isPortableSource(value: string): boolean {
@@ -496,6 +498,106 @@ export function presetFromDefaults(defaults: NewBotDefaults | undefined, options
     },
     skipped,
   };
+}
+
+const PLAYBOOK_KEY = /^[a-z0-9][a-z0-9_-]*$/;
+const PLAYBOOK_MAX = 40;
+
+function templateKey(name: string, used: Set<string>): string | null {
+  const stem = name
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 48) || "playbook";
+  let key = stem;
+  for (let suffix = 2; used.has(key) || !PLAYBOOK_KEY.test(key); suffix++) key = `${stem}-${suffix}`.slice(0, 64);
+  if (!PLAYBOOK_KEY.test(key)) return null;
+  used.add(key);
+  return key;
+}
+
+export interface BotTemplateInput {
+  bot: BotRecord;
+  name?: string;
+  description?: string;
+  includeNotes: boolean;
+  avatar?: { mime: "image/png" | "image/jpeg" | "image/webp"; data: string } | null;
+  memory: Array<{ path: string; text: string }>;
+  skills: readonly ExportablePackageSkill[];
+  playbooks?: readonly InstalledPlaybook[];
+}
+
+/** One existing bot reduced to the preset allowlist: persona, looks, playbooks, skills and notes —
+ * never the model, folder, computer, approval level, apps, MCP servers or routines. */
+export function presetFromBot(input: BotTemplateInput): { value: DefaultsPreset | null; skipped: TeamExportSkip[] } {
+  const { bot } = input;
+  const defaults: NewBotDefaults = {
+    profile: {
+      ...(bot.name?.trim() ? { name: bot.name.trim() } : {}),
+      ...(bot.title?.trim() ? { title: bot.title.trim() } : {}),
+      ...(bot.description?.trim() ? { description: bot.description.trim() } : {}),
+      ...(bot.soul?.trim() ? { soul: bot.soul } : {}),
+      ...(bot.color ? { color: bot.color } : {}),
+      ...(bot.mascotExpression ? { mascotExpression: bot.mascotExpression } : {}),
+      ...(bot.mascotBody ? { mascotBody: bot.mascotBody } : {}),
+      ...(bot.avatarCrop ? { avatarCrop: bot.avatarCrop } : {}),
+    },
+    memory: Object.fromEntries(input.memory.map((note) => [note.path, note.text])),
+    skills: input.skills.map((skill) => ({
+      name: skill.name,
+      description: skill.description,
+      source: skill.source ?? "",
+      text: skill.instructions,
+      enabled: skill.enabled !== false,
+      warnings: [],
+    })),
+    routines: [],
+  };
+  const built = presetFromDefaults(defaults, {
+    name: input.name,
+    description: input.description,
+    includeNotes: input.includeNotes,
+    avatar: input.avatar ?? null,
+  });
+  if (!built.value) return built;
+  const presetName = built.value.preset.name;
+  built.value.preset.key = templateKey(bot.name || presetName, new Set()) ?? DEFAULTS_PRESET_KEY;
+
+  const usedKeys = new Set<string>();
+  const playbooks: PackagePlaybook[] = [];
+  const keys: string[] = [];
+  for (const playbook of input.playbooks ?? []) {
+    const part = `presets[${built.value.preset.key}].playbooks[${playbook.name}]`;
+    if (playbooks.length >= PLAYBOOK_MAX) {
+      built.skipped.push({ part, reason: "files_not_shared" });
+      continue;
+    }
+    const triggers = playbook.triggers.filter((trigger) => trigger.trim() && trigger.length <= 100).slice(0, 30);
+    if (!playbook.instructions?.trim() || playbook.instructions.length > 24_000 || !triggers.length) {
+      built.skipped.push({ part, reason: "files_not_shared" });
+      continue;
+    }
+    const key = templateKey(playbook.name || playbook.key, usedKeys) ?? templateKey(playbook.key, usedKeys);
+    if (!key) {
+      built.skipped.push({ part, reason: "files_not_shared" });
+      continue;
+    }
+    keys.push(key);
+    playbooks.push({
+      key,
+      name: playbook.name.slice(0, 100),
+      summary: (playbook.summary || playbook.name).slice(0, 300),
+      triggers,
+      instructions: playbook.instructions,
+    });
+  }
+  if (keys.length) {
+    built.value.preset.playbooks = keys;
+    built.value.playbooks = playbooks;
+  }
+  return built;
 }
 
 const publishedLibrarySchema = z.object({ version: z.literal(1), packageId: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).max(80), lastRelease: z.string().min(1).max(30) });

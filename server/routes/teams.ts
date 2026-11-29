@@ -13,6 +13,7 @@ import {
   createBotPackageExport,
   createLibraryPackageExport,
   createTeamPackageExport,
+  picture,
   type ExportablePackageSkill,
   type TeamExportSkip,
 } from "../package-export.ts";
@@ -23,7 +24,7 @@ import {
   type PackageImportDeps,
   type PackageImportResult,
 } from "../package-import.ts";
-import { readPublishedLibrary, writePublishedLibrary, type DefaultsPreset } from "../presets.ts";
+import { presetFromBot, readPublishedLibrary, writePublishedLibrary, type DefaultsPreset } from "../presets.ts";
 import { scoutProject, suggestTeam } from "../project-scout.ts";
 import { readPublishedTeam, writePublishedTeam } from "../published-teams.ts";
 import type { RoutineManager } from "../routines.ts";
@@ -74,7 +75,34 @@ export function createTeamRoutes(deps: TeamRouteDeps): RouteHandler {
       const profileName = deps.authorName(auth);
       if (body.format === "package" && body.version === 2 && body.kind === "library") {
         const optional = (value: unknown) => (typeof value === "string" ? value : undefined);
-        const built = defaultsPresetFor(body, body.includeMemory === true);
+        const botId = typeof body.botId === "string" && body.botId.trim() ? body.botId.trim() : undefined;
+        let built: { preset: DefaultsPreset | null; skipped: TeamExportSkip[] };
+        if (botId !== undefined) {
+          const bot = store.bot(botId);
+          if (!bot || bot.hidden) return json(res, 404, { error: "That bot no longer exists." });
+          const skills = collectTeamSkills([bot], "all");
+          if (!skills.ok) return json(res, 400, { error: skills.error });
+          const skipped: TeamExportSkip[] = [...skills.skipped];
+          let avatar: { mime: "image/png" | "image/jpeg" | "image/webp"; data: string } | null = null;
+          if (body.presetAvatar !== undefined && body.presetAvatar !== null && body.presetAvatar !== "") {
+            const offered = picture(body.presetAvatar);
+            if (typeof offered === "string") skipped.push({ part: `presets[${bot.name}].bot.appearance.avatar`, reason: offered });
+            else avatar = offered;
+          }
+          const fromBot = presetFromBot({
+            bot,
+            name: optional(body.name) ?? optional(body.presetName),
+            description: optional(body.presetDescription),
+            includeNotes: body.includeMemory === true,
+            avatar,
+            memory: starterNotes(bot.id),
+            skills: [...(skills.skillsByBot.get(bot.id) ?? [])],
+            playbooks: bot.playbooks ?? [],
+          });
+          built = { preset: fromBot.value, skipped: [...skipped, ...fromBot.skipped] };
+        } else {
+          built = defaultsPresetFor(body, body.includeMemory === true);
+        }
         try {
           const exported = createLibraryPackageExport({
             name: optional(body.name),

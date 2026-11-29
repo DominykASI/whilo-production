@@ -796,6 +796,7 @@ export function createLibraryPackageExport(input: LibraryExportInput): LibraryEx
     presets: [preset],
   };
   if (packageSkills.size) definition.skills = { version: 1, entries: [...packageSkills.values()].map((skill) => ({ ...skill })) };
+  if (input.preset.playbooks?.length) definition.playbooks = input.preset.playbooks;
   const { document: redactedDocument, redacted } = redactPackageSecrets({
     format: PACKAGE_FORMAT, version: PACKAGE_VERSION, package: definition,
   } as PackageDocument);

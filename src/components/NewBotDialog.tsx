@@ -30,6 +30,7 @@ import { inputCls } from "./bot-settings/field";
 import { RoutineEditor } from "./RoutinesPage";
 import { LocalComputerAutoWarning } from "./LocalComputerAutoWarning";
 import { SharePresetDialog } from "./SharePresetDialog";
+import { BotTemplateImport } from "./BotTemplateImport";
 import { SettingRow } from "./SettingsPrimitives";
 import { Select } from "./Select";
 
@@ -258,6 +259,7 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
   const [presets, setPresets] = useState<BotPreset[]>([]);
   const [loads, setLoads] = useState(0);
   const [error, setError] = useState("");
+  const [pendingPreset, setPendingPreset] = useState<string | null>(null);
   const presetPicture = useRef(false);
   useEffect(() => {
     if (defaultsMode) return;
@@ -268,17 +270,7 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
     return () => { cancelled = true; };
   }, [defaultsMode, loads]);
   const chosen = draft.preset ? presets.find(preset => preset.id === draft.preset!.id) : undefined;
-  const choose = async (value: string) => {
-    setError("");
-    const preset = value.startsWith("preset:") ? presets.find(candidate => candidate.id === value.slice("preset:".length)) : undefined;
-    if (!preset) {
-      draft.choosePreset(undefined);
-      const role = BOT_ROLES.find(role => role.id === value);
-      draft.chooseRole(role?.id);
-      const look = role && readyBot(role.id)?.look;
-      if (role) draft.patch({ ...roleProfilePatch(role), ...look });
-      return;
-    }
+  const applyPreset = async (preset: BotPreset) => {
     draft.patch(presetDraftPatch(preset));
     draft.choosePreset(chosenPreset(preset));
     const picture = presetPictureFile(preset);
@@ -294,6 +286,28 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   };
+  const choose = async (value: string) => {
+    setError("");
+    const preset = value.startsWith("preset:") ? presets.find(candidate => candidate.id === value.slice("preset:".length)) : undefined;
+    if (!preset) {
+      draft.choosePreset(undefined);
+      const role = BOT_ROLES.find(role => role.id === value);
+      draft.chooseRole(role?.id);
+      const look = role && readyBot(role.id)?.look;
+      if (role) draft.patch({ ...roleProfilePatch(role), ...look });
+      return;
+    }
+    await applyPreset(preset);
+  };
+  // A template file just added its preset: reload the list, then pick it once it arrives.
+  useEffect(() => {
+    if (!pendingPreset) return;
+    const preset = presets.find(candidate => candidate.id === pendingPreset);
+    if (!preset) return;
+    setPendingPreset(null);
+    void applyPreset(preset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presets, pendingPreset]);
   const remove = async (preset: BotPreset) => {
     setError("");
     try {
@@ -315,6 +329,10 @@ function StartingRole({ draft, defaultsMode }: { draft: BotCreationDraft; defaul
         {presets.length ? <optgroup label={t("newBot.builtInRoles")}>{roles}</optgroup> : roles}
       </Select>
     </label>
+    {!defaultsMode && <div className="mt-1.5"><BotTemplateImport onImported={(presetId) => {
+      setLoads(value => value + 1);
+      if (presetId) setPendingPreset(presetId);
+    }} /></div>}
     {chosen && <div className="mt-2 space-y-1 rounded-lg bg-card px-3 py-2.5 text-[13px] text-ink-secondary" data-new-bot-preset>
       {presetSummaryLines(chosen).map((line, index) => <p key={index} className="break-words">{line}</p>)}
       {chosen.source === "file" && <button type="button" onClick={() => void remove(chosen)}

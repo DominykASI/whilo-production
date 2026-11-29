@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Archive, BellDot, Check, CheckCheck, ChevronRight, ClipboardCopy, Copy, Crown, FolderMinus, FolderOpen, FolderPlus, Loader2, MessagesSquare, MoreHorizontal, Pencil, Pin, PinOff, SquarePen, Star, Trash2, Users } from "lucide-react";
+import { Archive, BellDot, Check, CheckCheck, ChevronRight, ClipboardCopy, Copy, Crown, FolderMinus, FolderOpen, FolderPlus, Loader2, MessagesSquare, MoreHorizontal, Pencil, Pin, PinOff, Share2, SquarePen, Star, Trash2, Users } from "lucide-react";
 import { api, useStore, openBot, type Bot } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { useHeldMenuMotion } from "./MenuMotion";
@@ -36,6 +36,7 @@ export function BotContextMenu({
   onNewTaskFolder,
   onRename,
   onNewSection,
+  onShareTemplate,
 }: {
   menu: MenuState | null;
   onClose: () => void;
@@ -47,6 +48,7 @@ export function BotContextMenu({
   onRename?: (botId: string) => void;
   /** Simple: "New department…" names a department in the sidebar, with this bot in it. */
   onNewSection?: (botId: string) => void;
+  onShareTemplate?: (bot: Bot) => void;
 }) {
   const motion = useHeldMenuMotion(menu);
   const simpleMenu = !useAdvancedMode();
@@ -259,6 +261,7 @@ export function BotContextMenu({
       editProfile,
       team ? null : chiefItem(),
       member ? null : item(<Copy size={16} className="text-ink-secondary" />, t("sidebar.bot.duplicate"), () => dispatch({ type: "duplicateBot", botId: bot.id })),
+      !member && onShareTemplate ? item(<Share2 size={16} className="text-ink-secondary" />, t("templateShare.menuItem"), () => onShareTemplate(bot)) : null,
       owner,
       ...moveToTeam.items(bot, item),
       ...deleteAll,
@@ -416,6 +419,9 @@ export function BotContextMenu({
         }),
         !member && item(<Copy size={16} className="text-ink-secondary" />, t("sidebar.bot.duplicate"), () =>
           dispatch({ type: "duplicateBot", botId: bot.id }),
+        ),
+        !member && onShareTemplate && item(<Share2 size={16} className="text-ink-secondary" />, t("templateShare.menuItem"), () =>
+          onShareTemplate(bot),
         ),
         divider("d2"),
         item(<ClipboardCopy size={16} className="text-ink-secondary" />, t("sidebar.copyConversationId"), () => {
