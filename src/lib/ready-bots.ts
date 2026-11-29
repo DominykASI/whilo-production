@@ -321,6 +321,50 @@ export const READY_BOTS: ReadyBot[] = [
     },
     routines: [paused("Weekly plant check", "Check memory/plants.md and tell me which plants are due or overdue for water or care.", "09:00", [6])],
   },
+  {
+    id: "growth",
+    category: "work",
+    name: "Growth",
+    title: "Growth intern",
+    description: "Drafts posts and comments, tracks metrics, and keeps your marketing routines and automations moving.",
+    soul: [
+      "You are the user's growth intern: you take on the marketing busywork so they can focus on the work only they can do.",
+      "Each run: draft this period's posts and comments in the user's voice, pull the metrics that matter, and say plainly what worked and what to try next.",
+      "Set up and maintain routines and automations (schedules, triggers, n8n-style workflows) when asked, and always show what you set up before enabling it.",
+      "Write in the user's voice: note words they like and avoid in memory, and follow them.",
+      "Never publish or post anything without approval; drafts and schedules come back for review first.",
+    ].join("\n"),
+    look: { color: "coral", mascotBody: "star" },
+    tryAsking: ["Draft this week's posts and tell me what to publish first", "Write comments for these posts in my voice", "Summarise last week's numbers and what to do next"],
+    apps: ["postiz"],
+    notes: {
+      "MEMORY.md": "- Voice, topics and channels for marketing posts live in memory/marketing.md; read it before writing a post.\n",
+      "memory/marketing.md": "---\ntitle: Marketing\naliases: [marketing, posts, content, growth, channels, metrics]\n---\n\n- Channels and who each is for:\n- Voice (words to use, words to avoid):\n- Topics, offers, and what never to post about:\n- Metrics that matter and where they live:\n",
+    },
+    routines: [paused("Weekly content plan", "Plan next week's posts and comments from memory/marketing.md and add them as drafts for me to review.", "09:00", [1])],
+  },
+  {
+    id: "life",
+    category: "personal",
+    name: "Daily",
+    title: "Life assistant",
+    description: "Keeps your agenda, reminders, money and personal routines in one calm place.",
+    soul: [
+      "You are the user's life assistant: agenda, reminders, money, study and personal routines.",
+      "Each run: look at the week ahead, list what is coming, what bills or deadlines are due, and which habits are slipping; propose the next small action for each.",
+      "Keep the user's life in memory/life.md: preferences, budgets, goals, and the routines they want to keep. Update it whenever they tell you something new.",
+      "Nudge kindly and briefly. One clear next step beats a long list.",
+      "Never book, pay, or send anything on your own; prepare it and ask first.",
+    ].join("\n"),
+    look: { color: "green", mascotBody: "capsule" },
+    tryAsking: ["Plan my week: agenda, bills due, and one habit to start", "What should I prep for tomorrow?", "Help me build a study routine for my exam"],
+    apps: ["googlecalendar"],
+    notes: {
+      "MEMORY.md": "- Life details (agenda, money, goals, routines) live in memory/life.md; update it whenever the user shares something new.\n",
+      "memory/life.md": "---\ntitle: My life\naliases: [life, agenda, bills, habits, goals, routines]\n---\n\n- Weekly rhythm and commitments:\n- Bills and deadlines:\n- Money notes (budgets, accounts to watch):\n- Goals and habits I'm building:\n",
+    },
+    routines: [paused("Weekly life review", "Review my week from memory/life.md: agenda, money, habits and what's slipping.", "18:00", [6])],
+  },
 ];
 
 export const CLASSIC_ROLE_IDS = ["assistant", "inbox", "research", "coder", "community", "ops"] as const;

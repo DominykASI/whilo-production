@@ -7,6 +7,7 @@ import { hintSeenPatch } from "@/lib/onboarding";
 import { sendKeyLabel, useSendKey } from "@/lib/send-key";
 import type { LocaleKey } from "@/locales";
 import { api, useStore } from "@/state/store";
+import { OnboardingChecklist } from "./OnboardingChecklist";
 import { Spotlight } from "./Spotlight";
 
 const MASCOT: Record<TourStep["id"], MausState> = {
@@ -176,25 +177,30 @@ export function GuidedTour() {
     return () => document.removeEventListener("click", onClick, true);
   }, [active, step, advance]);
 
-  if (!active || !step) return null;
-  if (window.ogb?.remoteClient?.active === true) return null;
+  // GuidedTour is the one onboarding piece App mounts for the app's whole life; the checklist rides it so it
+  // outlives the welcome flow (which unmounts at completion). It hides itself during the tour and the welcome.
+  if (!active || !step) return <OnboardingChecklist />;
+  if (window.ogb?.remoteClient?.active === true) return <OnboardingChecklist />;
 
   const { current, total } = stepNumber(step);
   const closing = step.id === "tour.done";
   const anchor = fallback === step.id && step.fallbackAnchor ? step.fallbackAnchor : step.anchor;
   return (
-    <Spotlight
-      anchor={anchor}
-      placement={step.placement}
-      mascot={MASCOT[step.id]}
-      progress={closing ? undefined : t("onboarding.tour.progress", { current, total })}
-      primary={{ label: closing ? t("onboarding.tour.finish") : t("onboarding.tour.next"), onClick: closing ? finish : () => advance() }}
-      secondary={closing ? undefined : { label: t("onboarding.tour.skip"), onClick: finish }}
-      onDone={finish}
-    >
-      {copy(step, sendKeyLabel(sendKey))}
-      {failed && <p role="alert" className="mt-2 text-danger">{t("onboarding.tour.error")}</p>}
-    </Spotlight>
+    <>
+      <Spotlight
+        anchor={anchor}
+        placement={step.placement}
+        mascot={MASCOT[step.id]}
+        progress={closing ? undefined : t("onboarding.tour.progress", { current, total })}
+        primary={{ label: closing ? t("onboarding.tour.finish") : t("onboarding.tour.next"), onClick: closing ? finish : () => advance() }}
+        secondary={closing ? undefined : { label: t("onboarding.tour.skip"), onClick: finish }}
+        onDone={finish}
+      >
+        {copy(step, sendKeyLabel(sendKey))}
+        {failed && <p role="alert" className="mt-2 text-danger">{t("onboarding.tour.error")}</p>}
+      </Spotlight>
+      <OnboardingChecklist />
+    </>
   );
 }
 

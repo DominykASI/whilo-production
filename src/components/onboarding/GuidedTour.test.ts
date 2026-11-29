@@ -26,6 +26,7 @@ const store = vi.hoisted(() => ({ state: {} as Record<string, unknown>, api: vi.
 vi.mock("@/state/store", () => ({ api: store.api, useStore: () => ({ state: store.state, dispatch: vi.fn() }) }));
 vi.mock("./Spotlight", () => ({ Spotlight: () => null }));
 import { GuidedTour } from "./GuidedTour";
+import { OnboardingChecklist } from "./OnboardingChecklist";
 import { Spotlight } from "./Spotlight";
 
 function render() {
@@ -49,15 +50,17 @@ beforeEach(() => {
 
 describe("the app tour", () => {
   it("never starts by itself once the welcome is done, now or after a reload, though none of its steps were seen", () => {
-    expect(render()).toBeNull();
+    // GuidedTour also carries the onboarding checklist, which decides its own visibility; the tour itself stays off.
+    expect(render()?.type).toBe(OnboardingChecklist);
     fixture.values = [];
-    expect(render(), "after a reload").toBeNull();
+    expect(render()?.type, "after a reload").toBe(OnboardingChecklist);
   });
 
   it("still starts from Settings' Replay app tour, and not over the welcome", () => {
     store.state = { ...store.state, tourOpen: true };
-    expect(render()?.type).toBe(Spotlight);
+    const tree = render() as { props?: { children?: { type?: unknown }[] } } | null;
+    expect(tree?.props?.children?.[0]?.type).toBe(Spotlight);
     store.state = { ...store.state, welcomeOpen: true };
-    expect(render()).toBeNull();
+    expect(render()?.type).toBe(OnboardingChecklist);
   });
 });

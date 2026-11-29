@@ -8,6 +8,7 @@ import { WhiloWelcome } from "@/components/WhiloWelcome";
 import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
 import { cloudSignInDue, spotlightsQuiet, type WelcomeViewer } from "@/lib/onboarding";
 import { FirstConversationTour } from "@/components/onboarding/FirstConversationTour";
+import { FirstValueCard } from "@/components/onboarding/FirstValueCard";
 import { GuidedTour } from "@/components/onboarding/GuidedTour";
 import { LiveCallHost } from "@/components/LiveCallHost";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
@@ -576,6 +577,7 @@ function Application() {
         <GuidedTour />
         <LiveCallHost />
         <FirstConversationTour quiet={spotlightsQuiet(viewer)} />
+        <FirstValueCard />
       </StoreProvider>
     </DesktopCapabilitiesProvider>
   );

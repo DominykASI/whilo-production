@@ -7,6 +7,9 @@ import { clearWelcomeDraft, readWelcomeDraft, saveWelcomeDraft } from "@/lib/wel
 import { api, useStore } from "@/state/store";
 import { ChiefIntro } from "./ChiefIntro";
 import { MeetScreen } from "./MeetScreen";
+import { readOnboardingSegment, saveOnboardingSegment } from "./segment";
+import { SegmentFork } from "./SegmentFork";
+import { OnboardingChecklist } from "./OnboardingChecklist";
 import { localDesktopPage } from "./WelcomeGate";
 
 const LEAVE_MS = 100;
@@ -68,6 +71,8 @@ export function WelcomeFlow({
   const keepsDraft = !replay && !embedded && !hosted;
   const beats = beatsFor({ hosted });
   const [beat, setBeat] = useState<BeatId>(() => resumeBeat(beats, initialBeat ?? (keepsDraft ? readWelcomeDraft()?.beat : undefined)));
+  // The work/personal fork sits between meeting the app and the Chief, once per first run; a replay goes straight on.
+  const [forkOpen, setForkOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
   const record = useRef(state.config?.onboarding);
@@ -108,7 +113,7 @@ export function WelcomeFlow({
   // animation to its end.
   const toChief = beats.includes("chief") && chiefStepFits(state.bots, maus);
   const leaving = useRef(false);
-  const next = useCallback(() => {
+  const proceed = useCallback(() => {
     if (finishing.current || leaving.current) return;
     if (!toChief) return void finish("completed", null);
     leaving.current = true;
@@ -118,6 +123,19 @@ export function WelcomeFlow({
       setBeat("chief");
     }, LEAVE_MS);
   }, [toChief, finish]);
+  const next = useCallback(() => {
+    if (finishing.current || leaving.current) return;
+    if (forkOpen) {
+      if (!readOnboardingSegment()) saveOnboardingSegment("later");
+      setForkOpen(false);
+      return proceed();
+    }
+    if (beat === "meet" && !replay && !hosted && !embedded) {
+      setForkOpen(true);
+      return;
+    }
+    proceed();
+  }, [forkOpen, beat, replay, hosted, embedded, proceed]);
 
   const chief = beat === "chief";
   useEffect(() => {
@@ -168,9 +186,12 @@ export function WelcomeFlow({
     >
       {chief ? (
         <ChiefIntro replay={replay} onLeave={fadeScrim} onDone={(botId) => void finish("completed", botId)} />
+      ) : forkOpen ? (
+        <SegmentFork onDone={next} onLater={next} />
       ) : (
         <MeetScreen hosted={hosted} onNext={next} />
       )}
+      <OnboardingChecklist duringOnboarding />
     </div>
   );
 }

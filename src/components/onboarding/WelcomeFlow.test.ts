@@ -50,6 +50,10 @@ const text = () => host.textContent ?? "";
 const button = (label: string) => [...host.querySelectorAll("button")].find((node) => node.textContent === label);
 const press = async (label: string) => { await act(async () => { button(label)!.click(); }); };
 const tick = async (ms: number) => { await act(async () => { vi.advanceTimersByTime(ms); }); };
+/** The work/personal fork sits between the first screen and the Chief on a first run; "Decide later" is its skip. */
+const passFork = async () => {
+  if (button("Decide later")) await press("Decide later");
+};
 const key = async (name: string) => {
   const screen = host.querySelector<HTMLElement>("[data-welcome]")!;
   await act(async () => { screen.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })); });
@@ -57,9 +61,10 @@ const key = async (name: string) => {
 const show = async (extra: Record<string, unknown> = {}) => {
   await act(async () => { root.render([createElement(Watch, { key: "w" }), createElement(WelcomeFlow, { key: "f", onDone: f.onDone, ...extra })]); });
 };
-/** Next, the first screen's 100 ms fade, and the Chief dialog's input guard. */
+/** Next, the work/personal fork's skip, the first screen's 100 ms fade, and the Chief dialog's input guard. */
 const toChief = async (label = "Next") => {
   await press(label);
+  await passFork();
   await tick(100);
   await tick(CHIEF_GUARD_MS);
 };
@@ -107,6 +112,8 @@ describe("a new install's first run", () => {
 
     await press("Next");
     expect(host.querySelector("[data-welcome]")?.getAttribute("data-welcome"), "the first screen fades out first").toBe("meet");
+    expect(text()).toContain("What will you mainly use");
+    await press("Decide later");
     await tick(100);
     expect(host.querySelector("[role=dialog]")?.textContent).toContain("Introducing your Chief of Staff");
     expect(host.querySelector("[data-welcome]")!.className).toContain("ui-scrim");
@@ -142,6 +149,7 @@ describe("the Chief step", () => {
   const finishesAtNext = async () => {
     await show();
     await press("Next");
+    await passFork();
     await tick(100);
     expect(text()).not.toContain("Introducing your Chief of Staff");
     expect(f.onDone).toHaveBeenCalledExactlyOnceWith(null);
@@ -161,6 +169,31 @@ describe("the Chief step", () => {
   it("is skipped where there is no Whilo", async () => {
     f.state = { ...f.state, bots: [] };
     await finishesAtNext();
+  });
+});
+
+describe("the work/personal fork", () => {
+  it("asks once between meeting the app and the Chief, remembers the answer and offers that segment's pets", async () => {
+    await show();
+    await press("Next");
+    expect(host.querySelector("[data-fork-segment='work']")).not.toBeNull();
+    expect(host.querySelector("[data-fork-segment='personal']")).not.toBeNull();
+    await act(async () => { host.querySelector<HTMLElement>("[data-fork-segment='work']")!.click(); });
+    expect(localStorage.getItem("whilo-onboarding-segment")).toBe("work");
+    expect(text()).toContain("Meet your first pet");
+    await press("Continue");
+    await tick(100);
+    await tick(CHIEF_GUARD_MS);
+    expect(text()).toContain("Introducing your Chief of Staff");
+  });
+
+  it("skips with Decide later and records that too", async () => {
+    await show();
+    await press("Next");
+    await press("Decide later");
+    expect(localStorage.getItem("whilo-onboarding-segment")).toBe("later");
+    await tick(100);
+    expect(text()).toContain("Introducing your Chief of Staff");
   });
 });
 
@@ -248,6 +281,7 @@ describe("with no AI working yet", () => {
     expect(text()).toContain("Meet Whilo");
     await act(async () => { host.querySelector("[data-connect-ai]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     await key("Escape");
+    await passFork();
     await tick(100);
     expect(text()).toContain("Introducing your Chief of Staff");
   });
