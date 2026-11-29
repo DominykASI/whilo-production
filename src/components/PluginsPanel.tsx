@@ -33,6 +33,7 @@ import { HOSTED_MCP_APPS, type HostedApp, type HostedConnections } from "@/lib/h
 import { HighLevelCard } from "./HighLevelCard";
 import { EmailCard } from "./EmailCard";
 import { PostizCard } from "./PostizCard";
+import { GrowthPublishPanel } from "./GrowthPublishPanel";
 import { POSTIZ_CATALOG_CARD, POSTIZ_SEARCH } from "@/lib/postiz";
 import { X_CARD_SEARCH, XCard } from "./XCard";
 import { mergeCompleteConnectorStatus, mergeCurrentConnectorStatus, onlyLatestConnectorResponses } from "@/lib/connector-status-merge";
@@ -739,6 +740,9 @@ export function PluginsPanel() {
                 <div data-native-card="postiz" className={postizHere ? "contents" : "hidden"}><PostizCard refreshKey={cardsRefresh} onConnection={setPostizConnected} /></div>
                 {allShown.map((card) => renderTile(card))}
               </AppsSection>
+              {postizConnected === true && postizHere ? (
+                <section className="mt-8" data-growth-panel><GrowthPublishPanel /></section>
+              ) : null}
             </div>
           )}
 
