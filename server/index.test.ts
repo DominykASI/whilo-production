@@ -8139,7 +8139,7 @@ describe("harness HTTP API", () => {
       const none = await fetch(`${BASE}/api/computers/usage`);
       expect(none.status).toBe(200);
       expect(none.headers.get("cache-control")).toBe("private, no-store");
-      expect(await none.json()).toEqual({ cloudComputers: 0, teamComputers: teams });
+      expect(await none.json()).toEqual({ cloudComputers: 0, teamComputers: teams, cloudQuota: expect.anything() });
 
       expect((await api("PUT", "/api/config", { box: { token: "box_route" } })).status).toBe(200);
       botId = (await api("POST", "/api/bots")).body.bot.id;
@@ -8151,7 +8151,7 @@ describe("harness HTTP API", () => {
       const counted = await fetch(`${BASE}/api/computers/usage`);
       expect(counted.status).toBe(200);
       expect(counted.headers.get("cache-control")).toBe("private, no-store");
-      expect(await counted.json()).toEqual({ cloudComputers: 1, teamComputers: teams });
+      expect(await counted.json()).toEqual({ cloudComputers: 1, teamComputers: teams, cloudQuota: expect.anything() });
       expect(boatRouteCalls).toEqual([{ method: "GET", path: "/sandboxes?limit=200" }]);
     } finally {
       managedBoatRows = [];
@@ -8485,10 +8485,10 @@ describe("harness HTTP API", () => {
       await expect.poll(() => boatSlowRequestCount).toBeGreaterThan(beforeSlow);
       const lifecycle = await api("POST", `/api/bots/${bot.id}/computer/provision`, {});
       expect(lifecycle.status).toBe(409);
-      expect(lifecycle.body.error).toMatch(/Boat account settings are being updated/i);
+      expect(lifecycle.body.error).toMatch(/Cloud computer account settings are being updated/i);
       const turn = await api("POST", `/api/bots/${bot.id}/messages`, { text: "do not cross the account change" });
       expect(turn.status).toBe(409);
-      expect(turn.body.error).toMatch(/Boat account settings are being updated/i);
+      expect(turn.body.error).toMatch(/Cloud computer account settings are being updated/i);
       expect((await api("DELETE", `/api/bots/${bot.id}`)).status).toBe(409);
       release();
       expect((await changing).status).toBe(200);
@@ -11139,7 +11139,7 @@ describe("harness HTTP API", () => {
       });
       expect(unavailableCloud.status).toBe(409);
       expect(await unavailableCloud.json()).toMatchObject({
-        error: expect.stringMatching(/^Bots here can get their own cloud desktops from Boat, a paid service\. Connect your Boat account in Settings → API keys\./),
+        error: expect.stringMatching(/^Bots here can get their own cloud desktops from a paid cloud computer service\. Connect your cloud computer account in Settings → API keys\./),
       });
 
       const proposed = await fetch(`${BASE}/api/internal/trigger-requests`, {

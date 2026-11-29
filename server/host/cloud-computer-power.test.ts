@@ -53,6 +53,7 @@ describe("cloud computer power", () => {
   /** Which cloud computer each bot's routine turns use; a bot left out uses none. */
   let computers: Map<string, string>;
   let power: ReturnType<typeof createCloudComputerPower>;
+  let powerDeps: Parameters<typeof createCloudComputerPower>[0];
 
   const sleeps = () => fake.sleepBoat.mock.calls.map(([, owner]) => owner as string);
 
@@ -74,7 +75,7 @@ describe("cloud computer power", () => {
     broadcasts = [];
     routines = [];
     computers = new Map();
-    power = createCloudComputerPower({
+    powerDeps = {
       cfg: { box: { token: "box_test" } },
       busy: owner => busy.has(owner),
       claim: owner => {
@@ -87,7 +88,8 @@ describe("cloud computer power", () => {
       routineComputer: routine => computers.get(routine.botId) ?? null,
       broadcast: payload => broadcasts.push(payload),
       log: line => logs.push(line),
-    });
+    };
+    power = createCloudComputerPower(powerDeps);
   });
 
   afterEach(() => {
@@ -522,6 +524,77 @@ describe("cloud computer power", () => {
       for (const owner of ["paused", "unscheduled", "elsewhere"]) power.used(owner);
       await vi.advanceTimersByTimeAsync(10 * MINUTE);
       expect(sleeps().sort()).toEqual(["elsewhere", "paused", "unscheduled"]);
+    });
+  });
+
+  describe("the plan's cloud-computer quota", () => {
+    const metered = (quota: NonNullable<Parameters<typeof createCloudComputerPower>[0]["quota"]>) => {
+      power.close();
+      power = createCloudComputerPower({ ...powerDeps, quota });
+    };
+
+    it("reports each awake stretch's minutes when the computer goes to sleep, and again on close", async () => {
+      const added: number[] = [];
+      metered({ addMinutes: minutes => added.push(minutes), refusal: () => null });
+      fake.states.set("bot-a", "ready");
+      fake.states.set("bot-b", "ready");
+      power.used("bot-a");
+      await vi.advanceTimersByTimeAsync(10 * MINUTE);
+      expect(sleeps()).toEqual(["bot-a"]);
+      expect(added).toEqual([10]);
+
+      power.used("bot-b");
+      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+      power.close();
+      expect(added[1]).toBe(5);
+    });
+
+    it("does not count a stretch that never opened a window, and recounts nothing twice", async () => {
+      const added: number[] = [];
+      metered({ addMinutes: minutes => added.push(minutes), refusal: () => null });
+      fake.states.set("bot-a", "ready");
+      power.renew("bot-a");
+      await vi.advanceTimersByTimeAsync(30 * MINUTE);
+      expect(added).toEqual([]);
+      power.used("bot-a");
+      await vi.advanceTimersByTimeAsync(10 * MINUTE);
+      power.close();
+      expect(added).toEqual([10]);
+    });
+
+    it("refuses a start over the plan's ceiling before any wake, leaving nothing timed", async () => {
+      metered({
+        addMinutes: () => {},
+        refusal: () => ({ error: "This Cloud's plan includes 20 cloud desktop hours a month and this month's are used up. Upgrade your plan to keep using cloud computers.", code: "cloud_quota" as const }),
+      });
+      fake.states.set("bot-a", "archived");
+      await expect(power.start(bot("bot-a"), turn("t1"))).rejects.toMatchObject({ status: 409, code: "cloud_quota" });
+      expect(fake.findBoat).not.toHaveBeenCalled();
+      expect(fake.readyBoat).not.toHaveBeenCalled();
+      expect(fake.provisionBoat).not.toHaveBeenCalled();
+      expect(broadcasts).toEqual([]);
+      expect(power.awakeOwners()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect(sleeps()).toEqual([]);
+    });
+
+    it("the awake owners are the computers the concurrent ceiling counts", async () => {
+      fake.states.set("bot-a", "ready");
+      fake.states.set("bot-b", "ready");
+      const seen: number[] = [];
+      metered({
+        addMinutes: () => {},
+        refusal: awake => { seen.push(awake); return awake >= 2 ? { error: "two at once", code: "cloud_quota" as const } : null; },
+      });
+      power.used("bot-a");
+      expect(power.awakeOwners()).toEqual(["bot-a"]);
+      await power.start(bot("bot-b"), turn("t1"));
+      // bot-a already holds one window; bot-b's start sees both counted once its own window opens — but the check
+      // runs before that, with only bot-a awake.
+      expect(seen).toEqual([1]);
+      power.released(turn("t1"));
+      await vi.advanceTimersByTimeAsync(10 * MINUTE);
+      expect(sleeps().sort()).toEqual(["bot-a", "bot-b"]);
     });
   });
 });

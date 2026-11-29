@@ -79,6 +79,11 @@ export interface ComputerRouteDeps {
   claimManagedVpsMutation(containerName: string): () => void;
   /** A cloud computer was just woken, created or opened: its idle window starts again. */
   cloudComputerUsed(owner: string): void;
+  /** The workspace's cloud-computer plan gate (server/cloud-quota.ts): why one more may not start, or null when the
+   * plan allows it or this install is not metered. `owner` null for a computer that does not exist yet. */
+  cloudComputerRefusal?(owner: string | null): { error: string; code?: string } | null;
+  /** This month's counted cloud-computer minutes against the plan's ceiling, for the usage read; null when unmetered. */
+  cloudComputerQuotaStatus?(): unknown;
 }
 
 export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
@@ -90,7 +95,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
     teamComputersPayload, teamComputerInUse, managedBoatOwners, providerTransitionMessage, botHasActiveTurn,
     botComputerControlKey, botComputerControlSnapshot, computerPreviewBot, computerPreviewSurface,
     claimTeamComputerLifecycle, claimBotComputerLifecycle, claimBoatInventoryRequest, claimManagedBoatMutation,
-    claimManagedVpsMutation, cloudComputerUsed,
+    claimManagedVpsMutation, cloudComputerUsed, cloudComputerRefusal,
   } = deps;
   const usage = createComputerUsageRoutes(deps);
   const frames = createComputerFramesRoutes(deps);
@@ -162,7 +167,9 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
       if (method === "POST" && !computerId) {
         const parsed = teamComputerCreate.safeParse(body);
         if (!parsed.success) return json(res, 400, { error: "Provide requestId (UUID), a name, and acknowledgeCost: true to create a paid cloud computer" });
-        if (!boat.boatConfigured(cfg)) return json(res, 409, { error: "Configure Boat in Settings before creating a cloud computer" });
+        if (!boat.boatConfigured(cfg)) return json(res, 409, { error: "Connect a cloud computer account in Settings before creating a cloud computer" });
+        const createRefusal = cloudComputerRefusal?.(null);
+        if (createRefusal) return json(res, 409, createRefusal);
         const computer = teamComputers.create(parsed.data.name, parsed.data.requestId);
         const release = claimTeamComputerLifecycle(computer);
         try {
@@ -181,9 +188,15 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
           const key = teamComputerOwner(found.id);
           if (boatLifecycleBusyBots.has(key)) return json(res, 409, { error: "Wait for this computer's action to finish" });
           if (!computerControl.snapshot(key).held) return json(res, 409, { error: "Take control before opening this shared desktop" });
+          const joinRefusal = cloudComputerRefusal?.(key);
+          if (joinRefusal) return json(res, 409, joinRefusal);
           const release = claimBotComputerLifecycle(key, true);
           try { return json(res, 200, await boat.joinReadyBoat(cfg, key)); }
           finally { release(); cloudComputerUsed(key); }
+        }
+        if (action === "provision" || action === "join") {
+          const actionRefusal = cloudComputerRefusal?.(teamComputerOwner(found.id));
+          if (actionRefusal) return json(res, 409, actionRefusal);
         }
         const release = claimTeamComputerLifecycle(found);
         try {
@@ -242,7 +255,7 @@ export function createComputerRoutes(deps: ComputerRouteDeps): RouteHandler {
       }
       if (isDaytona) {
         if (daytonaInventory.configured && !daytonaInventory.available) {
-          return json(res, 503, { error: daytonaInventory.problem ?? "Daytona computer inventory is unavailable" });
+          return json(res, 503, { error: daytonaInventory.problem ?? "Cloud computer inventory is unavailable" });
         }
         if (m[2] === "sleep") {
           return json(res, 200, await daytona.sleepManagedDaytona(cfg, owners, m[1]));

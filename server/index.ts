@@ -458,7 +458,7 @@ import { loginSite } from "../shared/logins.ts";
 import { browserRestartRefusal } from "./browser-live.ts";
 import { browserEngineStatus } from "./browser-engine.ts";
 import { chromeLauncher } from "./browser/chrome/launcher.ts";
-import { botThreadLimitText, botThreadsHost, maxConcurrentBotThreads, maxConcurrentChildThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserHost } from "./host/browser.ts"; import { createCloudPlanTier } from "./host/cloud-plan-tier.ts";
+import { botThreadLimitText, botThreadsHost, maxConcurrentBotThreads, maxConcurrentChildThreads } from "./bot-thread-limits.ts"; import { createBrowserSeats } from "./host/browser-seats.ts"; import { createBrowserHost } from "./host/browser.ts"; import { createCloudPlanTier } from "./host/cloud-plan-tier.ts"; import { CLOUD_QUOTA_CODE, createCloudQuota } from "./cloud-quota.ts";
 import { createScreenFrameSource, rememberTurnFrame, type ScreenCapture } from "./screen-frame-source.ts";
 import { screenFrameHash, screenSurfaceForTool, screenTouchingTool, settledFrameIsNews } from "./screen-frame-gate.ts";
 import { asSchedule, RoutineRequestService } from "./routine-requests.ts"; import { ownerSpokeOnly } from "./cloud-routine-level.ts"; import { routineRunCard, routineRunFallbackText } from "./routine-run-card.ts";
@@ -2883,7 +2883,7 @@ const phones = createPhones({
   mint: (botId, turn) => mintInternalCapability({ botId, ...turn, kind: "device", depth: 0, skillAuthoring: false, createdBots: 0, openedThreads: 0 }),
   active: (turn) => internalCapabilityIsActive(turn as InternalCapability),
 });
-const cloudPlanTier = createCloudPlanTier({ dataDir: DATA_DIR, cloudHome: Boolean(CLOUD_HOME), changed: () => broadcast({ kind: "config", ...configStatus() }) }); const botLimit = createBotLimit({ starter: () => cloudPlanTier.starter(), bots: () => store.bots }); let cloudPower: CloudPower | null = null; // The sleep handshake of a plan that sleeps (server/cloud-power.ts), made just before the server listens.
+const cloudPlanTier = createCloudPlanTier({ dataDir: DATA_DIR, cloudHome: Boolean(CLOUD_HOME), changed: () => broadcast({ kind: "config", ...configStatus() }) }); const botLimit = createBotLimit({ starter: () => cloudPlanTier.starter(), bots: () => store.bots }); const cloudComputerQuota = createCloudQuota({ dataDir: DATA_DIR, cloudHome: Boolean(CLOUD_HOME), tier: () => cloudPlanTier.tier() }); let cloudPower: CloudPower | null = null; // The sleep handshake of a plan that sleeps (server/cloud-power.ts), made just before the server listens.
 const { cloudHealth, cloudSigned } = createCloudSignedHost({ cloudHome: CLOUD_HOME, sessions, power: () => cloudPower, box: () => botBox.report(), teamAdmin: teamAdminHost(), policyChanged: nudgeCloudTeamPolicy, plan: (cancelled) => routineHolds?.plan(cancelled), planTier: (tier) => cloudPlanTier.set(tier), memberLeft: (email) => leaveTeam ? leaveTeam(email).then((result) => { botApi.manager.revokeMintedBy(personKey({ id: "", email })); teamOwners.left(email); teamMessages.inbox.forget(personKey({ id: "", email })); forgetSetupPresser(store, personKey({ id: "", email })); devsReports.forget(personKey({ id: "", email })); return result; }) : Promise.reject(new Error("not a team")), health: { store, bus, dataDir: DATA_DIR, eventsDir: EVENTS_DIR, version: serverVersion(), image: process.env.WHILO_CLOUD_IMAGE,
   engines: () => registry.instances().map((instance) => ({ instanceId: instance.instanceId, driverKind: instance.driverKind, snapshot: registry.knownSnapshot(instance.instanceId) })),
   connectors: () => emailHost.health(highlevelHost.health(composio.configured(cfg) ? composio.connectedServices(cfg) : null)),
@@ -5814,7 +5814,7 @@ const localVmIdleMs = () => localVmIdleTimeoutMinutes(cfg) * 60_000;
 const LOCAL_VM_DESKTOP_WAIT_MS = 90_000;
 const localVmIdles = new Map<string, ComputerIdleTimer>();
 const cloudComputerPower = createCloudComputerPower({
-  cfg, owners: managedBoatOwners, broadcast, log: line => console.warn(line), routines: () => routines?.listRoutines() ?? [],
+  cfg, owners: managedBoatOwners, broadcast, log: line => console.warn(line), routines: () => routines?.listRoutines() ?? [], quota: cloudComputerQuota,
   routineComputer: routine => { const bot = store.bot(routine.botId); const provider = bot && turnProvider(bot, routine.runOn); return bot && (provider === "box" || provider === "daytona") ? botComputerControlKey(bot) : null; },
   busy: owner => computerProviderConfigTransitions.has("box") || computerProviderConfigTransitions.has("daytona") || boatLifecycleBusyBots.has(owner) || managedBoatOwners().some(entry => entry.botId === owner && entry.inUse),
   claim: owner => { const team = teamComputers.list().find(entry => teamComputerOwner(entry.id) === owner); return team ? claimTeamComputerLifecycle(team) : claimBotComputerLifecycle(owner); },
@@ -5934,6 +5934,8 @@ async function teamComputersPayload(): Promise<TeamComputersPayload> {
 async function attachTeamBoat(computer: TeamComputerRecord, owner: TurnOwner, onSeated: () => void) {
   const ownerId = teamComputerOwner(computer.id);
   if (boatLifecycleBusyBots.has(ownerId)) throw new Error("The team computer is being changed; wait for it to finish");
+  const quotaRefusal = cloudComputerQuota.refusal(cloudComputerPower.awakeOwners().length, cloudComputerPower.awakeOwners().includes(ownerId));
+  if (quotaRefusal) throw Object.assign(new Error(quotaRefusal.error), { status: 409, code: quotaRefusal.code });
   await bindTurnComputer(owner, `computer:box-bot:${ownerId}`, true);
   onSeated();
   let machine = await boat.findBoat(cfg, ownerId);
@@ -5953,7 +5955,7 @@ async function attachTeamBoat(computer: TeamComputerRecord, owner: TurnOwner, on
 /** The turn runs from the start; only its first screen call takes the team's computer. */
 function mountTeamBoat(computer: TeamComputerRecord, botId: string, owner: TurnOwner, canMount: boolean, opts: { onClaimed: (capture: () => Promise<{ png: string; format: string }>) => void; onRejected: (failure: string, error?: unknown) => void }): NonNullable<SendTurnInput["integrations"]>["localComputer"] {
   if (!canMount) throw new Error("This model cannot use the team's cloud computer; choose a model provider with computer tools or an explicit bot destination");
-  if (!boat.boatConfigured(cfg)) throw new Error("The team's Boat account is not configured; reconnect it in Settings");
+  if (!boat.boatConfigured(cfg)) throw new Error("The team's cloud computer account is not configured; reconnect it in Settings");
   teamComputerTurns.set(owner.threadId, { owner, computerId: computer.id, botId });
   const slot: AutoVmClaimSlot = { owner, lazy: true, startsComputer: true, label: "the team's cloud computer", onRejected: opts.onRejected, claim: async () => {
     const attached = await attachTeamBoat(computer, owner, () => { slot.pendingReason = CLOUD_COMPUTER_STARTING; });
@@ -6114,11 +6116,9 @@ function botHasActiveTurn(botId: string): boolean {
 }
 
 function providerTransitionMessage(provider: RemoteComputerProvider): string {
-  return provider === "box"
-    ? "Boat account settings are being updated — wait for them to finish"
-    : provider === "daytona"
-      ? "Daytona account settings are being updated — wait for them to finish"
-      : "VPS connection settings are being updated — wait for them to finish";
+  return provider === "vps"
+    ? "VPS connection settings are being updated — wait for them to finish"
+    : "Cloud computer account settings are being updated — wait for them to finish";
 }
 
 function providerOperationConflict(provider: RemoteComputerProvider): string | null {
@@ -6126,20 +6126,20 @@ function providerOperationConflict(provider: RemoteComputerProvider): string | n
     return "stop the active VPS turn before changing the SSH config alias";
   }
   if (managedBoatOwners().some((owner) => owner.inUse)) {
-    return `stop active bot work and computer control before changing ${provider === "box" ? "the Boat account" : provider === "daytona" ? "the Daytona account" : "the VPS connection"}`;
+    return `stop active bot work and computer control before changing ${provider === "vps" ? "the VPS connection" : "the cloud computer account"}`;
   }
   if (boatLifecycleBusyBots.size > 0 || computerPreviews.size > 0) {
     return "wait for cloud computer actions to finish before changing provider settings";
   }
   if (provider === "box") {
     if (boatInventoryRequestsBusyIds.size > 0 || orphanBoatLifecycleBusyIds.size > 0) {
-      return "wait for cloud computer actions to finish before changing the Boat account";
+      return "wait for cloud computer actions to finish before changing the cloud computer account";
     }
     const deletingBoatIds = new Set(boatDeletionSnapshot().map((entry) => entry.boxId));
     if (boatCreateRecoverySnapshot().some(
       (entry) => !entry.resolved && (!entry.boxId || !deletingBoatIds.has(entry.boxId)),
     )) {
-      return "finish reconciling pending cloud computer creation before changing the Boat account";
+      return "finish reconciling pending cloud computer creation before changing the cloud computer account";
     }
   } else if (provider === "vps" ? vps.vpsLifecycleBusy() : false) {
     return "wait for VPS computer actions to finish before changing the SSH config alias";
@@ -9233,7 +9233,7 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
       const botBoatDeletions = boatDeletionSnapshot().filter((entry) => entry.ownerBotId === bot.id);
       if (botBoatRecovery.some((entry) => !entry.resolved)) {
         return deletionResponse( 409, {
-          error: "finish reconciling this bot's pending cloud computer creation before deleting it — check boat.dev, then retry Boat setup",
+          error: "finish reconciling this bot's pending cloud computer creation before deleting it — check the cloud computer account, then retry setup",
         });
       }
       // Claim the bot, its channels and its computer lifecycle before the first await, so a save cannot begin halfway through teardown.
@@ -9281,7 +9281,7 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
 
         if ((botBoatRecovery.length > 0 || botBoatDeletions.length > 0) && !boat.boatConfigured(cfg)) {
           return deletionResponse(409, {
-            error: "Reconnect the Boat account that owns this bot's remembered cloud computer, then retry deletion",
+            error: "Reconnect the cloud computer account that owns this bot's remembered cloud computer, then retry deletion",
           });
         }
         const cloudInventory = await boat.listManagedBoats(cfg, managedBoatOwners());
@@ -9295,7 +9295,7 @@ async function deleteBotWithLifecycle(botId: string, revalidate: () => void = ()
         const daytonaInventory = await daytona.listManagedDaytonas(cfg, managedBoatOwners());
         if (daytonaInventory.configured && !daytonaInventory.available) {
           return deletionResponse(503, {
-            error: `${daytonaInventory.problem ?? "daytona computer inventory is unavailable"}. The bot was kept so its computer can be retried safely`,
+            error: `${daytonaInventory.problem ?? "cloud computer inventory is unavailable"}. The bot was kept so its computer can be retried safely`,
           });
         }
         const ownedDaytonaComputers = daytonaInventory.instances.filter((instance) => instance.ownerBotId === bot.id);
@@ -12703,6 +12703,8 @@ ROUTES.push(createComputerRoutes({
   managedBoatOwners, providerTransitionMessage, botHasActiveTurn, botComputerControlKey, botComputerControlSnapshot,
   computerPreviewBot, computerPreviewSurface, claimTeamComputerLifecycle, claimBotComputerLifecycle,
   claimBoatInventoryRequest, claimManagedBoatMutation, claimManagedVpsMutation, cloudComputerUsed: owner => cloudComputerPower.used(owner),
+  cloudComputerRefusal: owner => { const awake = cloudComputerPower.awakeOwners(); return cloudComputerQuota.refusal(awake.length, owner !== null && awake.includes(owner)); },
+  cloudComputerQuotaStatus: () => cloudComputerQuota.status(cloudComputerPower.awakeOwners().length),
 }));
 ROUTES.push(createStatusRoutes({
   store, cfg,
@@ -15607,6 +15609,10 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
         if (m[2] === "provision" || m[2] === "remove") return json(res, 409, { error: "Manage this shared computer from the Team map" });
         if (m[2] === "exec") return json(res, 409, { error: "Use the bot's scoped computer tools for this shared desktop" });
         if (m[2] === "join" && !computerControl.snapshot(key).held) return json(res, 409, { error: "Take control before opening this shared desktop" });
+        if (m[2] === "join") {
+          const over = cloudComputerQuota.refusal(cloudComputerPower.awakeOwners().length, cloudComputerPower.awakeOwners().includes(key));
+          if (over) return json(res, 409, { error: over.error, code: over.code });
+        }
         if (m[2] === "screenshot") {
           res.setHeader("cache-control", "private, no-store");
           try { return json(res, 200, await computerPreviews.capture(key, () => boat.screenshotBoat(cfg, key))); }
@@ -15675,6 +15681,10 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
             error: "Choose Cloud computer before changing or opening this cloud computer. Auto only checks existing computer state.",
           });
         }
+        if (m[2] === "provision" || m[2] === "join") {
+          const over = cloudComputerQuota.refusal(cloudComputerPower.awakeOwners().length, cloudComputerPower.awakeOwners().includes(botId));
+          if (over) return json(res, 409, { error: over.error, code: over.code });
+        }
         if (m[2] === "remove") {
           return json(res, 409, { error: "a cloud computer has no container to remove — put it to sleep instead" });
         }
@@ -15721,6 +15731,10 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
           error: "Choose Cloud computer before changing or opening this cloud computer. Auto only checks existing computer state.",
         });
       }
+      if (m[2] === "provision" || m[2] === "join") {
+        const over = cloudComputerQuota.refusal(cloudComputerPower.awakeOwners().length, cloudComputerPower.awakeOwners().includes(botId));
+        if (over) return json(res, 409, { error: over.error, code: over.code });
+      }
       if (m[2] === "remove") {
         return json(res, 409, { error: "a cloud computer has no container to remove — put it to sleep instead" });
       }
@@ -15751,7 +15765,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
   } catch (e) {
     const status = (e as any)?.status ?? 500;
     const candidateCode = (e as { code?: unknown })?.code;
-    const code = typeof candidateCode === "string" && ["guarded_busy", "guarded_branch", "guarded_permissions", "guarded_request_changed", "guarded_request_untracked", "outside_workspace", "no_ai", BOT_LIMIT_CODE].includes(candidateCode)
+    const code = typeof candidateCode === "string" && ["guarded_busy", "guarded_branch", "guarded_permissions", "guarded_request_changed", "guarded_request_untracked", "outside_workspace", "no_ai", BOT_LIMIT_CODE, CLOUD_QUOTA_CODE].includes(candidateCode)
       ? candidateCode : undefined;
     return json(res, status, { error: e instanceof Error ? e.message : String(e), ...(code ? { code } : {}), ...userErrorFields(e) });
   } finally {

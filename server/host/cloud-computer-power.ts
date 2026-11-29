@@ -13,6 +13,7 @@ import { redactSecretsInText } from "../redact.ts";
 import type { Routine } from "../routines.ts";
 import type { BotRecord } from "../store.ts";
 import type { TurnOwner } from "../turn-resources.ts";
+import type { CloudQuota } from "../cloud-quota.ts";
 
 export const CLOUD_COMPUTER_IDLE_MS = Math.max(1_000, Number(process.env.WHILO_CLOUD_COMPUTER_IDLE_MS) || 10 * 60_000);
 /** A computer stays on while a routine that uses it is due this soon. Longer than the idle window, so a routine every 30
@@ -42,6 +43,10 @@ export interface CloudComputerPowerDeps {
   routineComputer(routine: ScheduledRoutine): string | null;
   broadcast(payload: Record<string, unknown>): void;
   log(line: string): void;
+  /** The workspace's cloud-computer plan quota (server/cloud-quota.ts): awake minutes are reported through it, and a
+   * start over the plan's ceiling is refused. Absent on installs that are not metered (a desktop's own keys). */
+  quota?: Pick<CloudQuota, "addMinutes" | "refusal">;
+  now?: () => number;
 }
 
 interface CloudProvider {
@@ -59,7 +64,10 @@ interface CloudProvider {
 
 export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
   const { cfg, broadcast } = deps;
+  const now = deps.now ?? Date.now;
   const timers = new Map<string, ComputerIdleTimer>();
+  /** When each owner's current awake stretch began; the stretch ends in `forget`, which reports its minutes. */
+  const awakeSince = new Map<string, number>();
   const turnOwners = new Map<string, { generation: string; owner: string }>();
   /** A start can outlive the turn that asked for it; stopping a computer mid-create would make provisionBoat delete it. */
   const starting = new Map<string, number>();
@@ -72,6 +80,11 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
   const busy = (owner: string) => (starting.get(owner) ?? 0) > 0 || deps.busy(owner) || routineDueSoon(owner);
 
   function forget(owner: string): void {
+    const since = awakeSince.get(owner);
+    if (since !== undefined) {
+      awakeSince.delete(owner);
+      deps.quota?.addMinutes(Math.max(0, now() - since) / 60_000);
+    }
     timers.get(owner)?.cancel();
     timers.delete(owner);
   }
@@ -152,6 +165,7 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
     if (closed) return;
     const provider = providers[backendOfOwner(owner)];
     if (!provider.configured()) return;
+    if (!awakeSince.has(owner)) awakeSince.set(owner, now());
     let timer = timers.get(owner);
     if (!timer) {
       timer = new ComputerIdleTimer(CLOUD_COMPUTER_IDLE_MS, () => busy(owner), () => sleepIfIdle(owner), (error, retryInMs) => {
@@ -179,6 +193,9 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
   /** `existingOnly`: wake or attach the bot's computer, but never create one (null when it has none). Every wait inside
    * fits `budgetMs`. */
   async function start(bot: BotRecord, turn: TurnOwner, opts: { existingOnly?: boolean; budgetMs?: number } = {}) {
+    // The plan's cloud-computer ceiling is checked before the wake, so a refused start never opens an idle window.
+    const over = deps.quota?.refusal(timers.size, timers.has(bot.id));
+    if (over) throw Object.assign(new Error(over.error), { status: 409, code: over.code });
     attached(turn, bot.id);
     starting.set(bot.id, (starting.get(bot.id) ?? 0) + 1);
     try {
@@ -254,6 +271,8 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
     /** A computer is on (its idle window runs here) or starting: a Cloud home on a plan that sleeps stays awake for it,
      * since its idle timer lives in this process. */
     awake: () => timers.size > 0 || starting.size > 0,
+    /** The owners with an idle window open now — the computers the plan's concurrent ceiling counts. */
+    awakeOwners: () => [...timers.keys()],
     /** For activity that only matters to a computer already on, such as a person handing back control. */
     renew: (owner: string) => timers.get(owner)?.touch(),
     armRunning,
@@ -262,6 +281,8 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
       if (listingRetry) clearTimeout(listingRetry);
       for (const timer of timers.values()) timer.cancel();
       timers.clear();
+      for (const [owner, since] of awakeSince) deps.quota?.addMinutes(Math.max(0, now() - since) / 60_000);
+      awakeSince.clear();
     },
   };
 }
