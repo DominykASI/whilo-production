@@ -169,7 +169,10 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 }
 
 export function requestOrigin(req: IncomingMessage): string | null {
-  const host = headerValue(req.headers.host)?.trim();
+  // Behind a proxy that routes by its own hostname (a tunnel origin), Host is the
+  // upstream name while X-Forwarded-Host carries the public one the browser used.
+  const host = headerValue(req.headers["x-forwarded-host"])?.split(",")[0]?.trim()
+    || headerValue(req.headers.host)?.trim();
   if (!host) return null;
   const forwarded = headerValue(req.headers["x-forwarded-proto"])?.split(",")[0]?.trim().toLowerCase();
   const proto = forwarded === "https" || forwarded === "http" ? forwarded : "http";

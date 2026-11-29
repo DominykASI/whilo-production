@@ -41,7 +41,9 @@ export default {
     // hostname keeps cookie-authenticated browser requests same-origin and makes
     // proxied requests session-gated instead of loopback-trusted.
     const publicHost = url.host;
-    headers.set("host", publicHost);
+    // UPSTREAM_HOST_HEADER overrides Host when the upstream routes by its own
+    // hostname (e.g. a named tunnel); the app then reads X-Forwarded-Host instead.
+    headers.set("host", env.UPSTREAM_HOST_HEADER || publicHost);
     headers.set("x-forwarded-proto", "https");
     headers.set("x-forwarded-host", publicHost);
     const clientIp = request.headers.get("cf-connecting-ip");
