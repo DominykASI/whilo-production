@@ -1,6 +1,6 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Undo2, Zap } from "lucide-react";
+import { CalendarClock, Undo2, Zap } from "lucide-react";
 
 import { automationFor, automationSentence, automationStatus, capital, cardAutomation, firstRunLine, lastWhen, nextWhen, runLine } from "@/lib/automations";
 import { cn } from "@/lib/cn";
@@ -9,6 +9,8 @@ import { saveWebhookCredential, webhookCredentialStore } from "@/lib/webhook-cre
 import { api, ApiError, useStore, type OptionCardData } from "@/state/store";
 import { appWaitingLine } from "@/lib/app-automations";
 import { useAppTriggers } from "@/lib/app-triggers";
+import type { RoutineScheduleInput } from "@/lib/routines";
+import { ChatScheduleEditor, type ChatScheduleStatus } from "./automations/ChatScheduleEditor";
 import { useAllAutomationActions } from "./automations/app-actions";
 
 // The editors live with the Automations page; a chat only loads one when Edit is pressed.
@@ -24,11 +26,51 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
   const actions = useAllAutomationActions();
   const appTriggers = useAppTriggers();
   const [editing, setEditing] = useState(false);
+  const [editingSchedule, setEditingSchedule] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [error, setError] = useState<string>();
+  const [scheduleSave, setScheduleSave] = useState<{ status: ChatScheduleStatus; error?: string }>({ status: "idle" });
+  const [settledTick, setSettledTick] = useState(0);
+  // Schedule saves run one after another, so a slow PATCH cannot apply an older schedule last.
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const pendingSaves = useRef(0);
+  const committedSchedule = useRef("");
+  const lastOutcome = useRef<"ok" | "error">("ok");
+  const routineSchedule = useRef<unknown>(undefined);
   const ref = cardAutomation(card);
   if (!ref) return null;
   const automation = automationFor(ref, { routines: state.routines, webhooks: state.webhooks, appTriggers: appTriggers.triggers, runs: state.routineRuns, bots: state.bots });
+  const routine = automation?.kind === "schedule" ? state.routines.find((candidate) => candidate.id === automation.id) : undefined;
+  routineSchedule.current = routine?.schedule;
+  const botEngine = routine ? state.bots.find((bot) => bot.id === routine.botId)?.modelSelection?.instanceId : undefined;
+
+  const commitSchedule = (schedule: RoutineScheduleInput) => {
+    if (!routine) return;
+    const json = JSON.stringify(schedule);
+    if (json === committedSchedule.current) return;
+    committedSchedule.current = json;
+    pendingSaves.current += 1;
+    lastOutcome.current = "ok";
+    setScheduleSave({ status: "saving" });
+    const send = async () => {
+      try {
+        const response = await api(`/api/routines/${routine.id}`, { method: "PATCH", body: JSON.stringify({ schedule }) });
+        dispatch({ type: "routinePatched", routine: response.routine });
+      } catch (failure) {
+        lastOutcome.current = "error";
+        // A failed save never counts as committed: the same pick retries.
+        committedSchedule.current = JSON.stringify(routineSchedule.current ?? null);
+        setScheduleSave({ status: "error", error: failure instanceof Error ? failure.message : String(failure) });
+      } finally {
+        pendingSaves.current -= 1;
+        if (pendingSaves.current === 0) {
+          setSettledTick((tick) => tick + 1);
+          if (lastOutcome.current === "ok") setScheduleSave({ status: "saved" });
+        }
+      }
+    };
+    saveQueue.current = saveQueue.current.then(send);
+  };
   const fallbackName = card.routineRequest?.undo?.name ?? card.webhookRequest?.undo?.name ?? card.appTriggerRequest?.undo?.name ?? card.title;
 
   if (card.undone || !automation) {
@@ -79,12 +121,24 @@ export function TriggerCard({ card, threadId }: { card: OptionCardData; threadId
         <span className={cn("min-w-0 flex-1 basis-48 truncate", status.state === "needs-you" ? "text-warning" : "text-ink-secondary")} title={line}>{line}</span>
         <span className="flex shrink-0 items-center gap-0.5 text-ink-secondary">
           {status.state !== "done" && <><button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.toggle(automation)} className={ACTION}>{automation.enabled ? t("automations.pause") : t("automations.resume")}</button><span aria-hidden="true">·</span></>}
+          {routine && <><button type="button" onClick={() => { committedSchedule.current = JSON.stringify(routine.schedule); setScheduleSave({ status: "idle" }); setEditingSchedule((open) => !open); }} className={ACTION}><span className="inline-flex items-center gap-1"><CalendarClock size={12} />{t("automations.cardSchedule.action")}</span></button><span aria-hidden="true">·</span></>}
           <button type="button" onClick={() => setEditing(true)} className={ACTION}>{t("automations.edit")}</button>
           {automation.kind === "webhook" && <><span aria-hidden="true">·</span><button type="button" disabled={Boolean(actions.busy)} onClick={() => void actions.copyAddress(automation.id)} className={ACTION}>{actions.copied === automation.id ? t("automations.address.copied") : t("automations.address.copy")}</button></>}
           {threadId && card.requestId && <><span aria-hidden="true">·</span><button type="button" onClick={undo} disabled={undoing} className={cn(ACTION, "text-accent")}>{undoing ? t("automations.card.undoing") : t("automations.card.undo")}</button></>}
         </span>
       </div>
       {(error || actions.error) && <div role="alert" className="mt-1 pl-[22px] text-[12px] text-warning">{error ?? actions.error}</div>}
+      {editingSchedule && routine && (
+        <ChatScheduleEditor
+          schedule={routine.schedule}
+          botEngine={botEngine}
+          settledTick={settledTick}
+          status={scheduleSave.status}
+          errorText={scheduleSave.status === "error" ? scheduleSave.error : undefined}
+          onCommit={commitSchedule}
+          onClose={() => setEditingSchedule(false)}
+        />
+      )}
       {/* On the page, not in the transcript: the transcript's scroller would clip it and the composer would cover Save. */}
       {editing && createPortal(
         <Suspense fallback={null}>

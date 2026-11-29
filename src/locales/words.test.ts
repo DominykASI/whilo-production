@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { expect, it } from "vitest";
 
@@ -34,7 +35,7 @@ const RETIRED = [
 
 it("hardcoded copy does not bring back the retired workspace and Organisation phrases", () => {
   const offending = HARDCODED.flatMap((file) => {
-    const source = readFileSync(new URL(`../../${file}`, import.meta.url), "utf8");
+    const source = readFileSync(join(process.cwd(), file), "utf8");
     return RETIRED.filter((phrase) => source.includes(phrase)).map((phrase) => `${file}: ${phrase}`);
   });
   expect(offending).toEqual([]);

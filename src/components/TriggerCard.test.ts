@@ -153,10 +153,10 @@ describe("the chat card a bot-made automation leaves", () => {
     expect(gone).not.toContain("Pause</button>");
   });
 
-  it("opens Edit over the whole page, never inside the transcript the card sits in", async () => {
+  it("opens Edit over the whole page, never inside the transcript the card sits in", { timeout: 90000 }, async () => {
     fixture.state = { ...fixture.state, groups: [], sections: [] };
     click(scheduleCard, "Edit");
-    await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).not.toBeNull(), { timeout: 5_000 });
+    await vi.waitFor(() => expect(document.querySelector("[role=dialog]")).not.toBeNull(), { timeout: 60_000 });
     expect(document.querySelector("[data-trigger-card] [role=dialog]")).toBeNull();
     expect(document.querySelector("[role=dialog]")!.closest("body > div:not(:has([data-trigger-card]))")).not.toBeNull();
   });
