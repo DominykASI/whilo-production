@@ -1,5 +1,6 @@
 import RFB from "@novnc/novnc";
 import { DESKTOP_VIEWER_TARGET } from "../../shared/desktop-viewer";
+import { withBase } from "./base-path";
 
 export interface DesktopConnectionEvents {
   connected(): void;
@@ -33,7 +34,7 @@ export async function connectDesktop(screen: HTMLElement, target: string, option
     });
     if (!joined.ok) throw new DesktopUnreachable();
   }
-  const path = `/api/desktop-viewer/${target}`;
+  const path = withBase(`/api/desktop-viewer/${target}`);
   const response = await fetch(path, { signal, credentials: "same-origin", cache: "no-store" });
   if (!response.ok) throw new DesktopUnreachable();
   const config = await response.json();

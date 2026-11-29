@@ -5,6 +5,7 @@ import { cloudPlanView } from "./cloud-plan";
 import type { Action } from "@/state/store";
 import { readMembership } from "./membership";
 import { isOwnerOrAdmin, readSessionState, type SessionState } from "./session";
+import { withBase } from "./base-path";
 
 export type PhonePairingTarget = "computer" | "cloud" | "server";
 
@@ -119,7 +120,7 @@ export function takePhonePairingRequest(href: string): string | null {
 /** Where a page signed in by the app goes next: the phone pairing, or back to a path of this same server. */
 export function pairedDestination(search: string): string {
   const params = new URLSearchParams(search);
-  if (params.get("desktop-settings") === "phone") return "/?desktop-settings=phone";
+  if (params.get("desktop-settings") === "phone") return withBase("/?desktop-settings=phone");
   const next = params.get("next");
-  return next && /^\/(?!\/)/.test(next) && !next.startsWith("/pair") && !/[\\\s]/.test(next) ? next : "/";
+  return next && /^\/(?!\/)/.test(next) && !next.startsWith("/pair") && !/[\\\s]/.test(next) ? withBase(next) : withBase("/");
 }

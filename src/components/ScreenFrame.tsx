@@ -3,10 +3,11 @@ import { ZoomIn } from "lucide-react";
 
 import { AttachmentPreviewDialog, type MessageAttachmentContext, type PreviewImage } from "@/components/AttachmentPreview";
 import { t } from "@/lib/i18n";
+import { withBase } from "@/lib/base-path";
 import type { Message } from "@/state/store";
 
 export function screenFramePreview(message: MessageAttachmentContext, mime = "image/png"): PreviewImage {
-  const src = `/api/threads/${encodeURIComponent(message.threadId)}/messages/${encodeURIComponent(message.messageId)}/image`;
+  const src = withBase(`/api/threads/${encodeURIComponent(message.threadId)}/messages/${encodeURIComponent(message.messageId)}/image`);
   return {
     src,
     name: t("chat.botScreen"),

@@ -4,6 +4,7 @@
 // pixels (camera, place, editor) is ever sent.
 
 import { api, ApiError } from "@/state/api";
+import { withBase } from "./base-path";
 
 export const BANNER_PATH = "/api/workspace/banner";
 export const BANNER_ACCEPT = "image/png,image/jpeg,image/webp";
@@ -82,7 +83,7 @@ export interface BannerSummary { version: string; width: number; height: number 
 
 /** The banner's address on this page's own server, new with each picture; none without one. */
 export function bannerSrc(banner: BannerSummary | null | undefined): string | null {
-  return banner && typeof banner.version === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(banner.version) ? `${BANNER_PATH}?v=${banner.version}` : null;
+  return banner && typeof banner.version === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(banner.version) ? withBase(`${BANNER_PATH}?v=${banner.version}`) : null;
 }
 
 export type BannerOutcome = { ok: true } | { ok: false; problem: BannerProblem | "animated" | "failed" };

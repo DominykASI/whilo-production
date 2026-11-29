@@ -4,6 +4,7 @@ import type { ControlTransport } from "./browser-control";
 import { t } from "./i18n";
 import { withBrowserScope } from "./team-browser";
 import type { PreviewStreamClient, PreviewStreamControl, PreviewStreamEvents, PreviewStreamInput } from "./browser-stream-client";
+import { withBase } from "./base-path";
 
 type Body = Record<string, unknown>;
 export type LivePost = (body: Body, viewerId: string) => Promise<unknown>;
@@ -249,7 +250,7 @@ export function createLiveStreamClient(botId: string, events: PreviewStreamEvent
       params.set("height", String(Math.round(size.height)));
     }
     const query = withBrowserScope(params.size ? `?${params.toString()}` : "", scope);
-    const live = new EventSource(`/api/bots/${encodeURIComponent(botId)}/browser/live${query}`);
+    const live = new EventSource(withBase(`/api/bots/${encodeURIComponent(botId)}/browser/live${query}`));
     source = live;
     heardAt = Date.now();
     const listen = (name: string, handler: (data: Record<string, unknown>) => void) => live.addEventListener(name, (event) => {

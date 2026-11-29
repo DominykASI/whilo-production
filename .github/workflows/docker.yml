@@ -4,6 +4,11 @@ on:
   # release.yml dispatches this on the tag it just published: a tag created
   # with the workflow token never fires push events on its own.
   workflow_dispatch:
+    inputs:
+      base_path:
+        description: "Vite base path for the SPA build (e.g. /app/ for the whilo.onerall.com/app mount)"
+        required: false
+        default: "/"
   push:
     branches: [main]
     tags: ["v*"]
@@ -525,7 +530,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ is_default_branch && inputs.base_path != '/app' }}
+            type=raw,value=app-latest,enable=${{ inputs.base_path == '/app' }}
             type=sha,format=long
             type=ref,event=tag
       - id: keys
@@ -561,6 +567,7 @@ jobs:
           build-args: |
             CHROME_CACHE_TAG=${{ steps.keys.outputs.chrome }}
             CHROMIUM_CACHE_TAG=${{ steps.keys.outputs.chromium }}
+            VITE_BASE_PATH=${{ inputs.base_path || '/' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # The Cloud Pro home machine (the Dockerfile's cloud-home target), on the

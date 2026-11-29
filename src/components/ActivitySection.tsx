@@ -5,6 +5,7 @@ import { api } from "@/state/store";
 import { routineLineText } from "@/lib/activity-text";
 import { cn } from "@/lib/cn";
 import { intlLocale, t } from "@/lib/i18n";
+import { withBase } from "@/lib/base-path";
 import { ACTIVITY_WHATS, activityQuery, describeEntry, formatValue, whoLabel, type ActivityEntry, type ActivityFilters, type ActivityWhat } from "@/lib/activity";
 import type { LocaleKey } from "@/locales";
 import { Select } from "./Select";
@@ -105,7 +106,7 @@ export function ActivitySection() {
         <button type="button" onClick={() => void load()} disabled={loading} aria-label={t("activity.refresh")} title={t("activity.refresh")} className="cursor-pointer rounded-md p-2 text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50">
           {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
         </button>
-        <a href={`/api/admin-activity.csv${query}`} download className="ui-button hover:bg-raised-hover">
+        <a href={withBase(`/api/admin-activity.csv${query}`)} download className="ui-button hover:bg-raised-hover">
           <Download size={13} aria-hidden="true" />{t("activity.export")}
         </a>
       </div>

@@ -6,6 +6,7 @@ import { isBotLimitRefusal, showBotLimit } from "../lib/bot-limit";
 import { isCloudQuotaRefusal, showCloudQuotaOffer } from "../lib/cloud-quota-offer";
 import { noteRefusedRequest } from "../lib/session-ended";
 import { serverErrorText } from "../lib/server-error";
+import { withBase } from "../lib/base-path";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -35,7 +36,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   }
   const sent = new Headers(headers ?? { "content-type": "application/json" });
   if (background) sent.set(BACKGROUND_HEADER, "1");
-  const res = await fetch(path, {
+  const res = await fetch(withBase(path), {
     ...rest,
     headers: sent,
     signal: timeoutMs === undefined

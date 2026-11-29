@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { ArrowRight, Bot, Boxes, Cpu, Gauge, LibraryBig, Server, ShieldCheck, Terminal, Workflow, Zap } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { withBase } from "@/lib/base-path";
 import { pricingViewed } from "@/lib/funnel-events";
 import { DOMYNIK_MODELS, RENTAL_TIERS, estimateApiCost, formatContext, formatUsd } from "@/lib/monetization";
 import { PLANS, PLAN_CURRENCY } from "@/lib/plans";
@@ -53,7 +54,7 @@ const TRUST_POINTS = [
 ];
 
 function WhiloMark({ className }: { className?: string }) {
-  return <img src="/app-icon.svg" alt="" className={className} />;
+  return <img src={withBase("/app-icon.svg")} alt="" className={className} />;
 }
 
 function PlansSection({ billing }: { billing: Billing }) {

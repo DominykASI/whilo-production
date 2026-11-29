@@ -32,6 +32,7 @@ import {
   type TranscriptImageAttachment,
 } from "@/lib/composer-attachments";
 import { cn } from "@/lib/cn";
+import { withBase } from "@/lib/base-path";
 import { t } from "@/lib/i18n";
 import { FilePreviewButton } from "./FilePreviewButton";
 import { chipNameAction, SaveIconButton, useHtmlPreview } from "./HtmlFilePreview";
@@ -196,7 +197,7 @@ export function messageImagePreviewUrl(
   message: MessageAttachmentContext,
   sourceOffset: number,
 ): string {
-  return `/api/threads/${encodeURIComponent(message.threadId)}/messages/${encodeURIComponent(message.messageId)}/file?preview=1&ref=${sourceOffset}`;
+  return withBase(`/api/threads/${encodeURIComponent(message.threadId)}/messages/${encodeURIComponent(message.messageId)}/file?preview=1&ref=${sourceOffset}`);
 }
 
 export async function messageImageOutsideWorkspace(src: string): Promise<boolean> {

@@ -4,6 +4,7 @@ import type { WorkspaceBackupSummary } from "../../shared/workspace-backup";
 import { api } from "@/state/store";
 import { intlLocale, t } from "@/lib/i18n";
 import { applyWorkspaceClientState, collectWorkspaceClientState, WORKSPACE_RESTORE_MARKER } from "@/lib/workspace-backup-client";
+import { withBase } from "@/lib/base-path";
 import { Card } from "./SettingsPrimitives";
 
 type BackupStatus = { busy: boolean; pendingRestore?: boolean; lastRestoreId?: string };
@@ -98,7 +99,7 @@ export function WorkspaceBackupSettings() {
     });
     if (alive.current) { setExportPassword(""); setConfirmPassword(""); }
     if (!alive.current) return;
-    const url = `/api/workspace-backup/download/${encodeURIComponent(result.id)}`;
+    const url = withBase(`/api/workspace-backup/download/${encodeURIComponent(result.id)}`);
     setDownload({ url, filename: result.filename });
     const link = document.createElement("a");
     link.href = url;

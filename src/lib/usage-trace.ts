@@ -3,6 +3,7 @@ import { activeLocale, t } from "@/lib/i18n";
 import { namesLocale } from "@/lib/clock-time";
 import { en, type LocaleKey } from "@/locales";
 import { toolStepLabel } from "@/lib/tool-step-label";
+import { withBase } from "@/lib/base-path";
 import { formatUsd, hasFiniteCost, usdText } from "@/lib/usage";
 import type {
   TraceDetail, TraceGroup, TraceList, TraceNode, TraceStep, TraceTokens, TraceTool, TraceTurn,
@@ -31,7 +32,7 @@ export function formatCost(usd: number | null | undefined): string {
 }
 
 export function usageExportHref(range: { from: string; to: string }): string {
-  return `/api/usage.csv?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`;
+  return withBase(`/api/usage.csv?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(range.to)}`);
 }
 
 export function fetchTraces(range: { from: string; to: string }, offset = 0): Promise<TraceList> {

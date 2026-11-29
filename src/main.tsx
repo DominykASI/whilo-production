@@ -12,6 +12,7 @@ import { applyUiMode, readUiMode } from "./lib/ui-mode";
 import { applyFont, readFont } from "./lib/fonts";
 import { settleAdvancedModeDefault } from "./lib/interface-mode";
 import { settleModeInterface } from "./lib/whilo-mode";
+import { installBasePathFetch, routePath } from "./lib/base-path";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage } from "./pair/PairPage";
 import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
@@ -20,6 +21,7 @@ import { endedBeforeReload, forgetEndedSession } from "./lib/session-ended";
 import "./styles.css";
 
 // Before first paint; settleAdvancedModeDefault must run before applySkin writes whilo-skin.
+installBasePathFetch();
 settleAdvancedModeDefault();
 // A chosen Dots/Pets mode owns the interface breadth, so it wins over the bare Advanced default settled above.
 settleModeInterface();
@@ -42,13 +44,14 @@ const loadApp = () => {
     return { default: (): never => { throw error; } };
   });
 };
-const appPage = PAGES_WITHOUT_THE_APP.has(location.pathname) ? null : loadApp();
+const route = routePath(location.pathname);
+const appPage = PAGES_WITHOUT_THE_APP.has(route) ? null : loadApp();
 
 async function chooseRoot(): Promise<React.ReactNode> {
-  console.info("[whilo-boot] chooseRoot:start", location.pathname);
+  console.info("[whilo-boot] chooseRoot:start", route);
   const home = window.ogb?.home;
-  if (location.pathname === "/home" && home) return <HomeScreen bridge={home} manage={window.ogb?.cloudPlan?.manage} />;
-  if (location.pathname === "/pair") {
+  if (route === "/home" && home) return <HomeScreen bridge={home} manage={window.ogb?.cloudPlan?.manage} />;
+  if (route === "/pair") {
     const signIn = takeBrowserSignInFromLocation();
     if (signIn) {
       const preview = await previewBrowserSignIn(signIn);
@@ -70,7 +73,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
     await pageLanguage;
     return <PairPage initialCode={null} reason={t("pair.serviceTrust")} />;
   }
-  if (location.pathname === "/desktop-viewer") {
+  if (route === "/desktop-viewer") {
     const { DesktopViewer } = await import("./components/DesktopViewer");
     return <DesktopViewer />;
   }

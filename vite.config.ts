@@ -46,7 +46,13 @@ const include = [
   "scripts/**/*.test.ts",
 ];
 
+// An edge proxy can mount the app under a sub-path (VITE_BASE_PATH=/app -> "/app/");
+// the server keeps serving root paths, so only emitted asset URLs carry the prefix.
+const viteBase = process.env.VITE_BASE_PATH?.trim();
+const base = !viteBase || viteBase === "/" ? "/" : viteBase.endsWith("/") ? viteBase : `${viteBase}/`;
+
 export default defineConfig({
+  base,
   plugins: [react(), tailwindcss(), railPage()],
   build: {
     rollupOptions: { input: { index: page("./index.html"), rail: page("./rail.html"), pricing: page("./pricing.html") } },

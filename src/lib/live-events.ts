@@ -3,6 +3,7 @@ import type { ServerFrame } from "../../shared/wire";
 import { cloudAsleep, markCloudAsleep, onCloudPower, sleepingFrame } from "./cloud-power";
 import { recordBotTextMessage, recordRuntimeEvent } from "./voice-latency-probe";
 import { noteTurnEvent } from "@/state/turn-status";
+import { withBase } from "./base-path";
 
 export const LIVE_EVENTS_PATH = "/api/events";
 export const LIVE_EVENTS_STALE_MS = 40_000;
@@ -64,7 +65,8 @@ export function liveEventsUrl(options?: { since?: string | null; screens?: boole
   if (options?.since) params.set("since", options.since);
   if (options?.screens === false) params.set("screens", "off");
   const query = params.toString();
-  return query ? `${LIVE_EVENTS_PATH}?${query}` : LIVE_EVENTS_PATH;
+  const path = query ? `${LIVE_EVENTS_PATH}?${query}` : LIVE_EVENTS_PATH;
+  return withBase(path);
 }
 
 export interface LiveFrameListener {
