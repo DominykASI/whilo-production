@@ -1,8 +1,11 @@
+/// <reference types="vite/client" />
 // The app can be mounted under a sub-path: an edge proxy strips the prefix before
 // forwarding, so the server always serves root paths and only browser-facing URLs
 // carry it. Vite sets import.meta.env.BASE_URL to the configured `base`: "/" at the
-// root, "/app/" under the proxy (VITE_BASE_PATH=/app at build time).
-const configured = (import.meta.env.BASE_URL || "/") as string;
+// root, "/app/" under the proxy (VITE_BASE_PATH=/app at build time). The server
+// compiles this file too (through composer-attachments), where import.meta.env is
+// absent — the optional chain keeps it on the root mount there.
+const configured = (import.meta.env?.BASE_URL || "/") as string;
 
 /** The mount prefix with a trailing slash, or "/" when the app is served at the root. */
 export const BASE_PATH = configured === "/" ? "/" : configured.endsWith("/") ? configured : `${configured}/`;
@@ -38,7 +41,7 @@ let installed = false;
 export function installBasePathFetch(): void {
   if (installed || typeof globalThis.fetch !== "function") return;
   const original = globalThis.fetch;
-  globalThis.fetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  globalThis.fetch = function (input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
     if (typeof input === "string") return original(withBase(input), init);
     return original(input, init);
   } as typeof fetch;

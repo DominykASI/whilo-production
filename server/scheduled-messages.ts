@@ -198,8 +198,8 @@ export type ScheduledTargetResolution =
 export interface ScheduledTargetDeps {
   group(id: string): GroupRecord | undefined;
   groupTaskByThread(groupId: string, threadId: string): unknown;
-  bot(id: string): BotRecord | undefined;
-  botByThread(threadId: string): BotRecord | undefined;
+  bot(id: string): BotRecord | null | undefined;
+  botByThread(threadId: string): BotRecord | null | undefined;
   taskByThread(botId: string, threadId: string): unknown;
   /** Whether this caller may see the conversation the message will land in. */
   sees(auth: RequestAuth, threadId: string): boolean;

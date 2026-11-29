@@ -14,7 +14,7 @@ import { POSTIZ_CLOUD } from "../../shared/postiz.ts";
 import { postizAddress, postizCloud } from "./connection.ts";
 import type { PostizProblem } from "./service.ts";
 
-export type GrowthProblem = PostizProblem | "needs_key" | "rate_limited" | "rejected";
+export type GrowthProblem = PostizProblem | "needs_key" | "rate_limited" | "rejected" | "key_refused";
 export type GrowthRefusal = { status: number; error: string; errorKey?: string; errorParams?: import("../../shared/server-text.ts").ServerTextParams; code: GrowthProblem };
 export type GrowthResult<T> = { ok: true; value: T } | ({ ok: false } & GrowthRefusal);
 
@@ -66,7 +66,7 @@ export function createPostizGrowth(deps: PostizGrowthDeps) {
     return { ok: true, key, base: growthApiBase(saved.address) };
   };
 
-  const call = async <T>(base: string, key: string, path: string, init: { method?: string; body?: BodyInit; headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<GrowthResult<T>> => {
+  const call = async <T>(base: string, key: string, path: string, init: { method?: string; body?: RequestInit["body"]; headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<GrowthResult<T>> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_MS);
     const hangUp = () => controller.abort();
@@ -182,7 +182,7 @@ export function createPostizGrowth(deps: PostizGrowthDeps) {
       resolved.items.push({ ...item, media });
     }
     const body = buildCreatePostRequest(resolved, identifierOf);
-    if ("error" in body) return FAIL({ status: 400, code: "rejected", error: body.error });
+    if ("error" in body) return FAIL({ status: 400, code: "rejected", error: typeof body.error === "string" ? body.error : "invalid publish request" });
     const created = await call<unknown>(target.base, target.key, "/posts", { method: "POST", body: JSON.stringify(body), signal });
     if (!created.ok) return created;
     return OK({ postIds: postIdsOf(created.value) });

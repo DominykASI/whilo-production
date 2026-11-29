@@ -285,7 +285,7 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
       if (listingRetry) clearTimeout(listingRetry);
       for (const timer of timers.values()) timer.cancel();
       timers.clear();
-      for (const [owner, since] of awakeSince) deps.quota?.addMinutes(Math.max(0, now() - since) / 60_000);
+      for (const [, since] of awakeSince) deps.quota?.addMinutes(Math.max(0, now() - since) / 60_000);
       awakeSince.clear();
     },
   };

@@ -227,7 +227,7 @@ export function providerSettings(identifier: string, item: Pick<GrowthPostItem, 
 }
 
 /** One Postiz `posts[]` entry. `media` must already be `{id, path}` pairs — callers resolve `url` inputs first. */
-export function postizPostEntry(item: GrowthPostItem & { media: Extract<GrowthMediaInput, { id: string }>[] }, identifier: string) {
+export function postizPostEntry(item: Omit<GrowthPostItem, "media"> & { media: Extract<GrowthMediaInput, { id: string }>[] }, identifier: string) {
   return {
     integration: { id: item.integrationId },
     value: [{

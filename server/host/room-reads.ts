@@ -87,7 +87,7 @@ export interface PersonRoomsDeps {
   store(): {
     activePath(threadId: string): readonly (PathMessage & RoomMentionLine)[];
     messagesFor(threadId: string): readonly (PathMessage & RoomMentionLine)[];
-    bot(id: string): { name?: string } | undefined;
+    bot(id: string): { name?: string } | null | undefined;
   };
   /** The newest message on a conversation's path, the line a room is read up to. */
   newestMessageId(threadId: string): string | undefined;

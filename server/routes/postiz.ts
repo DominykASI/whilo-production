@@ -151,7 +151,7 @@ export function createPostizRoutes(deps: PostizRouteDeps): RouteHandler {
           const posts: { key: string; ok: boolean; postIds?: string[]; error?: string; code?: string }[] = [];
           for (const [index, request] of requests.entries()) {
             if (controller.signal.aborted) break;
-            const withMeta = { ...request, items: [{ ...request.items[0], postType }] };
+            const withMeta: GrowthPublishRequest = { ...request, items: [{ ...request.items[0], postType }] };
             const result = await growth.publish(withMeta, controller.signal);
             posts.push(result.ok
               ? { key: variants[index].key, ok: true, postIds: result.value.postIds }
