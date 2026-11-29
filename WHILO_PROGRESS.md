@@ -108,3 +108,28 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 - Person-initiated phone send route (`/api/phones/jobs` enqueue + capability check).
 - Archive freeze seams: bots/webhooks/person-replies/queued messages can still post to archived channels.
 - SSE broadcast for mission StoreChange events and scheduled-list push.
+
+## This cycle (verified) — 2026-11-28, Devin growth mission (10 lanes + 5 finishers)
+
+- **Daytona backend** (`a6d4509`) — third CloudBackend end to end: server/daytona.ts lifecycle, managed-computers
+  inventory merge, credential slot `daytonaToken`, picker/UI/power-management. User has $200 Daytona credits.
+- **Postiz growth slice** (`4cecdea`) — /api/postiz/growth/* (channels, upload adjust=true, publish, campaign,
+  posts, metrics) + GrowthPublishPanel under the Postiz app card; scale/kill/hold verdicts. Needs org API key.
+- **Person browser** (`bd4cdb8`) — drive the live browser by hand (auto take-control, input path, site shortcuts);
+  the no-connector fallback for manual Instagram/Reddit ops.
+- **Phone send** (`4ffba3c`) — POST /api/phones/:key/jobs person-initiated iMessage/WhatsApp via paired phone.
+- **Correctness** (`cbd34c6`) — server-side mentionCount (cursor-derived, exact on pagination); archive freeze
+  audited: every write path refuses archived channels.
+- **Deploy** (`0fd72b8`) — deploy/onerall/ compose+Caddy+runbook for whilo.onerall.com. BLOCKED: needs VPS + DNS.
+- **Video bridge** (`0fd72b8`) — scripts/video-bridge/render-video.py verified with real Remotion render;
+  PIPELINE.md in make-marketing/marketing/videos/.
+- **Marketing hub** — make-marketing/marketing/: MASTER_PROMPT.md, research/ (2027 trends, competitors,
+  viral mechanics), social/ (calendar, tone), communities/ (posting map, github portals, outreach, compliance),
+  reels/ (10 storyboards pending from A6 follow-up? check), videos/PIPELINE.md.
+
+### Next candidates
+- whilo.onerall.com deploy: needs VPS access + DNS A record (runbook ready).
+- Daytona webhook receiver (optional; polling works).
+- Postiz org API key + first 10-video Instagram campaign (real-world test).
+- In-flight turn output freeze on archive (residual, by design).
+- marketing/reels storyboards — verify A6 wrote REELS-01..10.md (check dir).
