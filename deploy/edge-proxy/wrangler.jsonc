@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "whilo-app-edge",
+  "main": "worker.js",
+  "compatibility_date": "2026-10-01",
+  "vars": {
+    // Tunnel or public origin of the app server, no trailing slash needed.
+    // e.g. https://c-xxx.openmausbot.com or https://<tunnel>.cfargotunnel.com
+    "UPSTREAM_ORIGIN": "https://REPLACE-ME.example.com"
+  },
+  "routes": [
+    {
+      // Path-scoped route beats the apex worker's hostname custom domain for /app*.
+      "pattern": "whilo.onerall.com/app*",
+      "zone_name": "onerall.com"
+    }
+  ]
+}
