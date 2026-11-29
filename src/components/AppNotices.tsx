@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Rocket, Star } from "lucide-react";
+import { Cloud, Rocket, Star } from "lucide-react";
 import type { CloudAccountState } from "../../electron/cloud-account.mjs";
 import type { CloudOffer } from "../../electron/cloud-home.mjs";
 import { api, useStore } from "@/state/store";
@@ -8,9 +8,10 @@ import { track } from "@/lib/analytics";
 import { brandStatus } from "@/lib/brand";
 import { buyOfferAllowed, cloudNoticeKind, cloudPlanView, cloudTrialNotice, cloudTrialView, offerTrialDays } from "@/lib/cloud-plan";
 import { jobRoutine, useCloudIntent } from "@/lib/cloud-intent";
+import { alwaysOnOfferDue } from "@/lib/always-on-offer";
 import { CLOUD_INTENT_GIVEN, cloudSetupStage } from "@/lib/cloud-setup";
 import { cornerPopupWaits, firstChatQuiet, firstReplyPending } from "@/lib/corner-popup";
-import { CLOUD_INTRO, CLOUD_NOTICE, CLOUD_TRIAL_NOTICE, dismissNotice, GROK_MOVE_NOTICE, introShown, introStage, launchNotice, markLaunchNotice, nextNotice, noticeSeen, PRODUCT_HUNT_NOTICE, PRODUCT_HUNT_UNTIL, PRODUCT_HUNT_URL, SIMPLE_MODE_NOTICE, STAR_NOTICE, TWO_PLACES_NOTICE, UPDATES_CONSENT_NOTICE, usedBefore, WHATS_NEW_NOTICE } from "@/lib/notices";
+import { CLOUD_ALWAYS_ON_NOTICE, CLOUD_INTRO, CLOUD_NOTICE, CLOUD_TRIAL_NOTICE, dismissNotice, GROK_MOVE_NOTICE, introShown, introStage, launchNotice, markLaunchNotice, nextNotice, noticeSeen, PRODUCT_HUNT_NOTICE, PRODUCT_HUNT_UNTIL, PRODUCT_HUNT_URL, SIMPLE_MODE_NOTICE, STAR_NOTICE, TWO_PLACES_NOTICE, UPDATES_CONSENT_NOTICE, usedBefore, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { useTwoPlaces } from "@/lib/two-places";
 import { useSimpleModePromptSeen } from "@/lib/simple-mode-prompt";
 import { reportWhatsNew, WHATS_NEW_SOURCES, whatsNewAudience, whatsNewView, type WhatsNewAction, type WhatsNewSlide } from "@/lib/whats-new";
@@ -25,7 +26,7 @@ import { useMoveQuiet } from "./CloudSendStrip";
 import { CloudTrialNoticeCard, useCloudPlanSnapshot } from "./CloudTrialNotice";
 import { GrokMovePopup, reportGrokMovePopup, type GrokMovePopupAction } from "./GrokMovePopup";
 import { GrokMoveDialog } from "./lazy-screens";
-import { LinkButton, NoticeCard, NoticeToast, NotNowButton } from "./NoticeCard";
+import { LinkButton, NoticeCard, NoticeToast, NotNowButton, PRIMARY_BUTTON } from "./NoticeCard";
 import { useDesktopNotices, useOtherDialogOpen } from "./notice-dialogs";
 import { localDesktopPage } from "./onboarding/WelcomeGate";
 import { UpdatesConsentDialog, updatesConsentBridge, useUpdatesConsent } from "./UpdatesConsent";
@@ -39,6 +40,16 @@ function StarCard({ onDismiss }: { onDismiss: () => void }) {
     <p className="mb-3 mt-1 text-[13px] text-ink-secondary">{t("star.body")}</p>
     <div className="flex flex-wrap items-center gap-3">
       <LinkButton url={APP_REPOSITORY} label={t("star.button")} onOpened={onDismiss} />
+      <NotNowButton onClick={onDismiss} />
+    </div>
+  </NoticeCard>;
+}
+
+function AlwaysOnOfferCard({ onChoose, onDismiss }: { onChoose: () => void; onDismiss: () => void }) {
+  return <NoticeCard titleId="cloud-always-on-title" notice="cloud-always-on" icon={Cloud} title={t("cloudOffer.title")} onDismiss={onDismiss}>
+    <p className="mb-3 mt-1 text-[13px] text-ink-secondary">{t("cloudOffer.body")}</p>
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className={PRIMARY_BUTTON} onClick={onChoose}>{t("cloudOffer.action")}</button>
       <NotNowButton onClick={onDismiss} />
     </div>
   </NoticeCard>;
@@ -185,6 +196,16 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     : !viewer || (desktop && !desktopState) || organization === null || firstChat === null || mausBotFirst || moving === null || grokLanding || grokBlocked ? null : true;
   const launch = launchNotice();
   // After a closed popup only the product-updates question may follow in this launch; nothing else does.
+  // The always-on offer: only once a bot has finished real work here (always-on-offer.ts), never on a Cloud home or a
+  // paid plan, and never again once dismissed.
+  const alwaysOn = alwaysOnOfferDue({
+    cloudHome: state.config?.cloudHome === true,
+    viewerCloudHome: viewer?.cloudHome === true,
+    view,
+    firstReplyPending: firstReplyPending(state),
+    seen: noticeSeen(record, CLOUD_ALWAYS_ON_NOTICE),
+    moveQuiet: moving,
+  });
   const notice = waits ? null : closed ? (consentNow === true ? UPDATES_CONSENT_NOTICE : null)
     : firstChatQuiet(state) ? (grokNow === true && (launch === null || launch === GROK_MOVE_NOTICE) ? GROK_MOVE_NOTICE : null)
     : cards || whatsNewHere || consentHere || simpleDue || twoFact !== false || grokNow !== false ? nextNotice({
@@ -201,9 +222,10 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
     [CLOUD_TRIAL_NOTICE]: planBridge && plan === null ? null : Boolean(key && (trialDue || trialOpen === key)),
     [CLOUD_NOTICE]: !view ? false : view.kind === "unknown" ? null
       : Boolean(kind && !noticeSeen(record, CLOUD_NOTICE_CARD[kind].dismissed)),
+    [CLOUD_ALWAYS_ON_NOTICE]: alwaysOn,
     [STAR_NOTICE]: !bridge || moving || brandStatus().source === "file" || !usedBefore(state.bots) ? false : moving === null ? null : true,
   }, id => id === CLOUD_INTRO ? stage === "done" && !introOpen
-    : id === STAR_NOTICE || id === PRODUCT_HUNT_NOTICE ? noticeSeen(record, id) : false, launch) : null;
+    : id === STAR_NOTICE || id === PRODUCT_HUNT_NOTICE || id === CLOUD_ALWAYS_ON_NOTICE ? noticeSeen(record, id) : false, launch) : null;
 
   const shownKey = notice === CLOUD_TRIAL_NOTICE ? key : notice;
   useEffect(() => {
@@ -291,6 +313,12 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   }
   if (notice === PRODUCT_HUNT_NOTICE) {
     return <ProductHuntCard onDone={action => { track("product_hunt_card", { action }); close(); save(PRODUCT_HUNT_NOTICE); }} />;
+  }
+  if (notice === CLOUD_ALWAYS_ON_NOTICE) {
+    const done = () => { close(); save(CLOUD_ALWAYS_ON_NOTICE); };
+    return <AlwaysOnOfferCard
+      onChoose={() => { done(); dispatch({ type: "openCloudAdd", source: "app_card" }); }}
+      onDismiss={done} />;
   }
   if (notice === STAR_NOTICE) return <StarCard onDismiss={() => { close(); save(STAR_NOTICE); }} />;
   return null;

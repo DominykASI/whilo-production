@@ -3,6 +3,7 @@
 import { asleepAnswer, BACKGROUND_HEADER, cloudAsleep, markCloudAsleep, markCloudAwake, pageHidden, pageShown } from "../lib/cloud-power";
 import { lacksAdminScope } from "../lib/admin-scope";
 import { isBotLimitRefusal, showBotLimit } from "../lib/bot-limit";
+import { isCloudQuotaRefusal, showCloudQuotaOffer } from "../lib/cloud-quota-offer";
 import { noteRefusedRequest } from "../lib/session-ended";
 import { serverErrorText } from "../lib/server-error";
 
@@ -51,6 +52,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
     const refused = new ApiError(serverErrorText(body, message), res.status, body);
     if (res.status === 401 || (res.status === 403 && !lacksAdminScope(refused))) noteRefusedRequest();
     if (res.status === 409 && isBotLimitRefusal(refused)) showBotLimit();
+    if (res.status === 409 && isCloudQuotaRefusal(refused)) showCloudQuotaOffer();
     throw refused;
   }
   return body;

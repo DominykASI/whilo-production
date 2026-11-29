@@ -8,6 +8,8 @@ export const SIMPLE_MODE_NOTICE = "simple-mode-prompt";
 export const CLOUD_INTRO = "cloud-trial-intro-v1";
 export const CLOUD_TRIAL_NOTICE = "cloud-trial-notice";
 export const CLOUD_NOTICE = "cloud-notice";
+/** The always-on offer after first value (always-on-offer.ts): a desktop whose bots stop when the app closes. */
+export const CLOUD_ALWAYS_ON_NOTICE = "cloud-always-on-v1";
 export const STAR_NOTICE = "github-star-dismissed";
 /** Bots on this computer and on another place of the person's (two-places.ts): dismissed per place, by main. */
 export const TWO_PLACES_NOTICE = "two-places";
@@ -31,6 +33,7 @@ export const NOTICES = [
   CLOUD_INTRO,
   CLOUD_TRIAL_NOTICE,
   CLOUD_NOTICE,
+  CLOUD_ALWAYS_ON_NOTICE,
   STAR_NOTICE,
 ] as const;
 

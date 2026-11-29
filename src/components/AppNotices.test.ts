@@ -36,7 +36,7 @@ vi.mock("@/components/EngineLibrary", () => ({ engineReady: (instance: { snapsho
   instance.snapshot.state === "available" && instance.snapshot.authenticated !== false }));
 import { AppNotices } from "./AppNotices";
 import { TwoPlacesCard } from "./TwoPlacesCard";
-import { CLOUD_INTRO, GROK_MOVE_NOTICE, launchNotice, localDay, PRODUCT_HUNT_NOTICE, PRODUCT_HUNT_UNTIL, PRODUCT_HUNT_URL, STAR_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
+import { CLOUD_ALWAYS_ON_NOTICE, CLOUD_INTRO, GROK_MOVE_NOTICE, launchNotice, localDay, PRODUCT_HUNT_NOTICE, PRODUCT_HUNT_UNTIL, PRODUCT_HUNT_URL, STAR_NOTICE, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { track } from "@/lib/analytics";
 import { ADVANCED_MODE_KEY, setAdvancedMode } from "@/lib/interface-mode";
 import { SIMPLE_MODE_PROMPT_KEY } from "@/lib/simple-mode-prompt";
@@ -132,7 +132,7 @@ const press = (label: string) => {
 const FIRST_REPLY = [{ tasks: [{ threadId: "first", usage: { turns: 1 } }] }];
 let session: Map<string, string>;
 const returning = () => { f.state.bots = [{ tasks: [{ threadId: "t", createdAt: 1, usage: { turns: 2 } }] }]; };
-const launchCardsSeen = () => { desk.saved = { seen: [WHATS_NEW_NOTICE] }; storage.set(GROK_MOVE_NOTICE, "1"); storage.set(PRODUCT_HUNT_NOTICE, "1"); storage.set(SIMPLE_MODE_PROMPT_KEY, "1"); };
+const launchCardsSeen = () => { desk.saved = { seen: [WHATS_NEW_NOTICE] }; storage.set(GROK_MOVE_NOTICE, "1"); storage.set(PRODUCT_HUNT_NOTICE, "1"); storage.set(SIMPLE_MODE_PROMPT_KEY, "1"); storage.set(CLOUD_ALWAYS_ON_NOTICE, "1"); };
 const hints = () => f.state.config.onboarding.hintsSeen as string[];
 
 beforeEach(() => {
@@ -167,7 +167,7 @@ describe("the card after the update", () => {
   it("offers the free trial to someone signed out who has used the app before, in the Admin's numbers, with Start free trial and Show me how", async () => {
     returning();
     const html = await launch();
-    const words = [INTRO, "Free for 7 days", "Whilo Cloud runs your bots for you in the cloud, always on.", "Routines run on time, day and night",
+    const words = [INTRO, "Free for 7 days", "Whilo Pets Cloud runs your bots for you in the cloud, always on.", "Routines run on time, day and night",
       "Reach your bots from your phone, even with this computer off", "$5 of Claude credit to start", "Then from $15/month + tax. Cancel any time.",
       "14-day money-back on every plan.", "Start free trial", "Show me how", "Sign in to your Cloud plan", "Not now"];
     for (const text of words) expect(html).toContain(text);
@@ -195,7 +195,7 @@ describe("the card after the update", () => {
     offer = null; expect(await relaunch()).not.toContain(INTRO);
     offer = { ...TRIAL_OFFER, refundDays: undefined, creditUsd: undefined };
     html = await relaunch();
-    expect(html).toContain(INTRO); expect(html).toContain("Voice and cloud computers included");
+    expect(html).toContain(INTRO); expect(html).toContain("Voice and cloud desktops included");
     expect(html).not.toContain("money-back"); expect(html).not.toContain("Claude credit");
   });
 
@@ -431,7 +431,7 @@ describe("the Product Hunt launch card", () => {
 
 
 describe("What's new after the update", () => {
-  const PRO = "Meet the new Whilo Cloud", TEAM = "Shared bots for your whole team";
+  const PRO = "Meet the new Whilo Pets Cloud", TEAM = "Shared bots for your whole team";
   const ID = WHATS_NEW_NOTICE;
   let modal: boolean;
   const steps = () => vi.mocked(track).mock.calls.filter(([event]) => event === "whats_new").map(([, props]) => props as Record<string, unknown>);
@@ -466,7 +466,7 @@ describe("What's new after the update", () => {
     returning(); storage.delete(STAR_NOTICE);
     const html = await launch();
     expect(on(html)).toBe("pro");
-    for (const text of [PRO, TEAM, "Pro · $49/month + tax · 14-day money-back", "Free for 3 days, then $169/month + tax", "Get Pro", "See the new Cloud", "Start a Team", "Next", "Not now"])
+    for (const text of [PRO, TEAM, "Pro+ · $49/month + tax · 14-day money-back", "Free for 3 days, then $169/month + tax", "Get Pro+", "See the new Cloud", "Start a Team", "Next", "Not now"])
       expect(html).toContain(text);
     for (const part of ['role="dialog"', 'aria-modal="true"', 'aria-labelledby="whats-new-pro-title"']) expect(html).toContain(part);
     for (const other of [STAR, INTRO]) expect(html).not.toContain(other);
@@ -476,7 +476,7 @@ describe("What's new after the update", () => {
     expect(seenOnDesktop()).toEqual([]);
     expect(launchNotice(), "it takes the launch").toBe(ID);
 
-    press("Get Pro"); await flush();
+    press("Get Pro+"); await flush();
     expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_whats_new_pro" });
     expect(steps().at(-1)).toEqual(step("get_pro", "pro"));
     await keptForGood();
@@ -513,7 +513,7 @@ describe("What's new after the update", () => {
       vi.clearAllMocks(); fresh(); account = state;
       const html = await relaunch();
       expect(on(html), JSON.stringify(state.entitlement)).toBe("team");
-      expect(html).not.toContain(PRO); expect(html).not.toContain("Next"); expect(html).not.toContain("Get Pro");
+      expect(html).not.toContain(PRO); expect(html).not.toContain("Next"); expect(html).not.toContain("Get Pro+");
       expect(steps()).toEqual([step("seen", "team", "own_plan", true)]);
     }
     press("Start a Team"); await flush();
@@ -670,7 +670,7 @@ describe("What's new after the update", () => {
 });
 
 describe("the product-updates question after the update", () => {
-  const QUESTION = "Get Whilo updates?", POPUP = "Meet the new Whilo Cloud";
+  const QUESTION = "Get Whilo Pets updates?", POPUP = "Meet the new Whilo Pets Cloud";
   const RECEIPT = "R".repeat(43);
   let saved: unknown;
   let accountAnswer: { status: string; textVersion: string } | null;
@@ -797,7 +797,7 @@ describe("no Use my Mac popup", () => {
 });
 
 describe("the Move from Grok Bot popup", () => {
-  const TITLE = "Move from Grok Bot", WHATS_NEW = "Meet the new Whilo Cloud", DIALOG = "THE MOVE DIALOG";
+  const TITLE = "Move from Grok Bot", WHATS_NEW = "Meet the new Whilo Pets Cloud", DIALOG = "THE MOVE DIALOG";
   let modal: boolean;
   const events = () => vi.mocked(track).mock.calls.filter(([name]) => name === "grok_move_popup").map(([, props]) => (props as { action: string }).action);
   const reads = () => vi.mocked(api).mock.calls.map(([path]) => path).filter(path => path === "/api/setup-import/grok");
@@ -935,7 +935,7 @@ describe("the Move from Grok Bot popup", () => {
 });
 
 describe("the Simple mode popup after the update", () => {
-  const TITLE = "Try the new Simple mode", ON = "You&#x27;re on Simple mode", POPUP = "Meet the new Whilo Cloud";
+  const TITLE = "Try the new Simple mode", ON = "You&#x27;re on Simple mode", POPUP = "Meet the new Whilo Pets Cloud";
   let modal: boolean;
   const prompts = () => vi.mocked(track).mock.calls.filter(([event]) => event === "simple_mode_prompt").map(([, props]) => props);
 
@@ -1137,5 +1137,44 @@ describe("bots in two places", () => {
     const ask = vi.fn(async () => ({ suggest: GARAGE }));
     vi.stubGlobal("window", { ogb: { ...windowOn(MY_CLOUD), twoPlaces: { state: ask, accept: ask, dismiss: ask, onChanged: () => () => {} } }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
     expect(await launch(), "a Cloud's page handed the bridge anyway").not.toContain('data-notice="two-places"');
+  });
+});
+
+describe("the always-on offer after first value", () => {
+  const OFFER = "Your bots stop when this app closes";
+  const due = () => { storage.delete(CLOUD_ALWAYS_ON_NOTICE); };
+
+  it("shows once a bot has finished work on this computer, for someone who can still buy, and its CTA opens Add a Cloud", async () => {
+    due();
+    const html = await launch();
+    expect(html).toContain(OFFER);
+    expect(html).toContain("See Cloud plans");
+    expect(html).toContain('data-notice="cloud-always-on"');
+    press("See Cloud plans");
+    expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_card" });
+    await flush();
+    expect(storage.get(CLOUD_ALWAYS_ON_NOTICE)).toBe("1");
+    expect(await settle(), "done for good").not.toContain(OFFER);
+    expect(await launch(), "and never again").not.toContain(OFFER);
+  });
+
+  it("Not now keeps it gone the same way", async () => {
+    due();
+    expect(await launch()).toContain(OFFER);
+    press("Not now");
+    await flush();
+    expect(await launch()).not.toContain(OFFER);
+  });
+
+  it("waits for the first finished turn, and never shows on a Cloud home or to someone who pays", async () => {
+    due();
+    f.state.bots = [{ tasks: [{ threadId: "t", usage: { turns: 0 } }] }];
+    expect(await launch(), "no turn yet").not.toContain(OFFER);
+    returning();
+    account = paid();
+    expect(await launch(), "paid plan").not.toContain(OFFER);
+    account = free;
+    f.state.config.cloudHome = true;
+    expect(await launch(), "already a Cloud home").not.toContain(OFFER);
   });
 });
