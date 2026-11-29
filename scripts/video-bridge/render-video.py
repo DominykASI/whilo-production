@@ -24,7 +24,7 @@ from pathlib import Path
 # whilo/app/scripts/video-bridge -> make-marketing root
 DEFAULT_ROOT = Path(__file__).resolve().parents[4]
 VIDEOS_ROOT = Path(os.environ.get("WHILO_VIDEOS_ROOT", DEFAULT_ROOT / "agents" / "videos"))
-MARKETING_ROOT = Path(os.environ.get("WHILO_MARKETING_ROOT", DEFAULT_ROOT / "marketing"))
+MARKETING_ROOT = Path(os.environ.get("WHILO_MARKETING_ROOT", DEFAULT_ROOT / "whilo" / "marketing"))
 REMOTION_DIR = VIDEOS_ROOT / "dark-channel" / "remotion"
 PUBLIC_AUDIO = REMOTION_DIR / "public" / "audio"
 OUT_DIR = MARKETING_ROOT / "videos"
