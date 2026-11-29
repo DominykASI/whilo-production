@@ -7,6 +7,7 @@ import { applyFont, readFont } from "./lib/fonts";
 import { settleAdvancedModeDefault } from "./lib/interface-mode";
 import { loadPageLanguage } from "./lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "./lib/skins";
+import { applyUiMode, readUiMode } from "./lib/ui-mode";
 import "./styles.css";
 
 // The window's own rail of places (electron/chrome-rail.mjs): see-through but for the rail and its open sheets. Only
@@ -14,6 +15,7 @@ import "./styles.css";
 if (window.ogb?.rail?.expand) {
   settleAdvancedModeDefault();
   applySkinChoice(readSkinChoice());
+  applyUiMode(readUiMode());
   applyFont(readFont());
   document.documentElement.style.background = document.body.style.background = "transparent";
   void Promise.all([bootstrapBrand(), loadPageLanguage()]).then(() => {

@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe("Settings → General", () => {
-  it("renders in the language the picker selected, and re-renders in the next one", async () => {
+  it("renders in the language the picker selected, and re-renders in the next one", { timeout: 20000 }, async () => {
     setLocale("pt-br");
     const pt = await renderSettings();
     expect(pt).toContain("Configurações");

@@ -13,12 +13,15 @@ import { NOTICE_CATEGORIES, type NoticeCategory } from "@/lib/notice-categories"
 import { setNoticeChoice, useNoticeChoice } from "@/lib/notice-prefs";
 import type { LocaleKey } from "@/locales";
 import { SettingRow, Switch } from "./SettingsPrimitives";
+import { ActionSoundsRow, TaskSoundRow } from "./SoundSettingsRows";
 
 export function NotificationRows({ simple = false }: { simple?: boolean }) {
   return (
     <>
       <DeviceNotificationsRow simple={simple} />
       <NotificationSoundsRow simple={simple} />
+      <TaskSoundRow />
+      <ActionSoundsRow />
       <NotificationFeedRow simple={simple} />
       {!simple && <NoticeCategoryRows />}
     </>

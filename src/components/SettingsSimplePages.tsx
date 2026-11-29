@@ -35,6 +35,7 @@ import { NotificationRows } from "./NotificationSettingsRows";
 import { useServerUpdateItem } from "./SidebarProfileMenu";
 import { AdvancedModeRow, BrowserProfilesRow, ColorUserBubblesRow, FollowUpRow, LanguageRow, ReplayTourRow, SendKeyRow, UpdatesRow } from "./AppSettingsRows";
 import { ThemeRow } from "./ThemeRow";
+import { UiModeRow, useUiMode } from "./UiModeRow";
 import { AdminOnly } from "./AdminOnly";
 
 export type SimpleDisclosureId = "ai-more" | "ai-keys" | "computer-elsewhere" | "billing-limits";
@@ -64,6 +65,7 @@ export function SimpleGeneralPage({ has, peopleOpen, onLooks }: { has: Has; peop
       {has("appearance") && (
         <SettingsGroup label={t("settings.section.appearance")} block="appearance">
           <SettingsRows>
+            <UiModeRow simple />
             <ThemeRow simple />
             <PlaceLookRows />
             <ChromeRailRow />
@@ -105,10 +107,13 @@ export function SimpleGeneralPage({ has, peopleOpen, onLooks }: { has: Has; peop
 }
 
 export function SimpleLooksPage({ onBack }: { onBack: () => void }) {
+  const cloud = useUiMode() === "cloud";
   return (
     <>
       <div><button type="button" className="ui-button" onClick={onBack}>{t("settings.simple.looks.back")}</button></div>
-      <div data-settings-block="looks"><SkinPicker /></div>
+      <div data-settings-block="looks">
+        {cloud ? <p className="text-[13px] text-ink-secondary">{t("settings.uiMode.cloudNote")}</p> : <SkinPicker />}
+      </div>
     </>
   );
 }

@@ -48,6 +48,7 @@ import { LicenseExpiryBanner } from "./LicenseExpiryBanner";
 import { WorkspacesSection, workspacesAvailable } from "./WorkspacesSection";
 import { SkinPicker } from "./SkinPicker";
 import { ThemeRow } from "./ThemeRow";
+import { UiModeRow, useUiMode } from "./UiModeRow";
 import { ChatWidthRow, FontRow, SidebarToolsLayoutRow } from "./AppearanceSelectRows";
 import { RoomTurnTimeoutSettings } from "./RoomTurnTimeoutSettings";
 import { McpCallTimeoutSettings } from "./McpCallTimeoutSettings";
@@ -184,6 +185,7 @@ export const openKeyResult = (entry: KeyEntry) => entry.uses ? openKeySettings(e
 export function SettingsModal() {
   const { state, dispatch } = useStore();
   const advanced = useAdvancedMode();
+  const uiMode = useUiMode();
   const remoteActive = window.ogb?.remoteClient?.active === true;
   const requested = state.appSettingsSection;
   const section: AppSettingsSection =
@@ -382,10 +384,15 @@ export function SettingsModal() {
       case "appearance":
         return (
           <>
-            <ThemeRow />
-            <Card title={t("settings.skin.title")} subtitle={t("settings.skin.subtitle")}>
-              <SkinPicker />
-            </Card>
+            <UiModeRow />
+            {uiMode === "classic" && (
+              <>
+                <ThemeRow />
+                <Card title={t("settings.skin.title")} subtitle={t("settings.skin.subtitle")}>
+                  <SkinPicker />
+                </Card>
+              </>
+            )}
             <PlaceLookCard />
             {remoteActive && <AdvancedModeRow />}
             {remoteActive && <LanguageRow />}

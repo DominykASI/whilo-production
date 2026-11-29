@@ -49,6 +49,18 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         winKeys: ["Ctrl", "Shift", "[ / ]"],
       },
       {
+        id: "chat-history-back",
+        description: "Back to the previous chat",
+        macKeys: ["⌘", "["],
+        winKeys: ["Alt", "←"],
+      },
+      {
+        id: "chat-history-forward",
+        description: "Forward to the next chat",
+        macKeys: ["⌘", "]"],
+        winKeys: ["Alt", "→"],
+      },
+      {
         id: "find-conversation",
         description: "Find in conversation",
         macKeys: ["⌘", "F"],

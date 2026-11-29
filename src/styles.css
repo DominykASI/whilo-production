@@ -3156,3 +3156,63 @@ button:disabled.bg-danger {
 .trace-step-box { background: color-mix(in srgb, #8b7cf6 14%, var(--color-card)); border-color: color-mix(in srgb, #8b7cf6 30%, var(--color-card)); }
 .trace-step-ink { color: color-mix(in srgb, #7c6cf0 85%, var(--color-ink)); }
 .trace-tool-ink { color: color-mix(in srgb, #1f9a8c 80%, var(--color-ink)); }
+
+/* ── Whilo Cloud ────────────────────────────────────────────────────────────
+   The second interface mode (`uiMode: "cloud"`, applied as `data-ui="cloud"` on
+   the root next to `data-skin="midnight"`). ChatGPT-grade chrome on Midnight's
+   palette: a narrower centered column, roomier sidebar rows, a bigger modal
+   radius, flat popovers and a neutral focus ring. Every rule is scoped under
+   [data-ui="cloud"]; Classic renders none of it. */
+
+:root[data-ui="cloud"] {
+  --animate-panel-in: panel-in 0.24s cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-sheet-in: sheet-in 0.26s cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-workspace-in: workspace-in 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-pop-in: pop-in 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+  --animate-pop-out: pop-out 0.2s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  --animate-msg-in: msg-in 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* A chosen chat width (wide/full) still wins over the Cloud column. */
+:root[data-ui="cloud"]:not([data-chat-width]) {
+  --chat-column-max: 48rem;
+  --chat-bubble-max: 40rem;
+  --chat-bubble-pct: 86%;
+  --chat-card-pct: 90%;
+  --chat-prose-max: 40rem;
+}
+
+/* Focus reads as a quiet grey ring, never the accent blue. */
+[data-ui="cloud"] :focus-visible {
+  outline: 1px solid var(--color-ink-tertiary);
+  outline-offset: 1px;
+}
+[data-ui="cloud"] :is(input, textarea, select):focus-visible:not([aria-invalid="true"]) {
+  border-color: var(--color-ink-tertiary);
+}
+
+/* The composer pill rests flat: tone and hairline only, no drop shadow. */
+[data-ui="cloud"] [data-tour="composer"] {
+  box-shadow: none;
+}
+
+/* Sidebar thread rows: rounder and a little taller, like a recents list. */
+[data-ui="cloud"] .group\/thread {
+  border-radius: 10px;
+}
+[data-ui="cloud"] [data-sidebar-thread-row] {
+  border-radius: 8px;
+  min-height: 2.5rem;
+}
+
+/* Menus and popovers stay flat in Midnight already; keep them that way even
+   if a future skin token reintroduces a float shadow. */
+[data-ui="cloud"] .popover-surface {
+  box-shadow: none;
+}
+
+/* The settings sheet is the one big modal: ChatGPT-radius, still a sheet on
+   phones (the mobile rule's higher specificity keeps its top corners). */
+[data-ui="cloud"] .glass-popup {
+  border-radius: 28px;
+}

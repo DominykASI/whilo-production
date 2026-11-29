@@ -62,6 +62,7 @@ import { forgetLiveTurns, noteRuntimeTurn, sendStop } from "@/lib/stop-turn";
 import { readLastConversation, rememberConversation } from "@/lib/last-conversation";
 import { readLastBotSection, rememberBotSection } from "@/lib/last-bot-section";
 import { showNotification } from "@/lib/notify";
+import { playDoneChime, playSendCue } from "@/lib/task-sounds";
 import { randomUuid } from "@/lib/random-uuid";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { speechOwner, spokenReplyStream } from "@/lib/spoken-reply-stream";
@@ -2288,6 +2289,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (action.type === "taskSwitched") action = { ...action, bot: withTaskWrites(action.bot) as Bot };
       if (action.type === "botPatched") action = { ...action, bot: withTaskWrites(action.bot) };
       if ((action.type === "send" || action.type === "sendGroup" || action.type === "editMessage") && !action.sendId) action = { ...action, sendId: randomUuid() };
+      if (action.type === "send" || action.type === "sendGroup") playSendCue();
       const botBeforeUpdate =
         action.type === "updateBot" || action.type === "setModel"
           ? stateRef.current.bots.find((candidate) => candidate.id === action.botId)
@@ -3228,6 +3230,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             frame.notification.groupId ?? null,
           );
           rawDispatch({ type: "notificationReceived", entry: frame.notification });
+          if (frame.notification.kind === "done") playDoneChime();
           break;
         case "notifications.read":
           bumpPeripheralVersion("notifications");
