@@ -17,6 +17,7 @@ import { createLiveStreamClient, type LiveResume, type LiveStreamClient } from "
 import { BROWSER_HELD_ELSEWHERE } from "../../shared/browser-held";
 import { passkeyWallAt } from "../../shared/passkey-wall";
 import { browserScope, withBrowserScope } from "@/lib/team-browser";
+import { PERSON_SITE_SHORTCUTS } from "./browser/person-sites";
 
 const button = "rounded-md p-1.5 text-ink-secondary hover:bg-inset hover:text-ink disabled:opacity-40 disabled:cursor-not-allowed";
 const NO_NAV: BrowserNav = { url: "", loading: false, canGoBack: false, canGoForward: false };
@@ -37,7 +38,7 @@ function tabsOf(value: unknown): BrowserTab[] {
  * it, else over the v1 live view. Security: a new connection never replays old input. Only the server gives this view a
  * hold: one of the same person's, when none of their views uses it or when they take it over here.
  */
-export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserSignIn; page?: BrowserPage }) {
+export function LiveBrowser({ bot, signIn, page, person = false }: { bot: Bot; signIn?: BrowserSignIn; page?: BrowserPage; person?: boolean }) {
   const { state } = useStore();
   const [fallback, setFallback] = useState(false);
   const stream = state.config?.browserEngine?.engine === "chrome" && !fallback;
@@ -80,6 +81,8 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   const pageNow = useRef<string | null>(null);
   const latest = useRef({ openSignInPage: () => {}, takeControl: () => {} });
   const signInOpen = state.computerControl?.[bot.id]?.help?.place === "browser";
+  // Person mode: the viewer is the driver, so the first usable connection takes the browser for them.
+  const autoTakeKey = useRef("");
   const scopedThread = browserScope(state.config?.team, bot.threadId).threadId;
   keepNow.current = kept || signInOpen;
   const profileName = bot.browserProfile === "guest" ? t("browser.panel.temporary")
@@ -195,6 +198,16 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
     if (!pageNow.current || pageNow.current === "about:blank") interact({ type: "navigate", url });
   };
   latest.current = { openSignInPage, takeControl };
+  // Once per connection attempt: take the browser for the person, unless someone else's view holds it.
+  useEffect(() => {
+    if (!person) return;
+    if (!control) { autoTakeKey.current = ""; return; }
+    if (!control.canOperate || control.controller === "you" || control.controller === "another-viewer") return;
+    const key = `${attempt}:${bot.id}:${bot.browserProfile ?? ""}`;
+    if (autoTakeKey.current === key) return;
+    autoTakeKey.current = key;
+    latest.current.takeControl();
+  }, [person, control, attempt, bot.id, bot.browserProfile]);
   useEffect(() => {
     if (!signIn || !connected || signInHandled.current === signIn.nonce) return;
     signInHandled.current = signIn.nonce;
@@ -305,6 +318,9 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
       onFullscreen={toggleFullscreen}
       onMaximize={toggleMaximize}
       onProfiles={() => { browserControl.current?.handBack(); setShowProfiles(true); }}
+      shortcuts={person ? PERSON_SITE_SHORTCUTS : undefined}
+      onShortcut={person ? (shortcut) => { if (commandsReady) interact({ type: "navigate", url: shortcut.url }); } : undefined}
+      note={person ? t("browser.person.loginsNote", { name: profileName }) : undefined}
       menu={<MoreMenu
         stream={stream}
         ready={connected && you}
@@ -370,7 +386,7 @@ export function LiveBrowser({ bot, signIn, page }: { bot: Bot; signIn?: BrowserS
   </div>;
 }
 
-export function BrowserPanel({ bot, signIn, page }: { bot: Bot; signIn?: BrowserSignIn; page?: BrowserPage }) {
+export function BrowserPanel({ bot, signIn, page, person = false }: { bot: Bot; signIn?: BrowserSignIn; page?: BrowserPage; person?: boolean }) {
   const { state } = useStore();
   const engine = state.config?.browserEngine;
   const [requested, setRequested] = useState(false);
@@ -385,7 +401,7 @@ export function BrowserPanel({ bot, signIn, page }: { bot: Bot; signIn?: Browser
     finally { setRequested(false); }
   };
   if (bot.browser === false) return <div className="p-5 text-[13px] text-ink-secondary">{t("browser.panel.enableBot")}</div>;
-  if (engine?.kind === "engine" && !installing && !engine.installError) return <LiveBrowser key={bot.id} bot={bot} signIn={signIn} page={page} />;
+  if (engine?.kind === "engine" && !installing && !engine.installError) return <LiveBrowser key={bot.id} bot={bot} signIn={signIn} page={page} person={person} />;
   return <div className="flex min-h-0 flex-1 flex-col items-start justify-center gap-3 rounded-xl bg-card p-5">
     <div className="text-[15px] font-medium text-ink">{engine?.kind === "engine" ? t("browser.panel.installIncomplete") : t("browser.panel.engineNotInstalled")}</div>
     <p className="text-[13px] leading-relaxed text-ink-secondary">{engine?.kind === "engine" ? t("browser.panel.installIncompleteHelp") : engine?.installable && admin !== false ? t("browser.panel.engineNotInstalledHelp", { name: bot.name }) : browserUnavailableReason(state.config)}</p>

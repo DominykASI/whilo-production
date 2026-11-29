@@ -22,6 +22,13 @@ export interface BrowserNav {
   canGoForward: boolean;
 }
 
+/** A one-tap destination under the address bar, for a person driving the page by hand. */
+export interface BrowserShortcut {
+  id: string;
+  label: string;
+  url: string;
+}
+
 const button = "rounded-md p-1.5 text-ink-secondary hover:bg-inset hover:text-ink disabled:cursor-not-allowed disabled:opacity-40";
 
 export type PillState = "connecting" | "watching" | "bot" | "yours" | "held" | "elsewhere" | "taking" | "waiting";
@@ -72,6 +79,10 @@ export const ChromeRow = forwardRef<HTMLInputElement, {
   onFullscreen: () => void;
   onMaximize: () => void;
   onProfiles: () => void;
+  /** Person mode: site shortcuts and a note under the address bar. */
+  shortcuts?: readonly BrowserShortcut[];
+  onShortcut?: (shortcut: BrowserShortcut) => void;
+  note?: string;
 }>(function ChromeRow(props, addressRef) {
   const { botName, tabs, nav, connected, control, takeStatus, commandsReady } = props;
   const [draft, setDraft] = useState("");
@@ -153,6 +164,22 @@ export const ChromeRow = forwardRef<HTMLInputElement, {
         {props.menu}
         <div aria-hidden="true" data-loading={nav.loading} className={`pointer-events-none absolute bottom-0 left-0 h-0.5 bg-accent transition-[width,opacity] duration-500 ${nav.loading ? "w-2/3 opacity-100" : "w-full opacity-0"}`} />
       </form>
+      {props.shortcuts?.length || props.note ? (
+        <div className="flex items-center gap-1.5 overflow-x-auto border-t border-hairline/30 px-2 py-1.5" data-person-bar>
+          {props.shortcuts?.map((shortcut) => (
+            <button
+              key={shortcut.id}
+              type="button"
+              disabled={!commandsReady}
+              onClick={() => props.onShortcut?.(shortcut)}
+              className="shrink-0 rounded-full border border-hairline px-2.5 py-0.5 text-[11px] text-ink-secondary hover:bg-inset hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {shortcut.label}
+            </button>
+          ))}
+          {props.note ? <span className="ml-auto min-w-0 truncate pl-3 text-[11px] text-ink-tertiary" title={props.note}>{props.note}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 });

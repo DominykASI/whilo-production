@@ -34,3 +34,30 @@ describe("browser window controls", () => {
     expect(html).toContain(`title="${exit}" aria-label="${exit}"`);
   });
 });
+
+describe("the person bar", () => {
+  it("renders site shortcuts and the note only when given, disabled until commands are ready", () => {
+    const plain = renderToStaticMarkup(createElement(ChromeRow, props));
+    expect(plain).not.toContain("data-person-bar");
+
+    const html = renderToStaticMarkup(createElement(ChromeRow, {
+      ...props,
+      commandsReady: true,
+      shortcuts: [{ id: "instagram", label: "Instagram", url: "https://www.instagram.com/" }],
+      note: "Logins stay in this profile.",
+    }));
+    expect(html).toContain("data-person-bar");
+    expect(html).toContain(">Instagram</button>");
+    expect(html).toContain("Logins stay in this profile.");
+    expect(html).toMatch(/<button type="button" class="shrink-0 rounded-full[^>]*>Instagram<\/button>/);
+  });
+
+  it("disables the shortcuts while the browser is not ready for commands", () => {
+    const html = renderToStaticMarkup(createElement(ChromeRow, {
+      ...props,
+      shortcuts: [{ id: "reddit", label: "Reddit", url: "https://www.reddit.com/" }],
+    }));
+    expect(html).toContain(">Reddit</button>");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Reddit<\/button>/);
+  });
+});
