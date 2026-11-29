@@ -36,10 +36,11 @@ describe("taking money", () => {
     expect(captured[0]).toEqual({ event: "upgrade_previewed", props: { plan: "max", outcome: "preview", source: "app_settings" } });
   });
 
-  it("fires both 'upgrade_confirmed' and the narrow 'plan_upgraded' only when money moved", () => {
+  it("fires 'upgrade_confirmed', 'plan_upgraded' and 'checkout_completed' only when money moved", () => {
     upgradeConfirmed("pro", "upgraded", "app_usage");
-    expect(captured.map((c) => c.event)).toEqual(["upgrade_confirmed", "plan_upgraded"]);
+    expect(captured.map((c) => c.event)).toEqual(["upgrade_confirmed", "plan_upgraded", "checkout_completed"]);
     expect(captured[1].props).toEqual({ plan: "pro", source: "app_usage" });
+    expect(captured[2].props).toEqual({ plan: "pro", source: "app_usage" });
   });
 
   it("fires only the honest outcome when the upgrade was refused", () => {

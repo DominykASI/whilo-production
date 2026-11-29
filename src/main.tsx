@@ -18,7 +18,11 @@ import { PairPage } from "./pair/PairPage";
 import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
 import { PageBoundary } from "./components/PageBoundary";
 import { endedBeforeReload, forgetEndedSession } from "./lib/session-ended";
+import { initErrorReporting } from "./lib/error-report";
 import "./styles.css";
+
+// First, so errors during boot reach Better Stack when VITE_BETTERSTACK_DSN is set; a no-op otherwise.
+initErrorReporting();
 
 // Before first paint; settleAdvancedModeDefault must run before applySkin writes whilo-skin.
 installBasePathFetch();

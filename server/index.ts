@@ -333,6 +333,7 @@ import { LiveCallController, LiveCallSignedOutError, openLiveSocket } from "./li
 import { liveCallSettings, liveSettingsFor, liveSettingsForClient, saveLiveSettings } from "./live-settings.ts"; import { azureLiveCallRefusal, liveScopeRefusal } from "./live-access.ts";
 import { recordLiveCall, spokenLineFields, titleLiveCall } from "./live-call-record.ts";
 import { narrateTool, toUtterances } from "./tts/speech-text.ts";
+import { installServerErrorReporting, reportServerError } from "./error-report.ts";
 import { createTtsRoutes } from "./routes/tts.ts";
 import { turnStartLogLine } from "./turn-log.ts";
 import { TurnStops, outwardActions, stoppedTurnOutcome, turnEvidence } from "./turn-outcome.ts";
@@ -788,6 +789,9 @@ if (process.env.WHILO_CLI_OWNER_STDIN === "1" && LOOPBACK.trust === "service" &&
   });
 }
 delete process.env.WHILO_CLI_OWNER_STDIN;
+
+// Better Stack error monitoring: a no-op unless BETTERSTACK_DSN/SENTRY_DSN is set.
+installServerErrorReporting();
 // Empty is a deny-all bootstrap state; only Electron's private utility-process port replaces it.
 let desktopMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
 let companionMutationToken: string | undefined = DESKTOP_MANAGED ? "" : undefined;
@@ -13014,6 +13018,19 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     if (method === "GET" && path === "/api/health" && !gate.auth) {
       return json(res, 200, { app: "whilo" });
     }
+    // Deeper public probe for uptime monitors: process liveness plus a coarse self-check, still secret-free.
+    if (method === "GET" && path === "/api/health/deep" && !gate.auth) {
+      res.setHeader("cache-control", "no-store");
+      const mem = process.memoryUsage();
+      return json(res, 200, {
+        ok: true,
+        app: "whilo",
+        service: "whilo",
+        time: new Date().toISOString(),
+        uptimeSeconds: Math.round(process.uptime()),
+        checks: { process: true, heapMb: Math.round(mem.heapUsed / 1024 / 1024) },
+      });
+    }
     // Public: the sign-in page needs the deployment's name and icon, and it holds nothing secret.
     if (method === "GET" && path === "/api/brand" && !gate.auth) {
       return json(res, 200, loadBrand());
@@ -13043,7 +13060,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     if (await workspaceBackupRoutes(req, res, path, auth)) return;
     if (cloudMoveRoutes(res, path)) return;
     // Count requests until their handler returns, not until the browser disconnects: a cancelled upload can still write.
-    if (path.startsWith("/api/") && path !== "/api/events" && path !== "/api/health" && path !== "/api/sync/changes" && !isLongPollPath(path) && !isWorkspaceBackupSessionControl(method, path)) {
+    if (path.startsWith("/api/") && path !== "/api/events" && path !== "/api/health" && path !== "/api/health/deep" && path !== "/api/sync/changes" && !isLongPollPath(path) && !isWorkspaceBackupSessionControl(method, path)) {
       releaseWorkspaceRequest = workspaceMaintenance.request();
     }
 
@@ -15790,6 +15807,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
     return json(res, 404, { error: `no route: ${method} ${path}` });
   } catch (e) {
     const status = (e as any)?.status ?? 500;
+    if (status >= 500) void reportServerError(e, { where: `${method} ${path}`, status });
     const candidateCode = (e as { code?: unknown })?.code;
     const code = typeof candidateCode === "string" && ["guarded_busy", "guarded_branch", "guarded_permissions", "guarded_request_changed", "guarded_request_untracked", "outside_workspace", "no_ai", BOT_LIMIT_CODE, CLOUD_QUOTA_CODE].includes(candidateCode)
       ? candidateCode : undefined;

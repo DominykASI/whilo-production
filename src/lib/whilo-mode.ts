@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { track } from "./analytics";
 import { setAdvancedMode, useAdvancedMode } from "./interface-mode";
 
 export type WhiloExperienceMode = "pets" | "dots";
@@ -26,6 +27,7 @@ function explicitWhiloMode(): WhiloExperienceMode | null {
 }
 
 export function writeWhiloMode(mode: WhiloExperienceMode) {
+  const previous = explicitWhiloMode();
   applyModeToInterface(mode);
   try {
     localStorage.setItem(MODE_KEY, mode);
@@ -33,6 +35,7 @@ export function writeWhiloMode(mode: WhiloExperienceMode) {
   try {
     window.dispatchEvent(new CustomEvent(WHILO_MODE_EVENT, { detail: { mode } }));
   } catch {}
+  if (previous !== mode) track("mode_toggled", { from: previous ?? "default", to: mode });
 }
 
 /**

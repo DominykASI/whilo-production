@@ -4,7 +4,19 @@ import type { CaptureResult, PostHog } from "posthog-js";
 import { appVersion } from "@/lib/app-links";
 import { readAdvancedMode } from "@/lib/interface-mode";
 
-const TOKEN = "phc_m2hP39w8y2gLPvHgDvSXAu6xcZ3agjf4ruL56rGcMZEe";
+// The baked-in phc_ token is a write-only public key, safe to ship in the client; it keeps
+// existing builds reporting. VITE_POSTHOG_KEY overrides it at build time, and the values
+// "off"/"false"/"0" make initAnalytics a no-op (TOKEN stays empty).
+const BAKED_TOKEN = "phc_m2hP39w8y2gLPvHgDvSXAu6xcZ3agjf4ruL56rGcMZEe";
+
+function configuredToken(): string {
+  const env = ((import.meta.env?.VITE_POSTHOG_KEY ?? "") as string).trim();
+  if (env === "off" || env === "false" || env === "0") return "";
+  return env || BAKED_TOKEN;
+}
+
+const TOKEN = configuredToken();
+const API_HOST = (((import.meta.env?.VITE_POSTHOG_HOST ?? "") as string).trim() || "https://us.i.posthog.com");
 
 // Read before init(): an opted-out install must never call posthog.init(), so no request leaves the machine.
 const OPT_OUT_KEY = "whilo-analytics-opt-out";
@@ -18,15 +30,28 @@ let pending: Array<(ph: PostHog) => void> = [];
 // Outranks storage, so a rejected write cannot lose an opt-out.
 let choice: boolean | undefined;
 
+// Browser-level privacy signals apply only when the person has made no explicit choice:
+// an opt-in in Settings (or the desktop switch) outranks them.
+function privacySignal(): boolean {
+  try {
+    const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
+    return nav.doNotTrack === "1" || nav.globalPrivacyControl === true;
+  } catch {
+    return false;
+  }
+}
+
 export function analyticsEnabled(): boolean {
   if (choice !== undefined) return choice;
   const desktop = desktopSwitch()?.enabled();
   if (typeof desktop === "boolean") return desktop;
   try {
-    return localStorage.getItem(OPT_OUT_KEY) !== "1";
+    const stored = localStorage.getItem(OPT_OUT_KEY);
+    if (stored !== null) return stored !== "1";
   } catch {
     return true;
   }
+  return !privacySignal();
 }
 
 export type OptAction = "init" | "opt-in" | "opt-out" | "none";
@@ -71,7 +96,7 @@ function keepStoredOptOut() {
 
 export function initAnalytics(): Promise<void> {
   keepStoredOptOut();
-  if (client || !analyticsEnabled()) return Promise.resolve();
+  if (client || !TOKEN || !analyticsEnabled()) return Promise.resolve();
   loading ??= import("posthog-js")
     .then(({ default: posthog }) => start(posthog))
     .catch(() => {
@@ -84,12 +109,12 @@ export function initAnalytics(): Promise<void> {
 }
 
 function start(posthog: PostHog) {
-  if (!analyticsEnabled()) {
+  if (!TOKEN || !analyticsEnabled()) {
     pending = [];
     return;
   }
   posthog.init(TOKEN, {
-    api_host: "https://us.i.posthog.com",
+    api_host: API_HOST,
     autocapture: false, // never capture clicked-element text (conversation leak)
     capture_pageview: false,
     person_profiles: "identified_only",

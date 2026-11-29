@@ -283,6 +283,7 @@ export function CloudAddDialog({ now = Date.now }: { now?: () => number }) {
     setAccount(result.state);
     if (outcome === "opened" || outcome === "signing-in") {
       setChoosing(false); setError(null); setConflict(false); setNote(null); setTerms(false); track("cloud_checkout_opened", { plan, trial, source: request.source });
+      track("checkout_started", { plan, surface: "cloud_add", source: request.source });
     }
     else if (outcome === "rate-limited") setError("rate-limited");
     else if (outcome === "failed") setError("failed");

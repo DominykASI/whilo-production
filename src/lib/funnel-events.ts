@@ -71,7 +71,10 @@ export function upgradeConfirmed(plan: string | null | undefined, outcome: Upgra
   track("upgrade_confirmed", props);
   // A second, narrow event so a dashboard can count paid conversions without
   // filtering on a property — the number the business is judged on.
-  if (outcome === "upgraded") track("plan_upgraded", { plan: planValue(plan), source: allow(source, UPGRADE_SOURCE) });
+  if (outcome === "upgraded") {
+    track("plan_upgraded", { plan: planValue(plan), source: allow(source, UPGRADE_SOURCE) });
+    track("checkout_completed", { plan: planValue(plan), source: allow(source, UPGRADE_SOURCE) });
+  }
 }
 
 /** A plan was confirmed as moving down, whatever the route (trial end, admin change). */
