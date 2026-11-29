@@ -66,6 +66,12 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         macKeys: ["⌘", "F"],
         winKeys: ["Ctrl", "F"],
       },
+      {
+        id: "open-shortcuts-question",
+        description: "Show keyboard shortcuts cheat sheet",
+        macKeys: ["?"],
+        winKeys: ["?"],
+      },
     ],
   },
   {
@@ -107,6 +113,18 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         macKeys: ["⌘", "/"],
         winKeys: ["Ctrl", "/"],
       },
+      {
+        id: "find-next-match",
+        description: "Next match in the conversation find bar",
+        macKeys: ["Return"],
+        winKeys: ["Enter"],
+      },
+      {
+        id: "find-previous-match",
+        description: "Previous match in the conversation find bar",
+        macKeys: ["⇧", "Return"],
+        winKeys: ["Shift", "Enter"],
+      },
     ],
   },
   {
@@ -123,6 +141,12 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         description: "Hang up a Live call",
         macKeys: ["⌘", "⇧", "H"],
         winKeys: ["Ctrl", "Shift", "H"],
+      },
+      {
+        id: "push-to-talk",
+        description: "Hold to talk during a call",
+        macKeys: ["⌃", "⌥"],
+        winKeys: ["Ctrl", "Alt"],
       },
     ],
   },
@@ -154,7 +178,9 @@ const CATEGORY_KEY: Record<string, LocaleKey> = {
 
 export const shortcutDescription = (item: ShortcutItem): string => {
   const key = `shortcuts.${item.id}`;
-  return Object.hasOwn(en, key) ? t(key as LocaleKey) : item.description;
+  if (Object.hasOwn(en, key)) return t(key as LocaleKey);
+  const helpKey = `kb.shortcut.${item.id}`;
+  return Object.hasOwn(en, helpKey) ? t(helpKey as LocaleKey) : item.description;
 };
 export const shortcutCategory = (group: ShortcutGroup): string => {
   const key = CATEGORY_KEY[group.category];

@@ -1,20 +1,27 @@
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   BookOpen,
   Bot as BotIcon,
   Blocks,
   CalendarClock,
   Clock,
+  Cloud,
   Flag,
   Folder,
   HardDrive,
+  Keyboard,
   MessageSquare,
   MessagesSquare,
+  Play,
+  Plus,
   Search,
   Settings as SettingsIcon,
+  SquarePen,
+  SunMoon,
   Users,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { api, openBot, openThread, useStore, type AppSettingsSection, type Bot, type Group } from "@/state/store";
@@ -27,6 +34,15 @@ import { landOnSearchHit } from "@/lib/focus-message";
 import { imeComposing } from "@/lib/send-key";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { requestDriveDocOpen } from "@/lib/drive";
+import { applyUiMode, readUiMode, subscribeUiMode } from "@/lib/ui-mode";
+import { applySkin, readSkin, THEME_SKINS } from "@/lib/skins";
+import { useRuntimeCapabilities } from "@/lib/runtime-capability";
+import {
+  pushPaletteRecent,
+  readPaletteRecents,
+  writePaletteRecents,
+  type PaletteRecent,
+} from "@/components/command-palette/recents";
 import {
   REVEAL_SIDEBAR_SECTION_EVENT,
   matchGlobalItems,
@@ -46,7 +62,7 @@ interface PalettePage {
 
 type PaletteEntryKind =
   | "bot" | "room" | "message" | "thread" | "section" | "routine" | "skill"
-  | "mission" | "drive" | "scheduled" | "page" | "settings";
+  | "mission" | "drive" | "scheduled" | "page" | "settings" | "action";
 
 /** One flat result row. `kind` says which payload field is set; the shared
  * GlobalSearchItem fields drive matching, the cap and nothing else. */
@@ -63,6 +79,7 @@ interface PaletteEntry extends GlobalSearchItem {
   doc?: WireDriveDoc;
   record?: ScheduledMessage;
   page?: PalettePage;
+  action?: PalettePage;
   settingsSection?: AppSettingsSection;
 }
 
@@ -84,6 +101,9 @@ const SETTINGS_TARGETS: Array<{ section: AppSettingsSection; labelKey: LocaleKey
   { section: "import", labelKey: "settings.section.import", keywords: "import migrate bring" },
   { section: "experimental", labelKey: "settings.section.experimental", keywords: "preview early features" },
 ];
+
+/** Skins that read as dark, so the theme toggle knows which way to flip. */
+const DARK_SKINS = new Set(["midnight", "foundry", "graphite", "dusk", "halloween"]);
 
 interface RemoteSearchData {
   skills: SkillsLibrarySkillWire[];
@@ -107,7 +127,14 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   const [messageHits, setMessageHits] = useState<SearchHit[]>([]);
   const [remote, setRemote] = useState<RemoteSearchData | null>(null);
   const [cursor, setCursor] = useState(0);
+  const [recents, setRecents] = useState<PaletteRecent[]>(() => readPaletteRecents());
   const selectedRef = useRef<HTMLButtonElement>(null);
+  const lastRecordedRef = useRef("");
+  const uiMode = useSyncExternalStore(subscribeUiMode, readUiMode, readUiMode);
+  const capabilities = useRuntimeCapabilities();
+
+  const selectedBot = state.bots.find((bot) => bot.id === state.selectedId && !bot.hidden);
+  const selectedRoom = selectedBot ? undefined : state.groups.find((group) => group.id === state.selectedId && !channelArchived(group));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -184,6 +211,30 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
   }, [open, q]);
 
   useEffect(() => setCursor(0), [q]);
+
+  // The open conversation and its thread are the recents: every select or task
+  // switch anywhere in the app lands here, so "Recent" needs no per-surface hooks.
+  useEffect(() => {
+    const threadRecent = (ownerId: string, ownerName: string, threadId: string, tasks: ReadonlyArray<{ threadId: string; title?: string; archivedAt?: number }> | undefined): PaletteRecent => {
+      const task = tasks?.find((task) => task.threadId === threadId && task.archivedAt === undefined);
+      return { kind: "thread", id: threadId, ownerId, title: task ? task.title || ownerName : ownerName };
+    };
+    const recorded: PaletteRecent[] = [];
+    if (selectedBot) {
+      recorded.push({ kind: "bot", id: selectedBot.id, title: selectedBot.name });
+      if (selectedBot.threadId) recorded.push(threadRecent(selectedBot.id, selectedBot.name, selectedBot.threadId, selectedBot.tasks));
+    } else if (selectedRoom) {
+      recorded.push({ kind: "room", id: selectedRoom.id, title: selectedRoom.name });
+      if (selectedRoom.threadId) recorded.push(threadRecent(selectedRoom.id, selectedRoom.name, selectedRoom.threadId, selectedRoom.tasks));
+    }
+    const signature = recorded.map((entry) => `${entry.kind}:${entry.id}:${entry.title ?? ""}`).join("|");
+    if (!recorded.length || signature === lastRecordedRef.current) return;
+    lastRecordedRef.current = signature;
+    let list = readPaletteRecents();
+    for (const entry of recorded) list = pushPaletteRecent(list, entry);
+    writePaletteRecents(list);
+    setRecents(list);
+  }, [state.selectedId, state.bots, state.groups, selectedBot, selectedRoom]);
 
   useEffect(() => {
     selectedRef.current?.scrollIntoView({ block: "nearest" });
@@ -361,13 +412,140 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     q,
   );
 
+  // Commands, not just navigation: each entry's `run` performs the action and
+  // the palette closes on top of it, same as a page pick.
+  const newThreadRun = selectedBot
+    ? () => dispatch({ type: "newTask", botId: selectedBot.id })
+    : selectedRoom
+      ? () => dispatch({ type: "newGroupTask", groupId: selectedRoom.id })
+      : state.bots.some((bot) => !bot.hidden)
+        ? () => {
+            const first = state.bots.find((bot) => !bot.hidden);
+            if (first) dispatch({ type: "newTask", botId: first.id });
+          }
+        : undefined;
+  const darkSkin = DARK_SKINS.has(readSkin());
+  const interfaceTarget = uiMode === "cloud" ? "classic" : "cloud";
+  const staticActions: PalettePage[] = [
+    {
+      id: "action:new-bot",
+      label: t("sidebar.newBotSimple"),
+      icon: Plus,
+      keywords: "create add agent bot new",
+      run: () => dispatch({ type: "newBot" }),
+    },
+    ...(newThreadRun
+      ? [{
+          id: "action:new-thread",
+          label: t("task.newShort"),
+          icon: SquarePen,
+          keywords: "conversation thread task chat new",
+          run: newThreadRun,
+        } satisfies PalettePage]
+      : []),
+    {
+      id: "action:new-automation",
+      label: t("pal.action.newRoutine"),
+      icon: Zap,
+      keywords: "routine schedule trigger automate automation new",
+      // The setup flow lives inside the Automations page; there is no global
+      // "new routine" dispatch, so the command opens where it starts.
+      run: () => dispatch({ type: "showRoutines", view: "list" }),
+    },
+    {
+      id: "action:switch-interface",
+      label: t("pal.action.switchInterface", { mode: t(interfaceTarget === "cloud" ? "settings.uiMode.cloud" : "settings.uiMode.classic") }),
+      icon: Cloud,
+      keywords: "interface mode classic cloud look ui",
+      run: () => applyUiMode(interfaceTarget),
+    },
+    {
+      id: darkSkin ? "action:theme-light" : "action:theme-dark",
+      label: t(darkSkin ? "pal.action.switchToLight" : "pal.action.switchToDark"),
+      icon: SunMoon,
+      keywords: "theme skin dark light appearance color",
+      run: () => applySkin(darkSkin ? THEME_SKINS.light : THEME_SKINS.dark),
+    },
+    {
+      id: "action:shortcuts",
+      label: t("shortcuts.title"),
+      icon: Keyboard,
+      keywords: "keyboard shortcuts keys help ?",
+      run: () => dispatch({ type: "toggleShortcuts", open: true }),
+    },
+  ];
+  const actionEntries = matchGlobalItems(
+    staticActions.map((action): PaletteEntry => ({ kind: "action", id: action.id, title: action.label, keywords: action.keywords, action })),
+    q,
+  );
+  // Run-now mirrors RoutinesList: desktop only, one row per routine.
+  const runNowEntries = capabilities.isDesktop
+    ? matchGlobalItems(
+        state.routines.map((routine): PaletteEntry => ({
+          kind: "action",
+          id: `action:run-routine:${routine.id}`,
+          title: t("pal.action.runRoutineNow", { name: routine.name }),
+          keywords: `run now execute ${routine.name} routine schedule`,
+          action: {
+            id: `action:run-routine:${routine.id}`,
+            label: routine.name,
+            icon: Play,
+            keywords: "",
+            run: () => dispatch({ type: "runRoutine", routineId: routine.id }),
+          },
+        })),
+        q,
+      )
+    : [];
+  const recentThreadEntry = (recent: PaletteRecent): PaletteEntry | null => {
+    const owners: Array<Bot | Group> = [...state.bots.filter((bot) => !bot.hidden), ...state.groups.filter((group) => !channelArchived(group))];
+    for (const owner of owners) {
+      if (owner.threadId === recent.id) {
+        return { kind: "thread", id: `recent:thread:${recent.id}`, title: owner.name, threadTarget: { botId: owner.id, threadId: recent.id } };
+      }
+      const tasks: ReadonlyArray<{ threadId: string; title: string; archivedAt?: number }> | undefined = owner.tasks;
+      const task = tasks?.find((task) => task.threadId === recent.id && task.archivedAt === undefined);
+      if (task) {
+        return {
+          kind: "thread",
+          id: `recent:thread:${recent.id}`,
+          title: task.title || owner.name,
+          subtitle: owner.name,
+          keywords: "thread task",
+          threadTarget: { botId: owner.id, threadId: recent.id },
+        };
+      }
+    }
+    // Deleted since it was recorded: the stored title still opens the notice path.
+    return recent.title
+      ? { kind: "thread", id: `recent:thread:${recent.id}`, title: recent.title, threadTarget: { botId: recent.ownerId ?? "", threadId: recent.id } }
+      : null;
+  };
+  const recentEntries: PaletteEntry[] = q
+    ? []
+    : recents.flatMap((recent): PaletteEntry[] => {
+        if (recent.kind === "bot") {
+          const bot = state.bots.find((bot) => bot.id === recent.id && !bot.hidden);
+          return bot ? [{ kind: "bot", id: `recent:bot:${bot.id}`, title: bot.name, subtitle: bot.title, bot }] : [];
+        }
+        if (recent.kind === "room") {
+          const group = state.groups.find((group) => group.id === recent.id && !channelArchived(group));
+          return group ? [{ kind: "room", id: `recent:room:${group.id}`, title: group.name, group }] : [];
+        }
+        const entry = recentThreadEntry(recent);
+        return entry ? [entry] : [];
+      });
+
   const groups: Array<{ key: string; label: string; entries: PaletteEntry[] }> = [
+    { key: "actions", label: t("pal.group.actions"), entries: actionEntries },
+    { key: "recent", label: t("pal.group.recent"), entries: recentEntries },
     { key: "bots", label: t("palette.bots"), entries: botEntries },
     { key: "rooms", label: t("palette.groups"), entries: roomEntries },
     ...(q ? [{ key: "messages", label: t("palette.messages"), entries: messageEntries }] : []),
     ...(q ? [{ key: "threads", label: t("threads.title"), entries: threadEntries }] : []),
     { key: "sections", label: t("palette.sections"), entries: sectionEntries },
     { key: "routines", label: t("sidebar.nav.routines"), entries: routineEntries },
+    { key: "runNow", label: t("pal.group.runNow"), entries: runNowEntries },
     { key: "skills", label: t("settings.section.skills"), entries: skillEntries },
     { key: "missions", label: t("sidebar.nav.missions"), entries: missionEntries },
     { key: "drive", label: t("sidebar.nav.drive"), entries: driveEntries },
@@ -426,6 +604,9 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
       case "page":
         entry.page?.run();
         break;
+      case "action":
+        entry.action?.run();
+        break;
       case "settings":
         if (entry.settingsSection) dispatch({ type: "toggleAppSettings", open: true, section: entry.settingsSection });
         break;
@@ -465,6 +646,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
     scheduled: Clock,
     page: Search,
     settings: SettingsIcon,
+    action: Zap,
   };
 
   const row = (key: string, index: number, onPick: () => void, children: React.ReactNode, twoLine = false) => (
@@ -551,7 +733,7 @@ export function CommandPalette({ onOpenChange }: { onOpenChange?: (open: boolean
                       true,
                     );
                   }
-                  const Icon = entry.page?.icon ?? KIND_ICON[entry.kind];
+                  const Icon = entry.page?.icon ?? entry.action?.icon ?? KIND_ICON[entry.kind];
                   return row(
                     entry.id,
                     index,

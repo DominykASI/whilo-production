@@ -140,6 +140,8 @@ export function RoutinesPage({ bot, derived }: PageContext) {
         onOpen={setEditing}
         onLogs={(routine) => dispatch({ type: "showRoutines", section: "logs", botId: bot.id, routineId: routine.id })}
         onToggle={(routine) => dispatch({ type: "updateRoutine", routineId: routine.id, patch: { enabled: !routine.enabled } })}
+        onCreate={() => setEditing("new")}
+        createLabel={t("botPanel.routines.add")}
       />
       <Card>
         <LinkRow data-panel-action="new-routine" icon={Plus} onClick={() => setEditing("new")}>{t("botPanel.routines.add")}</LinkRow>

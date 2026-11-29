@@ -1137,3 +1137,50 @@ export interface WireDriveDoc {
   createdAt: number;
   updatedAt: number;
 }
+
+/* Side threads — a bot's task threads (WireTask rows other than its main
+ * thread) that branch a conversation without losing the main line. The data
+ * model already serves them: `POST /api/bots/:botId/tasks` opens one,
+ * `POST /api/bots/:botId/tasks/:taskId` selects it, PATCH renames/archives it,
+ * and `POST /api/bots/:botId/messages` with `threadId` posts into it. The types
+ * below pin that contract for clients; `SideThreadBranchRequest` reserves the
+ * atomic one-call form a server may add later. */
+
+/** Body of `POST /api/bots/:botId/tasks` when opening a side thread.
+ * `select: false` opens it without stealing the person's current thread —
+ * the response still carries the bot and the new task. */
+export interface SideThreadOpenRequest {
+  title?: string;
+  /** Default true server-side: the new thread becomes the bot's selected one. */
+  select?: boolean;
+  projectId?: string;
+}
+
+/** `POST /api/bots/:botId/tasks` answer: the bot wire (with `tasks` incl. the
+ * new thread) and the created task wire. */
+export interface SideThreadOpenResponse {
+  bot: WireBot;
+  task: WireTask;
+}
+
+/** Reserved contract for a future atomic branch endpoint
+ * `POST /api/bots/:botId/threads/branch`: copy `sourceMessageId` of
+ * `sourceThreadId` into a new side thread in one call. Until a server serves
+ * it, clients compose `SideThreadOpenRequest` + a `send` to the new
+ * `threadId` — the same two calls the group "start a task from message" flow
+ * makes. */
+export interface SideThreadBranchRequest {
+  /** The thread the message lives in (usually the bot's main thread). */
+  sourceThreadId: string;
+  sourceMessageId: string;
+  title?: string;
+  /** Same semantics as SideThreadOpenRequest.select. */
+  select?: boolean;
+}
+
+/** The atomic branch's answer: the bot wire and the seeded first message. */
+export interface SideThreadBranchResponse {
+  bot: WireBot;
+  task: WireTask;
+  message?: WireMessage;
+}

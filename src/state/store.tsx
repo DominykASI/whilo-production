@@ -3232,7 +3232,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             frame.notification.groupId ?? null,
           );
           rawDispatch({ type: "notificationReceived", entry: frame.notification });
-          if (frame.notification.kind === "done") playDoneChime();
+          if (frame.notification.kind === "done") playDoneChime(frame.notification.botId);
           break;
         case "notifications.read":
           bumpPeripheralVersion("notifications");

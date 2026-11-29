@@ -1,5 +1,8 @@
 import { Component, type ReactNode } from "react";
 
+import { ConnectionStatus } from "./connection/ConnectionStatus";
+import { track } from "@/lib/analytics";
+import { reportError } from "@/lib/error-report";
 import { t } from "@/lib/i18n";
 
 // React unmounts everything below a root that has no error boundary when a render or an effect throws (react.dev,
@@ -11,19 +14,31 @@ export class PageBoundary extends Component<{ children: ReactNode }, { error: Er
     return { error: error instanceof Error ? error : new Error(String(error)) };
   }
 
+  componentDidCatch(error: Error) {
+    track("error_boundary_caught", { boundary: "page" });
+    reportError(error, { where: "boundary:page", handled: true });
+  }
+
   render() {
-    if (!this.state.error) return this.props.children;
-    return (
-      <div role="alert" className="flex min-h-screen items-center justify-center p-6 text-center">
-        <div className="max-w-md space-y-3">
-          <h1 className="text-lg font-semibold">{t("page.broken.title")}</h1>
-          <p className="text-sm opacity-75">{t("page.broken.body")}</p>
-          <p className="break-words text-xs opacity-60">{this.state.error.message}</p>
-          <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => location.reload()}>
-            {t("page.broken.reload")}
-          </button>
+    if (this.state.error) {
+      return (
+        <div role="alert" className="flex min-h-screen items-center justify-center p-6 text-center">
+          <div className="max-w-md space-y-3">
+            <h1 className="text-lg font-semibold">{t("page.broken.title")}</h1>
+            <p className="text-sm opacity-75">{t("page.broken.body")}</p>
+            <p className="break-words text-xs opacity-60">{this.state.error.message}</p>
+            <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => location.reload()}>
+              {t("page.broken.reload")}
+            </button>
+          </div>
         </div>
-      </div>
+      );
+    }
+    return (
+      <>
+        <ConnectionStatus />
+        {this.props.children}
+      </>
     );
   }
 }

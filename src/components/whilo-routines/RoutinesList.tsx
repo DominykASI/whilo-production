@@ -1,12 +1,13 @@
 import { AlertTriangle, ArrowUpRight, CalendarClock, CircleAlert, Loader2, Monitor, Pause, Play, Repeat2, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { BotAvatar } from "@/components/Avatar";
+import { EmptyState } from "@/components/empty-state/EmptyState";
 import { Switch } from "@/components/SettingsPrimitives";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useRuntimeCapabilities } from "@/lib/runtime-capability";
 import { routineScheduleSummary } from "@/lib/routine-schedule-text";
-import { latestRoutineRun, partlyDone, routineHeldNote, routineRunLabel, routineRunText, routineRunTime } from "@/lib/routine-display";
+import { latestRoutineRun, partlyDone, routineHeldNote, routineNextWhen, routineRunLabel, routineRunText, routineRunTime } from "@/lib/routine-display";
 import { whiloText } from "@/lib/whilo-workflow-text";
 import type { Routine, RoutineRun } from "@/lib/routines";
 import { useStore, type Bot } from "@/state/store";
@@ -15,6 +16,8 @@ type Filter = "all" | "active" | "paused" | "problems";
 
 function statusKey(routine: Routine, latest: RoutineRun | undefined): { key: string; tone: string } {
   if (!routine.enabled) return { key: "whiloRoutines.paused", tone: "text-ink-secondary" };
+  if (latest && latest.status === "queued") return { key: "whiloRoutines.statusQueued", tone: "text-ink-secondary" };
+  if (latest && latest.status === "waiting") return { key: "whiloRoutines.statusWaiting", tone: "text-warning" };
   if (latest && (latest.status === "failed" || latest.status === "missed")) return { key: partlyDone(latest) ? "whiloRoutines.statusPartial" : "whiloRoutines.statusFailed", tone: "text-danger" };
   if (latest && latest.status === "running") return { key: "whiloRoutines.statusRunning", tone: "text-accent" };
   if (routine.schedule.type === "once" && routine.nextRunAt === null && routine.schedule.at <= Date.now()) {
@@ -161,16 +164,15 @@ export function RoutinesList({ isDesktop, onOpenRoutine, onOpenLogs, onCreate }:
         )}
 
         {!loading && rows.length === 0 && (
-          <div className="mt-10 rounded-2xl border border-dashed border-hairline/50 p-10 text-center">
-            <Repeat2 size={22} className="mx-auto mb-3 text-ink-tertiary" aria-hidden />
-            <h2 className="text-[15px] font-semibold text-ink">{whiloText("whiloRoutines.emptyTitle")}</h2>
-            <p className="mx-auto mt-1 max-w-[420px] text-[12.5px] leading-relaxed text-ink-secondary">{whiloText("whiloRoutines.emptyBody")}</p>
-            {onCreate && (
-              <button type="button" onClick={onCreate} className="mt-5 rounded-xl bg-accent px-4 py-2.5 text-[12.5px] font-semibold text-accent-ink hover:brightness-110">
-                {whiloText("whiloRoutines.newRoutine")}
-              </button>
-            )}
-          </div>
+          <EmptyState
+            className="mt-6 rounded-2xl border border-dashed border-hairline/50"
+            icon={Repeat2}
+            title={t("routines.empty.title")}
+            body={t("routines.empty.body")}
+            example={{ title: t("es.routines.exampleTitle"), detail: t("es.routines.exampleDetail") }}
+            primaryAction={onCreate ? { label: whiloText("whiloRoutines.newRoutine"), onClick: onCreate, icon: Repeat2 } : undefined}
+            secondaryAction={query.trim() !== "" || filter !== "all" ? { label: t("es.clearFilters"), onClick: () => { setQuery(""); setFilter("all"); } } : undefined}
+          />
         )}
 
         <ul aria-label={whiloText("whiloRoutines.title")} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -230,7 +232,7 @@ export function RoutinesList({ isDesktop, onOpenRoutine, onOpenLogs, onCreate }:
                     <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-tertiary">{whiloText("whiloRoutines.card.nextRun")}</dt>
                     <dd className="mt-0.5">
                       {routine.enabled && routine.nextRunAt !== null ? (
-                        <span className="text-ink">{whiloText("whiloRoutines.nextAt", { time: timeText(routine.nextRunAt) })}</span>
+                        <span className="text-ink">{routineNextWhen(routine.nextRunAt)}</span>
                       ) : (
                         <span className="text-ink-secondary">{whiloText(routine.enabled ? "whiloRoutines.noNext" : "whiloRoutines.paused")}</span>
                       )}

@@ -13,6 +13,7 @@ import { CLOUD_INTENT_GIVEN, cloudSetupStage } from "@/lib/cloud-setup";
 import { cornerPopupWaits, firstChatQuiet, firstReplyPending } from "@/lib/corner-popup";
 import { CLOUD_ALWAYS_ON_NOTICE, CLOUD_INTRO, CLOUD_NOTICE, CLOUD_TRIAL_NOTICE, dismissNotice, GROK_MOVE_NOTICE, introShown, introStage, launchNotice, markLaunchNotice, nextNotice, noticeSeen, PRODUCT_HUNT_NOTICE, PRODUCT_HUNT_UNTIL, PRODUCT_HUNT_URL, SIMPLE_MODE_NOTICE, STAR_NOTICE, TWO_PLACES_NOTICE, UPDATES_CONSENT_NOTICE, usedBefore, WHATS_NEW_NOTICE } from "@/lib/notices";
 import { useTwoPlaces } from "@/lib/two-places";
+import { usePlaces } from "@/lib/places";
 import { useSimpleModePromptSeen } from "@/lib/simple-mode-prompt";
 import { reportWhatsNew, WHATS_NEW_SOURCES, whatsNewAudience, whatsNewView, type WhatsNewAction, type WhatsNewSlide } from "@/lib/whats-new";
 import { cloudSignInDue, onboardingCloudOffered, welcomeFinishedThisLaunch, type WelcomeViewer } from "@/lib/onboarding";
@@ -45,11 +46,12 @@ function StarCard({ onDismiss }: { onDismiss: () => void }) {
   </NoticeCard>;
 }
 
-function AlwaysOnOfferCard({ onChoose, onDismiss }: { onChoose: () => void; onDismiss: () => void }) {
+function AlwaysOnOfferCard({ onChoose, onOwn, onDismiss }: { onChoose: () => void; onOwn?: () => void; onDismiss: () => void }) {
   return <NoticeCard titleId="cloud-always-on-title" notice="cloud-always-on" icon={Cloud} title={t("cloudOffer.title")} onDismiss={onDismiss}>
     <p className="mb-3 mt-1 text-[13px] text-ink-secondary">{t("cloudOffer.body")}</p>
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" className={PRIMARY_BUTTON} onClick={onChoose}>{t("cloudOffer.action")}</button>
+      {onOwn && <button type="button" className="py-2 text-[13px] font-medium text-ink-secondary hover:text-ink" onClick={onOwn}>{t("cloudOffer.ownAction")}</button>}
       <NotNowButton onClick={onDismiss} />
     </div>
   </NoticeCard>;
@@ -99,6 +101,7 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   const updater = useUpdaterState();
   const intent = useCloudIntent();
   const moving = useMoveQuiet(now);
+  const places = usePlaces();
   const mausBot = useWhiloWelcomeDue(viewer);
   // Bots in two places: this computer's page only, where main knows what lives here.
   const two = useTwoPlaces();
@@ -316,8 +319,14 @@ export function AppNotices({ quiet = false, viewer = null, now = Date.now }: { q
   }
   if (notice === CLOUD_ALWAYS_ON_NOTICE) {
     const done = () => { close(); save(CLOUD_ALWAYS_ON_NOTICE); };
+    // The other 24/7 path: the person's own computer as the host, through the rail's existing add-place sheet.
+    const canAddOwn = Boolean(places.add.link || places.add.address);
     return <AlwaysOnOfferCard
       onChoose={() => { done(); dispatch({ type: "openCloudAdd", source: "app_card" }); }}
+      onOwn={canAddOwn ? () => {
+        done();
+        document.querySelector<HTMLElement>("[data-rail-add]")?.click();
+      } : undefined}
       onDismiss={done} />;
   }
   if (notice === STAR_NOTICE) return <StarCard onDismiss={() => { close(); save(STAR_NOTICE); }} />;

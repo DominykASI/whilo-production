@@ -1,3 +1,4 @@
+import { BotAvatar } from "@/components/Avatar";
 import { FileText, Loader2, Repeat2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -5,9 +6,10 @@ import type { Routine, RoutineRun } from "@/lib/routines";
 import { scheduleLabel } from "@/lib/schedule-label";
 import { latestRoutineRun, routineDateTime, routineFinished, routineHeldNote, routineNextLabel, routineRunLabel, routineRunText, routineRunTone, routineScheduleState } from "@/lib/routine-display";
 import type { Bot } from "@/state/store";
+import { EmptyState } from "../empty-state/EmptyState";
 import { Switch } from "../SettingsPrimitives";
 
-export function RoutineList({ routines, runs, bots, loading, error, onOpen, onLogs, onToggle }: {
+export function RoutineList({ routines, runs, bots, loading, error, onOpen, onLogs, onToggle, onCreate, createLabel }: {
   routines: Routine[];
   runs: RoutineRun[];
   bots?: Bot[];
@@ -16,18 +18,33 @@ export function RoutineList({ routines, runs, bots, loading, error, onOpen, onLo
   onOpen: (routine: Routine) => void;
   onLogs: (routine: Routine) => void;
   onToggle?: (routine: Routine) => void;
+  onCreate?: () => void;
+  createLabel?: string;
 }) {
   const sorted = [...routines].sort((a, b) => Number(b.enabled) - Number(a.enabled) || (a.nextRunAt ?? Infinity) - (b.nextRunAt ?? Infinity) || a.name.localeCompare(b.name));
   return <div className="space-y-3" aria-label={t("routines.list")}>
     {error && <div role="alert" className="rounded-lg bg-danger/10 p-3 text-[12px] text-danger">{t("routines.loadError")}</div>}
     {loading && <p role="status" className="flex items-center gap-2 p-3 text-[12px] text-ink-secondary"><Loader2 size={14} className="animate-spin" />{t("routines.loading")}</p>}
-    {!loading && !error && sorted.length === 0 && <div className="rounded-xl border border-dashed border-hairline/50 p-5 text-center text-[13px] text-ink-secondary"><Repeat2 size={20} className="mx-auto mb-2 opacity-60" />{t("routines.empty")}</div>}
+    {!loading && !error && sorted.length === 0 && (
+      <EmptyState
+        className="rounded-xl border border-dashed border-hairline/50 py-10"
+        icon={Repeat2}
+        title={t("routines.empty")}
+        body={t("es.routines.body")}
+        example={{ title: t("es.routines.exampleTitle"), detail: t("es.routines.exampleDetail") }}
+        primaryAction={onCreate && createLabel ? { label: createLabel, onClick: onCreate, icon: Repeat2 } : undefined}
+      />
+    )}
     {sorted.map((routine) => {
       const latest = latestRoutineRun(routine.id, runs);
       const said = latest && (latest.attention ? "attention" : latest.error ? "error" : latest.output ? "output" : null);
       const bot = bots?.find((candidate) => candidate.id === routine.botId);
       const switched = onToggle !== undefined && !routineFinished(routine);
-      return <article key={routine.id} className="rounded-xl border border-hairline/40 bg-card p-3.5" aria-label={routine.name}>
+      return <article key={routine.id} className="flex gap-3 rounded-xl border border-hairline/40 bg-card p-3.5" aria-label={routine.name}>
+        {bot
+          ? <BotAvatar bot={bot} size={30} animated={latest?.status === "running"} state={latest?.status === "running" ? "working" : routine.enabled ? "idle" : "sleeping"} />
+          : <span aria-hidden className="size-[30px] shrink-0 rounded-full bg-inset" />}
+        <div className="min-w-0 flex-1">
         <div className="flex items-start gap-2">
           <button type="button" onClick={() => onOpen(routine)} className="min-w-0 flex-1 text-left hover:text-accent">
             <span className="block truncate text-[13px] font-semibold text-ink">{routine.name}</span>
@@ -53,6 +70,7 @@ export function RoutineList({ routines, runs, bots, loading, error, onOpen, onLo
           {t("routines.skippedRuns", { count: routine.skippedRuns })}
           {routine.lastSkippedAt != null && <> · {t("routines.lastSkipped", { date: routineDateTime(routine.lastSkippedAt) })}</>}
         </p>}
+        </div>
       </article>;
     })}
   </div>;

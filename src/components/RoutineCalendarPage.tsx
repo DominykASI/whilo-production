@@ -36,6 +36,8 @@ import { BotAvatar } from "@/components/Avatar";
 import { useBotEditor } from "./bot-settings/BotEditorContext";
 import { pathForFile } from "@/components/ComposerAttachments";
 import { ResultsDestination } from "@/components/routines/ResultsDestination";
+import { NextRunsPreview } from "@/components/routines/NextRunsPreview";
+import { nextScheduleRuns } from "@/lib/routine-schedule-preview";
 import { CronScheduleFields, CronSchedulePreview } from "@/components/routines/CronScheduleFields";
 import { cronChoiceFor, cronDraftFor, cronEditorValue, isCronChoice, type CronChoice } from "@/components/routines/cron-editor";
 import { partlyDone, routineRunLabel, routineRunsOn, routineRunText, routineRunTime, routineScheduleState } from "@/lib/routine-display";
@@ -409,6 +411,29 @@ export function EventEditor({
   const cron = isCronChoice(recurrence)
     ? cronEditorValue(recurrence, cronDraft, editorOpenedAt, !cronChanged && schedule.type === "cron" ? schedule : undefined)
     : null;
+  // Cron fields preview their own runs; limit_reset waits on the engine's reset, which only the server knows.
+  const previewSchedule: RoutineSchedule | null = (() => {
+    if (recurrence === "limit_reset" || isCronChoice(recurrence) || !Number.isFinite(at)) return null;
+    if (recurrence === "interval") {
+      if (intervalInvalid || intervalDaysInvalid || intervalWindowInvalid || intervalEndInvalid) return null;
+      if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1) return null;
+      return {
+        type: "interval",
+        everyMinutes: intervalMinutes,
+        anchorAt: intervalAnchorForSave(Date.now(), intervalMinutes, existingIntervalSchedule),
+        ...(selectedIntervalWeekdays ? { weekdays: [...selectedIntervalWeekdays].sort() } : {}),
+        ...(selectedIntervalWindow ? { window: selectedIntervalWindow } : {}),
+        ...(intervalEndsAt != null ? { endsAt: intervalEndsAt } : {}),
+      };
+    }
+    return makeRoutineSchedule(recurrence, at, weekdays, intervalMinutes, {
+      anchorAt: 0,
+      weekdays: null,
+      window: null,
+      endsAt: null,
+    });
+  })();
+  const previewRuns = previewSchedule ? nextScheduleRuns(previewSchedule, Date.now()) : [];
 
   const selectRecurrence = (choice: RecurrenceChoice) => {
     if (choice === "interval" && !intervalTimeoutDefaultApplied) {
@@ -911,6 +936,13 @@ export function EventEditor({
                 </div>
                 {!repeatChoices.some(([choice]) => choice === recurrence) && <div className="text-[12px] text-ink-secondary">{t("routines.editor.customRepeat")}</div>}
               </div>
+            </div>
+          )}
+
+          {previewRuns.length > 0 && (
+            <div className="flex items-start gap-4">
+              <Clock3 size={18} className="mt-1 shrink-0 text-ink-secondary" />
+              <div className="min-w-0 flex-1"><NextRunsPreview runs={previewRuns} /></div>
             </div>
           )}
 

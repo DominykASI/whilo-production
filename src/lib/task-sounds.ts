@@ -3,6 +3,7 @@
 // gesture because browsers suspend it otherwise. Ported from the reference's completion-sound.ts
 // and action-sounds.ts; defaults match it: the chime is on, the action tick is off.
 import { useSyncExternalStore } from "react";
+import { botNoticeAllows } from "./bot-notification-levels";
 import { noticeAllowed } from "./notice-categories";
 import { noticeChoice } from "./notice-prefs";
 
@@ -162,14 +163,18 @@ function tone(
   oscillator.stop(at + seconds);
 }
 
-/** The "done" chime's gates: the task-sound switch and the replies notice category both apply. */
-export function doneChimeAllowed(): boolean {
-  return taskSoundEnabled() && noticeAllowed(noticeChoice(), "done");
+/** The "done" chime's gates: the task-sound switch, the replies notice category, and the agent's own level all apply. */
+export function doneChimeAllowed(botId?: string): boolean {
+  return (
+    taskSoundEnabled() &&
+    noticeAllowed(noticeChoice(), "done") &&
+    (botId === undefined || botNoticeAllows(botId, "done"))
+  );
 }
 
-/** The "done" notice's chime. */
-export function playDoneChime(): void {
-  if (!doneChimeAllowed()) return;
+/** The "done" notice's chime. `botId` is the agent that finished; without one the chime is a UI cue and always allowed. */
+export function playDoneChime(botId?: string): void {
+  if (!doneChimeAllowed(botId)) return;
   const context = soundContext();
   if (!context) return;
   tone(context, context.currentTime, 420, 160, CHIME_SECONDS, 0.16, "sine");

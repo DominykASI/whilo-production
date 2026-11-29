@@ -18,6 +18,7 @@ import {
 } from "@/lib/thread-list";
 import { useStore, type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
+import { EmptyState } from "./empty-state/EmptyState";
 
 /** What a row says about its channel: the name, and the members as avatars, pets only. */
 function ChannelHeading({ groupId, groupName, memberIds, bots }: {
@@ -172,7 +173,30 @@ export function ThreadsPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-6">
         {visible.length === 0 ? (
-          <p className="px-3 py-10 text-center text-[13px] text-ink-secondary">{t("threads.empty")}</p>
+          all.length === 0 ? (
+            <EmptyState
+              className="mt-8"
+              icon={MessagesSquare}
+              title={t("es.threads.title")}
+              body={t("es.threads.body")}
+              example={{ title: t("es.threads.exampleTitle"), detail: t("es.threads.exampleDetail") }}
+              primaryAction={{
+                label: t("es.threads.start"),
+                icon: MessagesSquare,
+                onClick: () => {
+                  const channel = groups.find((group) => !group.dm);
+                  if (channel) {
+                    dispatch({ type: "select", id: channel.id });
+                    dispatch({ type: "newGroupTask", groupId: channel.id });
+                  } else {
+                    dispatch({ type: "showChat" });
+                  }
+                },
+              }}
+            />
+          ) : (
+            <p className="px-3 py-10 text-center text-[13px] text-ink-secondary">{t("threads.empty")}</p>
+          )
         ) : (
           visible.map((group) => (
             <section key={group.groupId} data-thread-group={group.groupId} className="mb-1">

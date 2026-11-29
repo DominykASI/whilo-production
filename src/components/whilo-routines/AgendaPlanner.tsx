@@ -1,5 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, CirclePause, Clock3, Globe2, Loader2, Monitor, X } from "lucide-react";
 import { useMemo } from "react";
+import { EmptyState } from "@/components/empty-state/EmptyState";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { routineScheduleSummary } from "@/lib/routine-schedule-text";
@@ -493,16 +494,14 @@ export function AgendaSkeleton({ rows = 7 }: { rows?: number }) {
 
 export function AgendaEmpty({ onCreate }: { onCreate?: (() => void) | undefined }) {
   return (
-    <div className="grid place-items-center gap-3 rounded-2xl border border-dashed border-hairline/50 p-10 text-center">
-      <Clock3 size={22} className="text-ink-tertiary" aria-hidden />
-      <h2 className="text-[15px] font-semibold text-ink">{whiloText("whiloRoutines.emptyTitle")}</h2>
-      <p className="max-w-[420px] text-[12.5px] leading-relaxed text-ink-secondary">{whiloText("whiloRoutines.emptyBody")}</p>
-      {onCreate && (
-        <button type="button" onClick={onCreate} className="rounded-xl bg-accent px-4 py-2.5 text-[12.5px] font-semibold text-accent-ink hover:brightness-110">
-          {whiloText("whiloRoutines.newRoutine")}
-        </button>
-      )}
-    </div>
+    <EmptyState
+      className="rounded-2xl border border-dashed border-hairline/50"
+      icon={Clock3}
+      title={whiloText("whiloRoutines.emptyTitle")}
+      body={whiloText("whiloRoutines.emptyBody")}
+      example={{ title: t("es.routines.exampleTitle"), detail: t("es.routines.exampleDetail") }}
+      primaryAction={onCreate ? { label: whiloText("whiloRoutines.newRoutine"), onClick: onCreate } : undefined}
+    />
   );
 }
 

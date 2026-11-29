@@ -8,6 +8,8 @@ import { isLiveCallRunning, useLiveMedia } from "@/lib/live-call-media";
 import { speaker } from "@/lib/tts";
 import { cn } from "@/lib/cn";
 
+const SPEEDS = [1, 1.5, 2] as const;
+
 export interface VoiceNoteAttachment {
   kind: "audio";
   path: string;
@@ -41,6 +43,8 @@ export function VoiceNoteBubble({
   );
   const [time, setTime] = useState(0);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [rate, setRate] = useState<number>(1);
+  const [failed, setFailed] = useState(false);
   const transcript = attachment.text?.trim() ?? "";
   const onLiveCall = isLiveCallRunning(useLiveMedia().phase);
 
@@ -68,9 +72,16 @@ export function VoiceNoteBubble({
     releaseRef.current?.();
     const release = speaker.claimExternalVoice(() => audio.pause());
     releaseRef.current = release;
+    audio.playbackRate = rate;
     // A refused play() never fires pause, so the claim comes back here, if this attempt's claim is still the active
     // one.
     void audio.play().catch(() => giveBackVoice(release));
+  };
+
+  const cycleSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(rate as (typeof SPEEDS)[number]) + 1) % SPEEDS.length] ?? 1;
+    setRate(next);
+    if (audioRef.current) audioRef.current.playbackRate = next;
   };
 
   const seek = (next: number) => {
@@ -95,6 +106,11 @@ export function VoiceNoteBubble({
           }}
           onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
           onPlay={() => setPlaying(true)}
+          onError={() => {
+            setPlaying(false);
+            setFailed(true);
+            giveBackVoice();
+          }}
           onPause={(event) => {
             // A queued pause can land after playback already resumed.
             if (!event.currentTarget.paused) return;
@@ -109,9 +125,9 @@ export function VoiceNoteBubble({
         <button
           type="button"
           onClick={toggle}
-          disabled={onLiveCall && !playing}
-          aria-label={playing ? t("chat.voiceNote.pause") : onLiveCall ? t("chat.voiceNote.onLiveCall") : t("chat.voiceNote.play")}
-          title={playing ? t("chat.voiceNote.pause") : onLiveCall ? t("chat.voiceNote.onLiveCall") : t("chat.voiceNote.play")}
+          disabled={failed || (onLiveCall && !playing)}
+          aria-label={failed ? t("vo.voiceNote.failed") : playing ? t("chat.voiceNote.pause") : onLiveCall ? t("chat.voiceNote.onLiveCall") : t("chat.voiceNote.play")}
+          title={failed ? t("vo.voiceNote.failed") : playing ? t("chat.voiceNote.pause") : onLiveCall ? t("chat.voiceNote.onLiveCall") : t("chat.voiceNote.play")}
           className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {playing ? <Pause size={13} className="fill-current" /> : <Play size={13} className="translate-x-px fill-current" />}
@@ -130,7 +146,20 @@ export function VoiceNoteBubble({
         <span className="shrink-0 text-[11px] tabular-nums text-ink-secondary">
           {clock(time)} / {duration === null ? "--:--" : clock(duration)}
         </span>
+        <button
+          type="button"
+          onClick={cycleSpeed}
+          disabled={failed}
+          aria-label={t("vo.voiceNote.speed", { rate: String(rate) })}
+          title={t("vo.voiceNote.speed", { rate: String(rate) })}
+          className="shrink-0 rounded-md px-1 py-0.5 text-[11px] tabular-nums text-ink-secondary transition-colors hover:bg-raised hover:text-ink disabled:opacity-40"
+        >
+          {rate}×
+        </button>
       </div>
+      {failed && (
+        <p role="status" className="mt-1 text-[12px] text-danger">{t("vo.voiceNote.failed")}</p>
+      )}
       {transcript && (
         <>
           <button

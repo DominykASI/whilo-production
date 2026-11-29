@@ -22,8 +22,24 @@ export function MissionsPage() {
   useEffect(() => { reload(); }, []);
 
   const owners = useMemo<MissionOwnerSource[]>(() => [
-    ...state.bots.filter((bot) => !bot.hidden).map((bot) => ({ id: bot.id, name: bot.name, kind: "bot" as const, threadId: bot.threadId, tasks: bot.tasks ?? [] })),
-    ...state.groups.map((group) => ({ id: group.id, name: group.name, kind: "room" as const, threadId: group.threadId, tasks: group.tasks ?? [] })),
+    ...state.bots.filter((bot) => !bot.hidden).map((bot) => ({
+      id: bot.id, name: bot.name, kind: "bot" as const, threadId: bot.threadId,
+      busy: bot.busy, activity: bot.activity,
+      awaiting: bot.awaiting, waitingForTeammates: bot.waitingForTeammates,
+      avatar: {
+        kind: "bot" as const, name: bot.name, color: bot.color, avatarUrl: bot.avatarUrl,
+        avatarCrop: bot.avatarCrop, avatarZoom: bot.avatarZoom,
+        avatarFocusX: bot.avatarFocusX, avatarFocusY: bot.avatarFocusY,
+        mascotBody: bot.mascotBody, mascotFaceColor: bot.mascotFaceColor,
+      },
+      tasks: bot.tasks ?? [],
+    })),
+    ...state.groups.map((group) => ({
+      id: group.id, name: group.name, kind: "room" as const, threadId: group.threadId,
+      busy: group.working || Boolean(group.busyBotId),
+      avatar: { kind: "room" as const, name: group.name },
+      tasks: group.tasks ?? [],
+    })),
   ], [state.bots, state.groups]);
 
   const mutate = (request: Promise<unknown>) => {
@@ -44,6 +60,7 @@ export function MissionsPage() {
         onDelete={(mission) => mutate(api(`/api/missions/${mission.id}`, { method: "DELETE" }))}
         onLink={(mission, threadId) => mutate(api(`/api/missions/${mission.id}`, { method: "PATCH", body: JSON.stringify({ taskIds: [...mission.taskIds, threadId] }) }))}
         onUnlink={(mission, threadId) => mutate(api(`/api/missions/${mission.id}`, { method: "PATCH", body: JSON.stringify({ taskIds: mission.taskIds.filter((id) => id !== threadId) }) }))}
+        onBrowseMarketplace={() => dispatch({ type: "showSurface", surface: "marketplace" })}
       />
     </>
   );

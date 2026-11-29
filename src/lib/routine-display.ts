@@ -1,7 +1,7 @@
 import type { Routine, RoutineRun } from "./routines";
 import { activeLocale, t } from "./i18n";
 import { routineLineText } from "./activity-text";
-import { clockOptions } from "./clock-time";
+import { clockOptions, formatTime } from "./clock-time";
 
 export function routineRunTime(run: RoutineRun): number {
   return run.createdAt || run.startedAt || run.scheduledFor;
@@ -35,6 +35,28 @@ export function routineDateTime(at: number): string {
   return new Date(at).toLocaleString(activeLocale(), { month: "short", day: "numeric", ...clockOptions(activeLocale()) });
 }
 
+const DAY_MS = 86_400_000;
+
+function dayStart(at: number): number {
+  const date = new Date(at);
+  date.setHours(0, 0, 0, 0);
+  return date.getTime();
+}
+
+/** When a routine fires next, in words: "today 9:00", "tomorrow 9:00", "Friday 9:00", "Oct 23, 9:00". */
+export function routineNextWhen(at: number, now = Date.now()): string {
+  const days = Math.round((dayStart(at) - dayStart(now)) / DAY_MS);
+  if (days === 0) return t("automations.time.today", { time: formatTime(at) });
+  if (days === 1) return t("automations.time.tomorrow", { time: formatTime(at) });
+  if (days > 1 && days < 7) {
+    return t("automations.time.dayAt", {
+      day: new Date(at).toLocaleDateString(activeLocale(), { weekday: "long" }),
+      time: formatTime(at),
+    });
+  }
+  return `${new Date(at).toLocaleDateString(activeLocale(), { month: "short", day: "numeric" })}, ${formatTime(at)}`;
+}
+
 export function routineFinished(routine: Routine): boolean {
   return routine.schedule.type === "once" && routine.nextRunAt == null && routine.schedule.at <= Date.now();
 }
@@ -51,7 +73,7 @@ export function routineHeldNote(routine: Routine): string | null {
 
 export function routineNextLabel(routine: Routine): string {
   if (!routine.enabled) return routineScheduleState(routine);
-  return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRun", { time: routineDateTime(routine.nextRunAt) });
+  return routine.nextRunAt == null ? t("routines.noNextRun") : t("routines.nextRunWhen", { when: routineNextWhen(routine.nextRunAt) });
 }
 
 export function routineRunsOn({ roomGoal, runOn, computer, cloudHome }: {

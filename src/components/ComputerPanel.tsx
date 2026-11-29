@@ -19,6 +19,7 @@ import { listenLiveFrames } from "@/lib/live-events";
 import { CloudScreenPreview } from "./CloudScreenPreview";
 import { isActiveTurnRefusal, isRemoteScreenshotContention } from "@/lib/remote-desktop";
 import { CloudBackendPicker } from "./CloudBackendPicker";
+import { CloudComputerStatus } from "./cloud-computer/CloudComputerStatus";
 import { useDesktopCapabilities } from "./DesktopCapabilities";
 import { RoutinesSection } from "./bot-settings/RoutinesSection";
 import { routineRunLabel, routineRunTone } from "@/lib/routine-display";
@@ -1531,6 +1532,18 @@ export function ComputerPanel({
             </div>
           )}
         </div>
+
+        {(bot.computer === "cloud" || currentTeamComputer) && computerStatusCurrent && (
+          <CloudComputerStatus
+            backend={cloudBackend}
+            reason={liveHere ? "watching"
+              : activeRoutineRun?.status === "running" ? "routine"
+              : bot.busy ? "turn"
+              : phase === "starting" ? "starting"
+              : null}
+            routineName={activeRoutineRun?.routineName}
+          />
+        )}
 
         {errorText && !cloudRefused && (
           <div className="mt-2 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">

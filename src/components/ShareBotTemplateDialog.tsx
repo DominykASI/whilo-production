@@ -9,6 +9,7 @@ import { preparePictures, saveShareFile } from "@/lib/team-share";
 import { shareBotTemplateBody, type BotTemplateShareChoices } from "@/lib/bot-template";
 import { api, type Bot } from "@/state/store";
 import { SharePresetContents, type PresetShareResponse } from "./SharePresetDialog";
+import { ReferralCard } from "./share/ReferralCard";
 
 export function ShareBotTemplateDialog({ bot, onClose }: { bot: Bot; onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -24,6 +25,7 @@ export function ShareBotTemplateDialog({ bot, onClose }: { bot: Bot; onClose: ()
   const [saved, setSaved] = useState<PresetShareResponse | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [referralOpen, setReferralOpen] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(0);
 
@@ -207,8 +209,18 @@ export function ShareBotTemplateDialog({ bot, onClose }: { bot: Bot; onClose: ()
           )}
         </div>
 
+        {referralOpen && (
+          <ReferralCard
+            pet={{ name: bot.name, avatarUrl: bot.avatarUrl, tagline: bot.description ?? undefined }}
+            onClose={() => setReferralOpen(false)}
+          />
+        )}
         {error && <p role="alert" className="mx-6 mb-2 rounded-lg bg-danger/10 px-3 py-2 text-[13px] text-danger">{error}</p>}
         <footer className="flex justify-end gap-2 border-t border-hairline/35 px-6 py-3">
+          <button type="button" onClick={() => setReferralOpen(true)}
+            className="mr-auto rounded-lg px-3 py-2 text-[13px] text-ink-secondary hover:bg-raised hover:text-ink">
+            {t("rf.shareWhilo")}
+          </button>
           {saved ? (
             <button onClick={onClose} className="rounded-lg bg-accent px-4 py-2 text-[13px] font-medium text-white">{t("teamShare.done")}</button>
           ) : (

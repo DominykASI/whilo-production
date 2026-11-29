@@ -2,13 +2,14 @@
 // the message is written and read, so the surface leads with connecting one and only then shows the composer. It rides
 // the send path the chat already uses (`send` / `sendGroup`), so it is the same session, server and idempotent sendId.
 import { useMemo, useRef, useState } from "react";
-import { Check, Loader2, MessagesSquare, Send, Smartphone, TriangleAlert, Users } from "lucide-react";
+import { Bot as BotIcon, Check, Loader2, MessagesSquare, Send, Smartphone, TriangleAlert, Users } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore, type Bot, type Group } from "@/state/store";
 import { BotAvatar } from "./Avatar";
 import { MessageChannels } from "./MessageChannels";
+import { EmptyState } from "./empty-state/EmptyState";
 import { PhoneSetupFlowView, usePhoneSetupController } from "./PhoneSetupFlow";
 
 type Recipient =
@@ -128,11 +129,14 @@ function MessagesComposer({ paired, connectMore }: { paired: number; connectMore
         <MessageChannels onPairPhone={connectMore} />
 
         {recipients.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-hairline/40 bg-card px-6 py-16 text-center">
-            <MessagesSquare size={28} className="text-ink-secondary" aria-hidden="true" />
-            <h2 className="text-[15px] font-semibold tracking-tight">{t("messages.empty.title")}</h2>
-            <p className="max-w-sm text-[13px] leading-6 text-ink-secondary">{t("messages.empty.body")}</p>
-          </div>
+          <EmptyState
+            className="rounded-2xl border border-hairline/40 bg-card"
+            icon={MessagesSquare}
+            title={t("messages.empty.title")}
+            body={t("messages.empty.body")}
+            example={{ title: t("es.messages.exampleTitle"), detail: t("es.messages.exampleDetail") }}
+            primaryAction={{ label: t("es.messages.createPet"), onClick: () => dispatch({ type: "newBot" }), icon: BotIcon }}
+          />
         ) : (
           <>
             <div className="flex flex-col gap-1.5">

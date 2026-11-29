@@ -1,4 +1,5 @@
 import type { Notification } from "../../shared/notification";
+import { botNoticeAllows } from "./bot-notification-levels";
 import { categoryForKind } from "./notice-categories";
 import { channelNoticeOverride, type NoticeCategoryKey } from "./channel-notice-prefs";
 import { noticeAllowed } from "./notice-categories";
@@ -43,6 +44,7 @@ export function showNotification(
 ) {
   if (typeof Notification === "undefined") return;
   if (!noticeAllowed(noticeChoice(), frame.kind)) return;
+  if (!botNoticeAllows(frame.botId, frame.kind)) return;
   if (channelId) {
     const cat = categoryForKind(frame.kind);
     if (cat && !channelNoticeOverride(channelId, cat as NoticeCategoryKey)) return;

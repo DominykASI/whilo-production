@@ -4,6 +4,7 @@ import { BarChart3, Bot as BotIcon, CalendarClock, Ellipsis, Flag, FolderOpen, G
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { botShowsUnread } from "@/lib/bot-unread";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { useStore } from "@/state/store";
 import { openInbox, useInboxPanel, useInboxSupport, useInboxView } from "@/state/inbox";
@@ -62,9 +63,11 @@ function useNavActions(): Record<MobileNavItemId, NavAction> {
     const Icon = ICONS[id];
     return <Icon size={19} aria-hidden="true" />;
   };
+  const petsUnread = state.bots.some((bot) => !bot.hidden && botShowsUnread(bot));
+  const roomsUnread = state.groups.some((group) => group.unread);
   return {
-    chat: { key: "chat", label: t(mobileNavLabelKey("chat")), icon: face("chat"), active: state.activeView === "chat", run: () => dispatch({ type: "showChat" }) },
-    messages: { key: "messages", label: t(mobileNavLabelKey("messages")), icon: face("messages"), active: state.activeView === "messages", run: () => dispatch({ type: "showSurface", surface: "messages" }) },
+    chat: { key: "chat", label: t(mobileNavLabelKey("chat")), icon: face("chat"), active: state.activeView === "chat", attention: petsUnread, run: () => dispatch({ type: "showChat" }) },
+    messages: { key: "messages", label: t(mobileNavLabelKey("messages")), icon: face("messages"), active: state.activeView === "messages", attention: roomsUnread, run: () => dispatch({ type: "showSurface", surface: "messages" }) },
     inbox: { key: "inbox", label: t(mobileNavLabelKey("inbox")), icon: face("inbox"), active: inboxPanel.open, attention: waitingCount(inboxView) > 0, run: () => openInbox() },
     workflows: { key: "workflows", label: t("sidebar.nav.workflows"), icon: face("workflows"), active: state.activeView === "workflows", run: () => dispatch({ type: "showSurface", surface: "workflows" }) },
     tasks: { key: "tasks", label: t("sidebar.nav.tasks"), icon: face("tasks"), active: state.activeView === "tasks", run: () => dispatch({ type: "showSurface", surface: "tasks" }) },
@@ -99,6 +102,11 @@ export function MobileNavBar() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dragId, setDragId] = useState<MobileNavItemId | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const closeSheet = useCallback(() => {
+    setSheetOpen(false);
+    editButtonRef.current?.focus();
+  }, []);
 
   const visibleForMode = useCallback((id: MobileNavItemId) => {
     if (id === "chat" || id === "store" || id === "apps" || id === "messages") return true;
@@ -134,8 +142,8 @@ export function MobileNavBar() {
 
   const go = useCallback((id: MobileNavItemId) => {
     actions[id].run();
-    setSheetOpen(false);
-  }, [actions]);
+    closeSheet();
+  }, [actions, closeSheet]);
 
   return (
     <nav
@@ -178,12 +186,13 @@ export function MobileNavBar() {
       </div>
       <button
         type="button"
+        ref={editButtonRef}
         data-mobile-nav-edit
         aria-expanded={sheetOpen}
         aria-controls="mobile-nav-sheet"
         aria-label={t("mobileNav.menu")}
         title={t("mobileNav.menu")}
-        onClick={() => setSheetOpen((open) => !open)}
+        onClick={() => (sheetOpen ? closeSheet() : setSheetOpen(true))}
         className={cn(
           "flex w-11 shrink-0 cursor-pointer items-center justify-center rounded-2xl transition-colors",
           sheetOpen ? "bg-accent/15 text-accent" : "text-ink-secondary hover:bg-raised/60 hover:text-ink",
@@ -198,7 +207,7 @@ export function MobileNavBar() {
           slots={slots}
           onNavigate={go}
           onApply={apply}
-          onClose={() => setSheetOpen(false)}
+          onClose={closeSheet}
         />
       )}
     </nav>

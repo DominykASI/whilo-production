@@ -39,7 +39,6 @@ const render = (props: Partial<DriveViewProps> & { docs?: WireDriveDoc[]; select
   return h;
 };
 
-const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector<T & HTMLElement>(selector);
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
@@ -72,6 +71,21 @@ describe("DriveView", () => {
     const row = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Auth diff")) ?? null;
     click(row);
     expect(h.onSelect).toHaveBeenCalledWith(diff);
+  });
+
+  it("filters the list with the search box and the kind chips", () => {
+    const report = doc({ id: "r1", title: "Q3 report" });
+    const diff = doc({ id: "d2", title: "Auth diff", kind: "diff", content: "- old\n+ new" });
+    render({ docs: [report, diff] });
+    const search = document.querySelector<HTMLInputElement>('input[type="search"]')!;
+    type(search, "auth");
+    expect(document.body.textContent).toContain("Auth diff");
+    expect(document.body.textContent).not.toContain("Q3 report");
+    type(search, "");
+    const chip = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Diff") ?? null;
+    click(chip);
+    expect(document.body.textContent).toContain("Auth diff");
+    expect(document.body.textContent).not.toContain("Q3 report");
   });
 
   it("shows the empty state and opens the create form", () => {
