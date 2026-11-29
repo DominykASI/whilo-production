@@ -530,7 +530,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable=${{ is_default_branch && inputs.base_path != '/app' }}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' && inputs.base_path != '/app' }}
             type=raw,value=app-latest,enable=${{ inputs.base_path == '/app' }}
             type=sha,format=long
             type=ref,event=tag

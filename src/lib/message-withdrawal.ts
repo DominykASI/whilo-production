@@ -1,4 +1,4 @@
-import type { WireMessage } from "../../shared/wire";
+import type { WireMessage } from "../../shared/wire.js";
 
 /**
  * Withdrawing a line, without breaking the conversation around it.
