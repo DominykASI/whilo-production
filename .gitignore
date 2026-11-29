@@ -48,3 +48,6 @@ docs/pr-screenshots/
 docs/verification/
 entrega/
 .madge.json
+
+# per-tenant deploy settings
+deploy/onerall/.env

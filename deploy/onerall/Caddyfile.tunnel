@@ -1,0 +1,16 @@
+# Tunnel variant: Cloudflare's edge already terminates TLS, so Caddy serves
+# plain HTTP on :80 inside the tunnel's network path. Same routing as
+# Caddyfile — only the TLS layer differs.
+http://{$DOMAIN} {
+	encode zstd gzip
+
+	handle /hooks/* {
+		reverse_proxy 127.0.0.1:8800
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:8799 {
+			flush_interval -1
+		}
+	}
+}

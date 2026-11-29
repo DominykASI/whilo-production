@@ -1,0 +1,16 @@
+# Overlay for the Cloudflare Tunnel deployment: no public 443, Caddy serves
+# HTTP only, and the tunnel (cloudflared on this host) is the TLS edge.
+#
+#   docker compose -f compose.yml -f compose.tunnel.yml up -d
+services:
+  whilo:
+    ports: !override
+      - "80:80"
+
+  caddy:
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes: !override
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
