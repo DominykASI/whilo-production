@@ -971,9 +971,22 @@ function idempotentCreateInProgress(result: Awaited<ReturnType<typeof boatJson>>
   return result.status === 409 && code === "idempotency_in_progress";
 }
 
-async function requestBoatCreate(cfg: AppConfig, botId: string, ttlSeconds: number): Promise<BoatCreateResult> {
+/** Boat sandbox size per Cloud plan tier (docs.boat.dev/machines): xlarge is 16 vCPU / 32 GB / 251 GB and needs the $100 plan. */
+const BOAT_TYPE_BY_TIER: Record<string, string> = {
+  starter: "small",
+  personal: "default",
+  pro: "large",
+  max: "xlarge",
+  team: "xlarge",
+  business: "xlarge",
+};
+export function boatTypeForTier(tier: string | undefined): string | undefined {
+  return tier ? BOAT_TYPE_BY_TIER[tier] : undefined;
+}
+
+async function requestBoatCreate(cfg: AppConfig, botId: string, ttlSeconds: number, type?: string): Promise<BoatCreateResult> {
   // noEnv: no key this server holds ever reaches the computer. A trial-TTL retry needs a different idempotency key.
-  const body = JSON.stringify({ ttlSeconds, noEnv: true });
+  const body = JSON.stringify({ ttlSeconds, noEnv: true, ...(type ? { type } : {}) });
   let attempt = beginBoatCreate(botId, body);
   let request = attempt.request;
   let createdThisAttempt = attempt.startedNow;
@@ -1028,11 +1041,11 @@ async function requestBoatCreate(cfg: AppConfig, botId: string, ttlSeconds: numb
   }
 }
 
-async function createBoat(cfg: AppConfig, botId: string) {
-  const first = await requestBoatCreate(cfg, botId, DEFAULT_BOAT_TTL_SECONDS);
+async function createBoat(cfg: AppConfig, botId: string, type?: string) {
+  const first = await requestBoatCreate(cfg, botId, DEFAULT_BOAT_TTL_SECONDS, type);
   if (first.ok) return first;
   const trialTtl = trialBoatTtlSeconds(first.body);
-  return trialTtl === null ? first : requestBoatCreate(cfg, botId, trialTtl);
+  return trialTtl === null ? first : requestBoatCreate(cfg, botId, trialTtl, type);
 }
 
 /** A prior delete always wins: one click must never both erase and recreate a computer. */
@@ -1069,7 +1082,7 @@ export async function boatStatus(cfg: AppConfig, botId: string) {
   };
 }
 
-export async function provisionBoat(cfg: AppConfig, botId: string, _botName: string) {
+export async function provisionBoat(cfg: AppConfig, botId: string, _botName: string, type?: string) {
   cfg = snapshotBoatConfig(cfg);
   if (!boatConfigured(cfg)) {
     throw new Error("Boat is not configured — add its API key in Settings → API keys");
@@ -1084,7 +1097,7 @@ export async function provisionBoat(cfg: AppConfig, botId: string, _botName: str
       // Another process may have prepared a deletion since the lookup; never create a replacement before the fence is reconciled.
       assertBotBoatNotDeleting(botId);
       // Boat's TTL archives the computer if every stop path dies.
-      const createRes = await createBoat(cfg, botId);
+      const createRes = await createBoat(cfg, botId, type);
       if (!createRes.ok || !createRes.body?.sandbox?.id) {
         throw boatRefusal(createRes.status, "boat create", createRes.body, usesIncludedBoat(cfg));
       }

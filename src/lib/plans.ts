@@ -68,12 +68,12 @@ export const PLAN_CURRENCY = "USD" as const;
 
 export const PLAN_IDS: readonly PlanId[] = ["individual", "teams", "enterprise"];
 
-// Hosted-computer spec the fleet can actually deliver: server/daytona.ts provisions a
-// snapshot per Cloud plan tier — starter daytona-small (1 vCPU / 1 GiB / 3 GiB), personal
-// daytona-medium (2 / 4 / 8), pro and up daytona-large (4 / 8 / 10), Daytona's org ceiling
-// per its docs. Boat computers are not spec'd in code, and egress is "fair use" — no
-// published quota exists to quote.
-const HOSTED_MACHINE_SPEC = "1–4 vCPU · 1–8 GB RAM · 3–10 GB storage by plan";
+// Hosted-computer spec the fleet can actually deliver, sized by Cloud plan tier:
+// server/boat.ts picks small/default/large/xlarge (2–16 vCPU, 4–32 GB, 51–251 GB;
+// xlarge needs Boat's $100 plan) and server/daytona.ts picks daytona-small/medium/large
+// snapshots (1–4 vCPU, 1–8 GB, 3–10 GB; Daytona's org ceiling). Egress is "fair use" —
+// no published quota exists to quote.
+const HOSTED_MACHINE_SPEC = "2–16 vCPU · 4–32 GB RAM · 51–251 GB storage by plan";
 
 const PLATFORM_BENEFITS: PlanBenefit[] = [
   { key: "plans.benefit.n8n" },

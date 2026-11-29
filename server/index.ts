@@ -5843,6 +5843,7 @@ const cloudComputerPower = createCloudComputerPower({
   busy: owner => computerProviderConfigTransitions.has("box") || computerProviderConfigTransitions.has("daytona") || boatLifecycleBusyBots.has(owner) || managedBoatOwners().some(entry => entry.botId === owner && entry.inUse),
   claim: owner => { const team = teamComputers.list().find(entry => teamComputerOwner(entry.id) === owner); return team ? claimTeamComputerLifecycle(team) : claimBotComputerLifecycle(owner); },
   daytonaSnapshot: () => daytona.daytonaSnapshotForTier(cloudPlanTier.tier()),
+  boatType: () => boat.boatTypeForTier(cloudPlanTier.tier()),
 });
 
 function inheritedTeamComputer(bot: Pick<BotRecord, "section" | "computer" | "cloudBackend">): TeamComputerRecord | undefined {
@@ -15772,7 +15773,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
       try {
         switch (m[2]) {
           case "provision":
-            return json(res, 200, await boat.provisionBoat(cfg, botId, bot.name));
+            return json(res, 200, await boat.provisionBoat(cfg, botId, bot.name, boat.boatTypeForTier(cloudPlanTier.tier())));
           case "join":
             return json(res, 200, await (activeBoatTurn || (threadPreview && bot.computer !== "cloud") ? boat.joinReadyBoat(cfg, botId) : boat.joinBoat(cfg, botId)));
           case "sleep":

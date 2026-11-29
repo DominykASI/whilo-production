@@ -48,6 +48,8 @@ export interface CloudComputerPowerDeps {
   quota?: Pick<CloudQuota, "addMinutes" | "refusal">;
   /** Daytona snapshot for new sandboxes, derived from the workspace's cloud plan tier. */
   daytonaSnapshot?: () => string;
+  /** Boat sandbox size for new computers, derived from the workspace's cloud plan tier. */
+  boatType?: () => string | undefined;
   now?: () => number;
 }
 
@@ -95,7 +97,7 @@ export function createCloudComputerPower(deps: CloudComputerPowerDeps) {
   async function provisionBoatOnceRemoved(bot: BotRecord, deadline: number): Promise<void> {
     for (;;) {
       try {
-        await boat.provisionBoat(cfg, bot.id, bot.name);
+        await boat.provisionBoat(cfg, bot.id, bot.name, deps.boatType?.());
         return;
       } catch (error) {
         const code = (error as { code?: unknown } | null)?.code;
