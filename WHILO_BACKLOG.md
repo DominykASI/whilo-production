@@ -52,11 +52,8 @@ orders the pinned circle. Nothing to port.
 read-denied task switch, slow-mode 429, message post permission refusal, withdraw ownership, task create/delete
 edge, and personal room-read. The refusal math remains covered by `server/channel-access-guard*.test.ts`.
 
-### ~~9. Channel slow-mode baseline~~ — done (this cycle)
-Server guard/route refusal and settings UI were present; this cycle wired client productization:
-`RoomComposer` computes per-viewer wait from `group.slowmodeSeconds` + own last message via
-`shared/channel-slowmode`, and `Composer` disables send / shows localized wait / hides follow-up menu while held.
-Targeted slowmode + channel guard/route tests: 57 passing.
+### ~~9. Channel slow-mode baseline~~ — done
+Server guard/route refusal and settings UI present; client composer wait/countdown wired; transcript slowmode indicator (`ChannelSlowmodeIndicator` in `GroupView`) added with DOM coverage. Remaining polish: mounted GroupView DOM coverage and richer slowmode affordances.
 
 ### ~~10. Channel archive~~ — done (uncommitted in the working tree)
 `archivedAt` on the group wire, `store.patchGroup` persistence, `PATCH` channel-settings validation

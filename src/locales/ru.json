@@ -6749,5 +6749,6 @@
   "upgradeLadder.seatPressure.generic": "Your team is close to its seat limit.",
   "upgradeLadder.seatPressure.bodyNear": "You're using {used} of {max} seats.",
   "upgradeLadder.seatPressure.bodyFull": "You've used all {max} seats.",
-  "upgradeLadder.trialEnding.withPlan": "Your trial is ending. Upgrade to {plan} to keep your setup."
+  "upgradeLadder.trialEnding.withPlan": "Your trial is ending. Upgrade to {plan} to keep your setup.",
+  "channelSlowmode.indicator": "Slowmode is on: one message every {duration}."
 }

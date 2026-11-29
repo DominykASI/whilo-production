@@ -22,6 +22,7 @@ import { BotAvatar } from "./Avatar";
 import { ScreenFrame } from "./ScreenFrame";
 import { RoomHoldsBanner } from "./RoomHoldsBanner";
 import { ChannelPinnedBar } from "./ChannelPins";
+import { ChannelSlowmodeIndicator } from "./ChannelSlowmodeIndicator";
 import { ThreadChip } from "./ThreadChip";
 import { ToolActivity } from "./ToolActivity";
 import { ThreadRefText } from "./ThreadRefs";
@@ -1087,6 +1088,7 @@ export function GroupView({ group }: { group: Group }) {
       )}
 
       <ChannelPinnedBar group={group} />
+      {!setupPending && !group.dm && <ChannelSlowmodeIndicator group={group} />}
       </GlassBar>
 
       <div

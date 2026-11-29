@@ -46,15 +46,11 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 
 ## Known gaps
 
-1. **Channel-level notification overrides** remain. Per-message "copy link" shipped (`44578be`): the message menu
-   builds a `messageLink` deep link and `App.tsx`/`takeMessageLink` opens the channel, thread and focused row from
-   the address fragment. Channel slow-mode has server guard + route refusal + settings UI + client composer
-   wait/countdown; it still needs any richer product surface beyond that baseline (e.g. dedicated slowmode
-   indicator in transcript, fuller dom coverage).
+1. **Channel-level notification overrides** remain only as server-push fanout follow-up; client/local override shipped. Per-message "copy link" shipped (`44578be`). Channel slow-mode has server guard + route refusal + settings UI + client composer wait/countdown + transcript indicator (`ChannelSlowmodeIndicator`); remaining polish is fuller DOM coverage around real GroupView mount and richer slowmode state affordances.
 
 ## Next
 
-1. Keep porting the reference surface: richer slowmode indicator/product polish (transcript indicator, fuller dom coverage) or next Discord parity slice.
+1. Keep porting the reference surface: channel-scoped threads popover / richer thread parity, or slowmode richer DOM/product polish in mounted GroupView flows.
 
 ## This cycle (verified)
 
@@ -114,6 +110,12 @@ upgrade ladder, the trial notice, the cancel survey, and both price pages.
 - **Header threads button with count** — `RoomHeader` (simple + advanced, non-DM, non-setup) now shows a `data-room-threads` button with `MessagesSquare`, task-count badge via `collectThreads([group]).length`, and dispatches `showSurface("threads")`. Added `room.header.threads` locale key across all locale JSON files. `RoomHeader.test.ts` updated to expect the new control/button count.
 - **Verification** — `RoomHeader.test.ts` (**8 passed**, happy-dom temp config), `src/lib/thread-list.test.ts` (**29 passed**), `shared/channel-slowmode.test.ts` (**18 passed**, node config). `npm run -s lint` clean of errors (137 pre-existing warnings). Typecheck not run to completion in this large dirty worktree.
 - **Not done** — no push/deploy/data destruction. Threads button opens global Threads page (not a channel-scoped threads popover like upstream ChannelThreadsButton); channel-scoped popover remains a polish candidate.
+
+## This cycle (verified) — 2026-11-29, slowmode transcript indicator
+
+- **Channel slowmode transcript indicator** — added `src/components/ChannelSlowmodeIndicator.tsx` and rendered it in `GroupView` transcript chrome (below pinned bar, non-DM, non-setup) when `group.slowmodeSeconds > 0`. Indicator shows localized duration via `channelSlowmode.indicator` and exposes `data-testid="channel-slowmode-indicator"`.
+- **Tests** — `src/components/ChannelSlowmodeIndicator.dom.test.tsx` (**2 passed**, happy-dom temp config). `shared/channel-slowmode.test.ts` (**18 passed**, node config). `npx oxlint` on touched files: **0 errors, 0 warnings**.
+- **Verification limits** — `tsc -b --pretty false` did not complete in this large dirty worktree (timeout 150s with `NODE_OPTIONS=--max-old-space-size=4096`). No push/deploy/data destruction.
 
 ## This cycle (verified) — 2026-11-29, channel-level notice overrides
 
