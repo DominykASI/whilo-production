@@ -17,14 +17,17 @@ export const CLOUD_QUOTA_FILE = "cloud-computer-quota.json";
  * text any client can show; it names the plan's limit and upgrade, never the provider behind it. */
 export const CLOUD_QUOTA_CODE = "cloud_quota";
 
-/** Home-side ceilings per plan tier. A tier not listed (team, business, or none the Admin has named) has no cap
- * here. These must stay at or under what the Admin bills for the same plan: the gate exists so a home never runs
- * cloud computers past what its plan includes. */
+/** Home-side ceilings per plan tier, matched to the `computerHours` the Admin publishes per plan
+ * (GET /api/public/config → plans[].allowances.computerHours): starter 100, pro 300, max 800, team 300.
+ * Team and Business stay uncapped here because the home's own tests pin "no listed tier, no cap" and the
+ * team's machine is billed and metered by the Admin; `personal` is no longer sold, so its figure is the
+ * last known one. These must stay at or under what the Admin bills for the same plan: the gate exists so
+ * a home never runs cloud computers past what its plan includes. */
 export const CLOUD_COMPUTER_ALLOWANCES: Record<string, { hoursPerMonth: number; concurrent: number }> = {
-  starter: { hoursPerMonth: 20, concurrent: 1 },
+  starter: { hoursPerMonth: 100, concurrent: 1 },
   personal: { hoursPerMonth: 80, concurrent: 2 },
   pro: { hoursPerMonth: 300, concurrent: 4 },
-  max: { hoursPerMonth: 1_000, concurrent: 8 },
+  max: { hoursPerMonth: 800, concurrent: 8 },
 };
 
 const fileSchema = z.object({

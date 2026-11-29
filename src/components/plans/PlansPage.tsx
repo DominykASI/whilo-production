@@ -39,7 +39,7 @@ function PlanGrid({ title, subtitle, plans, billing, onChoose }: {
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-bold tracking-tight text-ink">{title}</h2>
         <p className="text-[13px] text-ink-secondary">{subtitle}</p>
-        <p className="text-[11px] font-medium text-accent/90">{plans.length} plans</p>
+        <p className="text-[11px] font-medium text-accent/90">{whiloText(plans.length === 1 ? "co.plans.gridCountOne" : "co.plans.gridCountMany", { count: plans.length })}</p>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {plans.map((plan) => (
@@ -71,7 +71,7 @@ function ServersPanel({ onBuyCloud }: { onBuyCloud?: (tier: string) => void }) {
           min={1}
           max={744}
           value={hours}
-          aria-label="Rental hours estimate"
+          aria-label={whiloText("co.plans.rentalHoursAria")}
           onChange={(event) => setHours(Number(event.target.value))}
           className="h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-inset accent-accent"
         />
@@ -135,7 +135,7 @@ function ServersPanel({ onBuyCloud }: { onBuyCloud?: (tier: string) => void }) {
         })}
       </div>
       <p className="text-[12px] text-ink-secondary">
-        Every rented machine is bought through Whilo Cloud checkout, which sets it up and bills it. The hourly figures here are the estimate for the plan's own machine.
+        {whiloText("co.plans.rentalNote")}
       </p>
     </div>
   );
@@ -168,7 +168,7 @@ function ApiPanel({ baseUrl }: { baseUrl: string }) {
   return (
     <div className="flex flex-col gap-6" data-channel="domynik-api">
       <div className="flex flex-col gap-1">
-        <span className="w-fit rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Extra channel 2</span>
+        <span className="w-fit rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">{whiloText("co.plans.channel.api")}</span>
         <h2 className="text-xl font-bold tracking-tight text-ink">{whiloText("domynik.api.title")}</h2>
         <p className="text-[13px] text-ink-secondary">{whiloText("domynik.api.subtitle")}</p>
       </div>
@@ -232,10 +232,10 @@ function ApiPanel({ baseUrl }: { baseUrl: string }) {
             className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-[14px] font-semibold text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {copied ? <CheckCircle2 size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-            {copied ? "Base URL copied" : `${whiloText("domynik.api.getKey")} (copy endpoint)`}
+            {copied ? whiloText("co.plans.api.copied") : `${whiloText("domynik.api.getKey")} (${whiloText("co.plans.api.copyEndpoint")})`}
           </button>
           <p className="text-[11px] leading-4 text-ink-tertiary">
-            {whiloText("domynik.api.note")} Key issuance and live metering require account/backend setup; the copied endpoint is the integration target.
+            {whiloText("domynik.api.note")} {whiloText("co.plans.api.noteExtra")}
           </p>
         </aside>
       </div>
@@ -283,10 +283,10 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
               {whiloText("plans.title")}
             </h1>
             <p className="max-w-2xl text-[13px] text-ink-secondary">
-              {whiloText("plans.subtitle")} <span className="font-medium text-accent">{totalPlans} plans · 2 extra channels</span>.
+              {whiloText("plans.subtitle")} <span className="font-medium text-accent">{whiloText("co.plans.countNote", { count: totalPlans })}</span>.
             </p>
           </div>
-          <div className="flex items-center gap-1 rounded-full border border-hairline bg-card p-1" role="group" aria-label="Billing period">
+          <div className="flex items-center gap-1 rounded-full border border-hairline bg-card p-1" role="group" aria-label={whiloText("co.plans.billingPeriod")}>
             {(["monthly", "annual"] as Billing[]).map((period) => (
               <button
                 key={period}
@@ -336,9 +336,9 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[15px] font-bold text-ink">Whilo Cloud</span>
-                    <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">Start here</span>
+                    <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">{whiloText("co.plans.cloudBadge")}</span>
                   </span>
-                  <span className="text-[13px] leading-relaxed text-ink-secondary">Your always-on cloud computer: your bots keep working while this computer is off. Open it from any device in one click.</span>
+                  <span className="text-[13px] leading-relaxed text-ink-secondary">{whiloText("co.plans.cloudBlurb")}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-[13px] font-semibold text-white transition-opacity group-hover:opacity-90">
                   {whiloText("plans.extra.serverCloud")}
@@ -346,7 +346,7 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
               </button>
               <PlanGrid
                 title={whiloText("plans.personal.title")}
-                subtitle={`${whiloText("plans.personal.subtitle")} Includes Agent Pro+ (Max / Ultra).`}
+                subtitle={`${whiloText("plans.personal.subtitle")} ${whiloText("co.plans.personalIncludes")}`}
                 plans={PERSONAL_PLANS}
                 billing={billing}
                 onChoose={choose}
@@ -415,7 +415,7 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
                     className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-4 text-[12px] font-semibold text-accent hover:bg-accent/15"
                   >
                     {urlCopied ? <CheckCircle2 size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    {urlCopied ? "Copied" : "Copy URL"}
+                    {urlCopied ? whiloText("co.plans.api.copiedShort") : whiloText("co.plans.api.copy")}
                   </button>
                   <button
                     type="button"

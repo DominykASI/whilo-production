@@ -335,6 +335,27 @@ export function planForTier(tier: string | undefined): Plan | undefined {
   return PLANS.find((entry) => planTier(entry.id) === tier);
 }
 
+/** The Whilo Cloud plan tiers this app sells (electron/cloud-home.mjs PLAN_TIERS, plus the Team Cloud tiers
+ * team/business), mapped to the marketing credit tier whose token value they advertise. A tier with no clear
+ * counterpart — starter and the legacy personal plan — reports no token value rather than guessing one. */
+const CLOUD_TIER_CREDIT_TIER: Record<string, string> = {
+  pro: "pro-plus",
+  max: "max",
+  team: "team-pro",
+  business: "team-ultra",
+};
+
+/** "Up to $X in model tokens" for a Whilo Cloud tier, or undefined when the tier has no credit-tier counterpart. */
+export function cloudTierTokenValueUsd(tier: string | null | undefined): number | undefined {
+  const creditTierId = tier ? CLOUD_TIER_CREDIT_TIER[tier] : undefined;
+  if (!creditTierId) return undefined;
+  for (const entry of PLANS) {
+    const match = entry.creditTiers?.find((candidate) => candidate.id === creditTierId);
+    if (match?.tokenValueUsd != null) return match.tokenValueUsd;
+  }
+  return undefined;
+}
+
 export const PLAN_SALES_EMAIL = "sales@onerall.com";
 
 /** Where a plan's call to action leads: the signup flow that carries the chosen plan, or a conversation. */

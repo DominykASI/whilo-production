@@ -3,8 +3,10 @@ import { ArrowRight, Check } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { planCtaClicked } from "@/lib/funnel-events";
+import { activeLocale } from "@/lib/i18n";
 import { formatUsd } from "@/lib/monetization";
 import {
+  BLACK_FRIDAY_PROMO,
   isNamedPlanValue,
   planCtaHref,
   planValueKey,
@@ -65,6 +67,7 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
   const shown = planWithCreditTier(plan, creditTier);
   const monthly = billing === "annual" ? shown.priceAnnualMonthly : shown.priceMonthly;
   const promo = billing === "monthly" ? promoMonthlyPrice(shown) : null;
+  const promoDate = new Intl.DateTimeFormat(activeLocale(), { day: "numeric", month: "short", timeZone: "America/Sao_Paulo" }).format(new Date(BLACK_FRIDAY_PROMO.endsAt));
   const label = `${whiloText(plan.ctaKey)} — ${whiloText(plan.nameKey)}`;
   // One click, one intent, measured the same whether it navigates or reacts in place.
   const choose = (id: string) => { planCtaClicked(id, billing); onChoose?.(id); };
@@ -118,7 +121,7 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
         {promo !== null && shown.priceMonthly !== null ? (
           <>
             <span className="inline-flex w-fit items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-500">
-              Black Friday 50% OFF · até 30/11
+              {whiloText("co.plans.promo.badge", { percent: BLACK_FRIDAY_PROMO.discountPercent, date: promoDate })}
             </span>
             <div className="flex items-end gap-2">
               <span className={cn("font-extrabold tracking-tight text-ink", s.price)}>{formatUsd(promo)}</span>
@@ -126,7 +129,7 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
               <span className="pb-1.5 text-base font-medium text-ink-tertiary line-through">{formatUsd(shown.priceMonthly)}</span>
             </div>
             <p className="text-[11px] text-emerald-500">
-              De {formatUsd(shown.priceMonthly)} por {formatUsd(promo)}/mês até 30/11
+              {whiloText("co.plans.promo.line", { from: formatUsd(shown.priceMonthly), to: formatUsd(promo), date: promoDate })}
             </p>
           </>
         ) : (
@@ -141,7 +144,7 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
           </div>
         )}
         {promo === null && billing === "annual" && monthly !== null && monthly > 0 && shown.priceMonthly !== null && (
-          <p className="text-[11px] text-accent">Save ~20% vs monthly ({formatUsd(shown.priceMonthly)}/mo)</p>
+          <p className="text-[11px] text-accent">{whiloText("co.plans.annualSave", { price: formatUsd(shown.priceMonthly) })}</p>
         )}
         {shown.tokenValueUsd != null && shown.tokenValueUsd > 0 && (
           <p className="text-[11px] font-medium text-ink-secondary">
