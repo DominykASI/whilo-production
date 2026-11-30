@@ -29,8 +29,9 @@ function mountFromPathname(pathname: string): string {
 export function runtimeMount(): string {
   const built = mountOf(BASE_PATH);
   if (built) return built;
-  if (typeof window === "undefined") return "";
-  return mountFromPathname(window.location.pathname);
+  const pathname = (globalThis as { window?: { location?: { pathname?: string } } }).window?.location?.pathname;
+  if (!pathname) return "";
+  return mountFromPathname(pathname);
 }
 
 /** A browser-facing path under the current mount: publicPath("/pair") is "/app/pair" on the
