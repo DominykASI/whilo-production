@@ -189,6 +189,7 @@ import {
   openCodeProviderKeys,
 } from "./config.ts";
 import { serveStatic } from "./static-files.ts";
+import { DOTS_UPSTREAM_ENV, clearDotsCookie, dotsRedirect, dotsSurface, dotsUpstream, isDotsPath, proxyDotsRequest } from "./dots-proxy.ts";
 import { startUpkeep } from "./host/start-upkeep.ts";
 import { ComputerControl } from "./computer-control.ts";
 import { resetPathCache } from "./env-path.ts";
@@ -770,6 +771,9 @@ const SESSION_COOKIE = sessionCookieName(PORT, ENVIRONMENT_ID);
 const HOSTED_WORKSPACE = hostedWorkspaceConfigured();
 let workspaceAccess: WorkspaceAccess | null = null;
 const DESKTOP_MANAGED = process.env.WHILO_DESKTOP_PARENT === "1";
+// The desktop-managed server keeps Dots as its built-in advanced toolset; the SolidJS web
+// app is only proxied on hosted/self-hosted servers. An explicit DOTS_UPSTREAM re-enables it.
+const DOTS_PROXY = DESKTOP_MANAGED && process.env[DOTS_UPSTREAM_ENV] === undefined ? null : dotsUpstream();
 const SHARED_WORKSPACE_FULL_ACCESS = sharedWorkspaceFullAccessConfigured();
 const sharedWorkspaceFullAccessEnabled = () => SHARED_WORKSPACE_FULL_ACCESS && Boolean(workspaceAccess) && entitled("admin");
 const HOSTED_FULL_ACCESS_REFUSAL = "On a shared company workspace Full access comes only from the operator's dedicated policy";
@@ -12885,6 +12889,22 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
   }
   const path = url.pathname;
   const method = req.method ?? "GET"; cloudPower?.arrived(path, req.headers); // a Cloud home's first request after a wake: what woke it
+  // Dots mode proxies the SolidJS web app upstream (server/dots-proxy.ts); Pets is this app.
+  // The check runs before every local route because a Dots session owns the whole origin:
+  // its /assets, /v1, /v2 and /api/browser calls must reach the upstream, not this server.
+  if (DOTS_PROXY) {
+    const surface = dotsSurface(url, req.headers.cookie);
+    if (surface === "pets") res.setHeader("set-cookie", clearDotsCookie(req));
+    else {
+      const entry = dotsRedirect(url, method, req.headers.accept);
+      if (entry) {
+        res.writeHead(302, { location: entry, "cache-control": "no-store" });
+        res.end();
+        return;
+      }
+      if (surface === "dots" || isDotsPath(path)) return proxyDotsRequest(req, res, url, surface ?? "dots");
+    }
+  }
   let m: RegExpMatchArray | null = null;
   let releaseWorkspaceRequest: (() => void) | undefined;
   try {

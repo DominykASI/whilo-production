@@ -4,7 +4,7 @@ import { Check, ChevronDown, Hash, LayoutGrid, PawPrint } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
-import { syncWhiloModeUrl, useWhiloMode, writeWhiloMode, type WhiloExperienceMode } from "@/lib/whilo-mode";
+import { DOTS_WEB_URL, dotsOpensWebApp, syncWhiloModeUrl, useWhiloMode, writeWhiloMode, type WhiloExperienceMode } from "@/lib/whilo-mode";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
 import { MENU_HEADING, MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
@@ -38,7 +38,13 @@ export function WhiloModeToggle({
   usePopoverDismiss(open, rootRef, () => setOpen(false));
 
   // writeWhiloMode owns the mode→interface coupling: Dots reveals the complete tool set instead of an empty footer.
+  // On the hosted web app Dots is a different application (the SolidJS web app behind /dots), so the
+  // switch is a navigation, not a local flag; the desktop keeps the in-bundle advanced toolset.
   const selectMode = (next: WhiloMode) => {
+    if (next === "dots" && dotsOpensWebApp()) {
+      window.location.assign(DOTS_WEB_URL);
+      return;
+    }
     if (next === "dots") onBeforeDots?.();
     writeMode(next);
     syncWhiloModeUrl(next);

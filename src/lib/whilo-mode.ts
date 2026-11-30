@@ -48,6 +48,19 @@ export function applyModeToInterface(mode: WhiloExperienceMode): void {
 }
 
 /**
+ * On the hosted web app (no desktop bridge) Dots is the SolidJS Whilo app, served through
+ * this server's `/dots` proxy — a full page load, not a localStorage flag. The packaged
+ * desktop keeps Dots as its built-in advanced toolset: `window.ogb` (including a remote
+ * client bridge) means this bundle's own Dots surface is the right one.
+ */
+export function dotsOpensWebApp(): boolean {
+  return typeof window !== "undefined" && window.ogb == null;
+}
+
+/** Canonical Dots URL on this origin; the server proxies it to the SolidJS app. */
+export const DOTS_WEB_URL = "/dots?mode=dots";
+
+/**
  * Settles the interface to the persisted mode before first paint, so a launch into `?mode=dots` (or a profile saved in
  * Dots while Advanced was still off) shows the full sidebar on the very first frame, not after a toggle. Does nothing
  * when the user never chose a mode, leaving the Advanced default for existing installs untouched.
