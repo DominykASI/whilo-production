@@ -1,0 +1,46 @@
+/* Dots agenda: the openbot.run schedule surface inside the Whilo shell.
+   The page re-declares the shared color tokens inside .dots-agenda with the
+   dots palette (the same values as .dots-wf / DOTS_TOKENS), so the skin
+   utilities resolve to the openbot look without touching the app theme.
+   Canvas #080b12, accent #007cf7. */
+
+.dots-agenda {
+  --color-app: #080b12;
+  --color-panel: #0d1220;
+  --color-raised: #1a2440;
+  --color-raised-hover: #232f52;
+  --color-composer: #0d1220;
+  --color-composer-ring: #1c2740;
+  --color-menu: #101728;
+  --color-menu-hover: #ffffff0d;
+  --color-menu-active: #ffffff14;
+  --color-card: #0d1220;
+  --color-inset: #080b12;
+  --color-control: #131b30;
+  --color-hairline: #1c2740;
+  --color-edge: #1c2740;
+  --color-frame: #080b12;
+  --color-ink: #e8ecf8;
+  --color-ink-secondary: #9aa5c4;
+  --color-ink-tertiary: #6d7a99;
+  --color-accent: #007cf7;
+  --color-accent-border: #1f8fff;
+  --color-focus: #42a0ff;
+  --color-accent-text: #42a0ff;
+  --color-accent-ink: #ffffff;
+  --color-danger-ink: #ffffff;
+  --color-success-ink: #052012;
+  --color-bubble-user-ink: #e8ecf8;
+  --color-scrollbar: #1c2740;
+  --color-success: #31cf76;
+  --color-danger: #fd2f3b;
+  --color-warning: #ff9412;
+}
+
+/* The mobile week strip scrolls sideways without a visible scrollbar. */
+.dots-agenda .ag-strip {
+  scrollbar-width: none;
+}
+.dots-agenda .ag-strip::-webkit-scrollbar {
+  display: none;
+}

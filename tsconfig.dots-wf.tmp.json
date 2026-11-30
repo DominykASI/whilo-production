@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsc-dots-wf.tsbuildinfo"
+  },
+  "include": [
+    "src/types/ogb.d.ts",
+    "src/novnc.d.ts",
+    "src/components/dots/workflows"
+  ]
+}

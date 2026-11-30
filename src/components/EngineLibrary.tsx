@@ -21,8 +21,12 @@ const providers: Record<string, string> = {
   hermesAgent: "Nous Research", clineAgent: "Cline", copilotAgent: "GitHub", commandCodeAgent: "Command Code", piAgent: "pi.dev", mistral: "Mistral AI", cerebras: "Cerebras", groq: "Groq", greenference: "Greenference", meta: "Meta", museCode: "Meta", deepseekAgent: "DeepSeek",
 };
 
+export function providerNameFor(driverKind: string): string {
+  return providers[driverKind] ?? driverKind;
+}
+
 export function providerName(instance: InstanceInfo): string {
-  return providers[instance.driverKind] ?? instance.driverKind;
+  return providerNameFor(instance.driverKind);
 }
 
 /** What a card that stands for several accounts says about all of them. */

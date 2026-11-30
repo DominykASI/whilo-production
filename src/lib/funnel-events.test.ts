@@ -92,8 +92,8 @@ describe("the top of the funnel", () => {
   });
 
   it("records a buy click with its billing period", () => {
-    planCtaClicked("team", "annual");
-    expect(captured).toEqual([{ event: "plan_cta_clicked", props: { plan: "team", billing: "annual" } }]);
+    planCtaClicked("teams", "annual");
+    expect(captured).toEqual([{ event: "plan_cta_clicked", props: { plan: "teams", billing: "annual" } }]);
   });
 });
 

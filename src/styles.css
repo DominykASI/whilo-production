@@ -1005,6 +1005,249 @@
   --identity-chrome: #B3BAC4;
 }
 
+/* ── Dots ──────────────────────────────────────────────────────────────────
+   The openbot.run visual language, worn by the whole app while the Whilo
+   experience mode is "dots" (src/lib/dots-theme.ts toggles the attribute).
+
+   Two layers in one block:
+
+   1. The `--color-*` skin tokens re-declared with the openbot palette, so
+      every existing component picks up the look without per-component work.
+      Values are the clone's computed tokens: canvas/sidebar #1a1a1a, frame
+      #0d0d0d, surfaces #212121/#242424, accent #007cf7, ink #fff/#dcdcdc.
+   2. The `--dots-*` namespace — the raw openbot tokens the skin set doesn't
+      cover: status/presence colors, the type scale, spacing, the named
+      radius scale, control sizes and motion curves. Dots surfaces
+      (src/components/dots/) consume these directly; DOTS_TOKENS in
+      src/lib/dots-theme.ts mirrors them for JS consumers.
+
+   Dark only by design: openbot.run's light scheme
+   (`data-openbot-color-scheme=light`) is intentionally not ported — the Dots
+   experience is dark-first.
+
+   This block sits after every `[data-skin]` block so it wins on `<html>`
+   when both attributes are present (equal specificity, later wins). Elements
+   that open their own `[data-skin]` context — the skin picker's live
+   previews — still resolve their own tokens, because custom properties are
+   declared on the element that carries the attribute, not inherited past it.
+   ───────────────────────────────────────────────────────────────────────── */
+[data-dots-theme] {
+  --code-color-scheme: dark;
+  --frame-shade: 30%;
+
+  /* Surfaces: openbot bg-canvas/bg-sidebar #1a1a1a, bg-frame #0d0d0d,
+     bg-sheet(-inset) #141414/#101010, bg-surface(#-raised) #212121/#242424,
+     bg-control(-hover/-active) #212121/#242424/#2a2a2a. */
+  --color-app: #1a1a1a;
+  --color-panel: #1a1a1a;
+  --color-raised: #242424;
+  --color-raised-hover: #2a2a2a;
+  --color-composer: #212121;
+  --color-composer-ring: #ffffff14;
+  --color-card: #212121;
+  --color-menu: #212121;
+  --color-menu-hover: #ffffff0f;
+  --color-menu-active: #ffffff1f;
+  --color-inset: #101010;
+  --color-control: #212121;
+  --color-hairline: #333335;
+  --color-edge: #ffffff09;
+
+  /* Ink: openbot text-primary #fff, text-secondary #dcdcdc,
+     text-muted #979797. */
+  --color-ink: #ffffff;
+  --color-ink-secondary: #dcdcdc;
+  --color-ink-tertiary: #979797;
+
+  /* Accent: openbot accent #007cf7, hover #1f8fff, text #42a0ff.
+     Focus rides the muted ink like openbot's border-focus, not the accent. */
+  --color-accent: #007cf7;
+  --color-accent-border: #1f8fff;
+  --color-focus: #979797;
+  --color-accent-text: #42a0ff;
+  --color-accent-ink: #ffffff;
+  /* User bubbles wear the accent tint (openbot message-bubble-tint ~22%). */
+  --color-bubble-user: #007cf738;
+  --color-bubble-user-ink: #ffffff;
+
+  /* Status: openbot success #31cf76, warning #ff9412, danger #fd2f3b. */
+  --color-success: #31cf76;
+  --color-danger: #fd2f3b;
+  --color-danger-ink: #ffffff;
+  --color-success-ink: #07130c;
+  --color-warning: #ff9412;
+  --color-scrollbar: #333335;
+  --color-maus-line: #ffffff;
+
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.48);
+
+  /* Inter Variable is already imported above; openbot's stack leads with
+     the system face and names Inter second. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable",
+    "Segoe UI", "Noto Sans Arabic", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
+    Consolas, monospace;
+
+  /* openbot radius scale remapped onto the skin's xs→4xl steps:
+     xs 4, sm 6, md 8, lg 12, xl 16 (grouped), 2xl 20 (xl), 3xl 22 (bubble),
+     4xl 30 (modal). Cards/dialogs/bubbles use --dots-radius-* directly. */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-3xl: 22px;
+  --radius-4xl: 30px;
+
+  --identity-green: #009957;
+  --identity-blue: #377FE6;
+  --identity-red: #D94B52;
+  --identity-orange: #E78531;
+  --identity-purple: #8d69ce;
+  --identity-cyan: #0EA5C6;
+  --identity-pink: #D84F8B;
+  --identity-yellow: #D8A729;
+  --identity-teal: #01A492;
+  --identity-coral: #E5634E;
+  --identity-silver: #A8ADB4;
+  --identity-chrome: #B3BAC4;
+
+  /* ── dots namespace: raw openbot tokens for dots surfaces ────────────── */
+  --dots-accent: #007cf7;
+  --dots-accent-hover: #1f8fff;
+  --dots-accent-soft: #007cf729;
+  --dots-accent-strong: #007cf757;
+  --dots-accent-text: #42a0ff;
+  --dots-accent-on: #ffffff;
+
+  --dots-bg-canvas: #1a1a1a;
+  --dots-bg-frame: #0d0d0d;
+  --dots-bg-sidebar: #1a1a1a;
+  --dots-bg-sheet: #141414;
+  --dots-bg-sheet-inset: #101010;
+  --dots-bg-surface: #212121;
+  --dots-bg-surface-raised: #242424;
+  --dots-bg-control: #212121;
+  --dots-bg-control-hover: #242424;
+  --dots-bg-control-active: #2a2a2a;
+  --dots-bg-grouped: #212121;
+  --dots-bg-overlay: #1a1a1aeb;
+  --dots-bg-glass: #212121c2;
+  --dots-bg-native-sidebar: #141414;
+
+  --dots-border: #ffffff09;
+  --dots-border-strong: #ffffff0b;
+  --dots-border-grouped: #333335;
+  --dots-border-chrome-glass: #ffffff14;
+  --dots-hover: #ffffff0f;
+
+  --dots-text-primary: #ffffff;
+  --dots-text-secondary: #dcdcdc;
+  --dots-text-muted: #979797;
+  --dots-text-dim: #6a6a6a;
+  --dots-text-placeholder: #bfbfbf;
+  --dots-text-readable: #ffffff85;
+
+  --dots-success: #31cf76;
+  --dots-success-soft: #31cf761f;
+  --dots-success-wash: #31cf760b;
+  --dots-success-text: #31cf76;
+  --dots-warning: #ff9412;
+  --dots-warning-soft: #ff94121f;
+  --dots-danger: #fd2f3b;
+  --dots-danger-hover: #fd5d67;
+  --dots-danger-soft: #fd2f3b29;
+  --dots-danger-soft-hover: #fd2f3b47;
+  --dots-danger-text: #ff6069;
+  --dots-danger-border: #fd2f3b80;
+
+  /* Presence/status dots. */
+  --dots-presence-online: #31cf76;
+  --dots-presence-away: #ff9412;
+  --dots-presence-busy: #fd2f3b;
+  --dots-presence-unread-surface: #74b9ff;
+  --dots-presence-unread-text: #07131f;
+
+  /* Type scale (px, as openbot declares them). */
+  --dots-text-sm: 13px;
+  --dots-text-md: 14px;
+  --dots-text-lg: 15px;
+  --dots-text-xl: 16px;
+  --dots-text-2xl: 18px;
+  --dots-text-3xl: 24px;
+  --dots-text-display: 32px;
+  --dots-leading-md: 20px;
+  --dots-leading-lg: 22px;
+  --dots-leading-xl: 22px;
+  --dots-leading-2xl: 24px;
+  --dots-leading-3xl: 30px;
+  --dots-leading-display: 38px;
+  --dots-weight-regular: 400;
+  --dots-weight-medium: 500;
+  --dots-weight-semibold: 600;
+  --dots-weight-bold: 700;
+  --dots-tracking-tight: -0.1px;
+  --dots-tracking-normal: 0;
+  --dots-tracking-wide: 0.02em;
+
+  --dots-font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable",
+    "Segoe UI", "Noto Sans Arabic", sans-serif;
+  --dots-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco,
+    Consolas, monospace;
+
+  /* Named radii — prefer these over the remapped --radius-* steps. */
+  --dots-radius-xs: 4px;
+  --dots-radius-sm: 6px;
+  --dots-radius-md: 8px;
+  --dots-radius-lg: 12px;
+  --dots-radius-xl: 20px;
+  --dots-radius-card: 14px;
+  --dots-radius-grouped: 16px;
+  --dots-radius-modal: 30px;
+  --dots-radius-bubble: 22px;
+  --dots-radius-pill: 999px;
+
+  /* Spacing. */
+  --dots-space-05: 2px;
+  --dots-space-1: 4px;
+  --dots-space-15: 6px;
+  --dots-space-2: 8px;
+  --dots-space-3: 12px;
+  --dots-space-4: 16px;
+  --dots-space-6: 24px;
+  --dots-space-8: 32px;
+
+  /* Control and icon sizes. */
+  --dots-control-xs: 24px;
+  --dots-control-sm: 28px;
+  --dots-control-md: 32px;
+  --dots-control-lg: 36px;
+  --dots-control-xl: 40px;
+  --dots-icon-xs: 12px;
+  --dots-icon-sm: 14px;
+  --dots-icon-md: 16px;
+  --dots-icon-lg: 20px;
+  --dots-icon-stroke: 2;
+  --dots-icon-stroke-lg: 1.5;
+
+  /* Motion. Transitions built on these must still honour
+     prefers-reduced-motion — gate them with the existing media query. */
+  --dots-duration-fast: 0.12s;
+  --dots-duration-normal: 0.16s;
+  --dots-duration-slow: 0.2s;
+  --dots-duration-overlay: 0.24s;
+  --dots-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dots-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Elevation. */
+  --dots-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.48);
+  --dots-shadow-menu: rgb(0 0 0 / 0.45);
+  --dots-shadow-ring: rgb(0 0 0 / 0.04);
+
+  --dots-scrollbar-size: 8px;
+}
+
 /* Every popover and menu in the menu tone, flat in Midnight and on a soft lift in Daylight. A popover's rim is its
    border, never a ring, so clearing box-shadow leaves the rim. */
 .popover-surface {

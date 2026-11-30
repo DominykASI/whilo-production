@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/components/dots/DotsShell.tsx",
+    "src/components/dots/DotsRail.tsx",
+    "src/components/dots/DotsSectionNav.tsx",
+    "src/components/dots/DotsSectionPlaceholder.tsx",
+    "src/components/dots/dots-config.ts",
+    "src/components/dots/dots-shell.test.tsx"
+  ]
+}

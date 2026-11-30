@@ -42,6 +42,8 @@ export interface ThreadListItem {
   memberIds: readonly string[];
   /** A card in this thread waits on the person. */
   waitingOnYou: boolean;
+  /** The person pinned this thread above the update-ordered list. */
+  pinned: boolean;
 }
 
 function itemOf(group: ThreadChannel, task: GroupTask): ThreadListItem {
@@ -61,6 +63,7 @@ function itemOf(group: ThreadChannel, task: GroupTask): ThreadListItem {
     busyBotId: busyBotId ?? null,
     memberIds: group.memberIds,
     waitingOnYou: task.activity === "waiting-on-you",
+    pinned: task.pinned === true,
   };
 }
 

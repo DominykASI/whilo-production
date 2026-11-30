@@ -58,6 +58,10 @@
     "src/components/CloudTrialNotice.tsx",
     "src/components/message-menu.tsx",
     "src/lib/message-withdrawal.ts",
-    "src/lib/message-withdrawal.test.ts"
+    "src/lib/message-withdrawal.test.ts",
+    "src/components/dots/topics/TopicsPage.tsx",
+    "src/components/dots/topics/TopicRow.tsx",
+    "src/components/dots/topics/TopicGroupHeader.tsx",
+    "src/components/dots/topics/TopicsPage.dom.test.ts"
   ]
 }

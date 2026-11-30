@@ -1,0 +1,259 @@
+/* Dots workflows: the openbot.run workflows surface inside the Whilo shell.
+   The page re-declares the shared color tokens inside .dots-wf with the dots
+   palette (the same values as .dots-agenda / DOTS_TOKENS), so the skin
+   utilities resolve to the openbot look without touching the app theme.
+   Canvas #080b12, accent #007cf7. */
+
+.dots-wf {
+  --color-app: #080b12;
+  --color-panel: #0d1220;
+  --color-raised: #1a2440;
+  --color-raised-hover: #232f52;
+  --color-composer: #0d1220;
+  --color-composer-ring: #1c2740;
+  --color-menu: #101728;
+  --color-menu-hover: #ffffff0d;
+  --color-menu-active: #ffffff14;
+  --color-card: #0d1220;
+  --color-inset: #080b12;
+  --color-control: #131b30;
+  --color-hairline: #1c2740;
+  --color-edge: #1c2740;
+  --color-frame: #080b12;
+  --color-ink: #e8ecf8;
+  --color-ink-secondary: #9aa5c4;
+  --color-ink-tertiary: #6d7a99;
+  --color-accent: #007cf7;
+  --color-accent-border: #1f8fff;
+  --color-focus: #42a0ff;
+  --color-accent-text: #42a0ff;
+  --color-accent-ink: #ffffff;
+  --color-danger-ink: #ffffff;
+  --color-success-ink: #052012;
+  --color-bubble-user-ink: #e8ecf8;
+  --color-scrollbar: #1c2740;
+  --color-success: #31cf76;
+  --color-danger: #fd2f3b;
+  --color-warning: #ff9412;
+
+  /* Diagram/run-history locals, same family. */
+  --dwf-bg: #080b12;
+  --dwf-panel: #0d1220;
+  --dwf-edge: #1c2740;
+  --dwf-ink: #e8ecf8;
+  --dwf-ink-dim: #8b96b8;
+  --dwf-accent: #007cf7;
+  --dwf-accent-soft: rgba(0, 124, 247, 0.14);
+  --dwf-ok: #34d399;
+  --dwf-bad: #f87171;
+  --dwf-warn: #fbbf24;
+}
+
+.dots-wf .dwf-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--dwf-edge) transparent;
+}
+
+/* ---- Diagram ---- */
+
+.dwf-diagram-wrap {
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+}
+
+.dwf-diagram {
+  gap: 0;
+}
+
+.dwf-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dwf-node {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  max-width: 300px;
+  padding: 12px 14px;
+  border: 1px solid var(--dwf-edge);
+  border-radius: 14px;
+  background: var(--dwf-panel);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.dwf-node-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--dwf-accent-soft);
+  color: var(--dwf-accent);
+  overflow: hidden;
+}
+
+.dwf-node-kind {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dwf-ink-dim);
+}
+
+.dwf-node-title {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--dwf-ink);
+}
+
+.dwf-node-detail {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--dwf-ink-dim);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: line-clamp;
+  overflow: hidden;
+}
+
+.dwf-connector {
+  position: relative;
+  flex: none;
+  background: var(--dwf-edge);
+}
+
+/* Vertical rail on narrow screens, horizontal on lg. */
+.dwf-connector-after {
+  width: 2px;
+  height: 18px;
+  margin: 0 auto;
+}
+
+@media (min-width: 1024px) {
+  .dwf-diagram {
+    min-width: max-content;
+    align-items: center;
+  }
+
+  .dwf-step {
+    flex-direction: row;
+  }
+
+  .dwf-connector-after {
+    width: 22px;
+    height: 2px;
+    margin: 0 2px;
+  }
+
+  .dwf-node {
+    min-width: 200px;
+  }
+}
+
+/* ---- Run history ---- */
+
+.dwf-runs {
+  margin-top: 18px;
+  border: 1px solid var(--dwf-edge);
+  border-radius: 14px;
+  background: var(--dwf-panel);
+  padding: 14px 16px;
+}
+
+.dwf-runs-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dwf-ink-dim);
+  margin-bottom: 8px;
+}
+
+.dwf-runs-empty {
+  font-size: 12.5px;
+  color: var(--dwf-ink-dim);
+}
+
+.dwf-run {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.dwf-run-open:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.dwf-run-when {
+  flex: none;
+  width: 108px;
+  color: var(--dwf-ink-dim);
+  font-size: 11.5px;
+}
+
+.dwf-run-trigger {
+  flex: none;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dwf-accent);
+  border: 1px solid rgba(0, 124, 247, 0.35);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.dwf-run-mark {
+  flex: none;
+  width: 14px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.dwf-ok { color: var(--dwf-ok); }
+.dwf-bad { color: var(--dwf-bad); }
+.dwf-warn { color: var(--dwf-warn); }
+
+.dwf-run-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dwf-ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dwf-connector {
+    background-image: linear-gradient(90deg, var(--dwf-edge) 55%, transparent 45%);
+    background-size: 8px 2px;
+    animation: dwf-dash 1.2s linear infinite;
+  }
+}
+
+@media (min-width: 1024px) {
+  @keyframes dwf-dash {
+    to { background-position-x: 8px; }
+  }
+}

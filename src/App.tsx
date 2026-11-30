@@ -83,6 +83,7 @@ import { useSessionEnded } from "@/lib/session-ended";
 import { useWhiloMode, viewAllowedInMode } from "@/lib/whilo-mode";
 import { PairPage } from "./pair/PairPage";
 import { WebPanelPage } from "@/components/WebPanelPage";
+import { DotsShell } from "@/components/dots/DotsShell";
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
@@ -388,6 +389,12 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <CloudQuotaPopup />
       {!framed && strips}
       <div className="relative flex min-h-0 flex-1">
+      {whiloMode === "dots" ? (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {framed && strips}
+          <DotsShell />
+        </div>
+      ) : <>
       {!calendarFocus && <button
         type="button"
         ref={menuButtonRef}
@@ -529,6 +536,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       {notificationTray && !framed && <NotificationRail />}
       </div>
       </div>
+      </>}
       {state.appSettingsOpen && <SettingsModal />}
       {cloudAddOpened.current && <CloudAddDialog />}
       <CloudHowTo />
@@ -551,7 +559,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         className="pointer-events-none absolute left-3 top-3 size-[30px] md:hidden"
       />}
       </div>
-      {!calendarFocus && <MobileNavBar />}
+      {!calendarFocus && whiloMode !== "dots" && <MobileNavBar />}
       {/* Last child on purpose: Blink resolves -webkit-app-region in DOM order, so no-drag buttons must follow every drag region. */}
       <WindowCaptionButtons
         visible={capabilities.windowChrome === "win-caption" && Boolean(window.ogb?.windowControls)}

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsc-dots.tsbuildinfo"
+  },
+  "include": [
+    "src/types/ogb.d.ts",
+    "src/novnc.d.ts",
+    "src/components/dots",
+    "src/components/dots/dots-shell.test.tsx"
+  ]
+}
