@@ -19,6 +19,9 @@ describe("the sign-in allow-list", () => {
     expect(allowedScopes("x@agentada.test.evil", list)).toBeNull();
     expect(allowedScopes("@agentada.test", list)).toBeNull();
     expect(allowedScopes("stranger@example.test", list)).toBeNull();
+    expect(allowedScopes("anyone@anywhere.test", { admins: ["*"], members: [] })).toEqual(["admin", "client"]);
+    expect(allowedScopes("anyone@anywhere.test", { admins: [], members: ["@*"] })).toEqual(["client"]);
+    expect(allowedScopes("notaemail", { admins: ["*"], members: [] })).toBeNull();
     expect(signInEnabled(list)).toBe(true);
     expect(signInEnabled({ admins: [], members: [] })).toBe(false);
   });

@@ -323,7 +323,7 @@ const threadsPatchSchema = threadsConfigSchema.extend({
 const appConfigSchema = z.object({
   /** Set only by the verified domain endpoint, never by a config patch. */
   customDomain: z.string().optional(),
-  /** Who may sign in with an emailed code: addresses or `@domain` entries; admins get every scope, members chat only. */
+  /** Who may sign in with an emailed code: addresses, `@domain` entries, or `*` for everyone; admins get every scope, members chat only. */
   signIn: z.object({ admins: z.array(z.string().max(320)).max(500).optional(), members: z.array(z.string().max(320)).max(5000).optional() }).optional(),
   defaultModelSelection: defaultModelSelectionSchema.optional(),
   automaticRecovery: automaticRecoverySchema.optional(),

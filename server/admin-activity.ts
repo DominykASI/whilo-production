@@ -275,9 +275,9 @@ export interface SignInLists {
 }
 
 /** An email sign-in list that lets more than one person in: any member, a
- * second admin, or a whole @domain. */
+ * second admin, a whole @domain, or everyone (`*`). */
 export function sharedSignIn(lists: SignInLists): boolean {
-  return lists.members.length > 0 || lists.admins.length > 1 || [...lists.admins, ...lists.members].some((entry) => entry.trim().startsWith("@"));
+  return lists.members.length > 0 || lists.admins.length > 1 || [...lists.admins, ...lists.members].some((entry) => entry.trim() === "*" || entry.trim().startsWith("@"));
 }
 
 export function signInListsOf(config: unknown): SignInLists {

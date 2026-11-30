@@ -507,8 +507,8 @@ export async function runAccess(options: CliOptions, io: CliIo = defaultIo()): P
     return 0;
   }
   const entry = (options.email ?? "").trim().toLowerCase();
-  if (!entry || (!entry.startsWith("@") && !entry.includes("@")) || /\s/.test(entry)) {
-    io.error("give an email address, or @domain for everyone at that domain");
+  if (!entry || (entry !== "*" && !entry.startsWith("@") && !entry.includes("@")) || /\s/.test(entry)) {
+    io.error("give an email address, @domain for everyone at that domain, or * for everyone");
     return 2;
   }
   const without = (items: string[]) => items.filter((item) => item !== entry);

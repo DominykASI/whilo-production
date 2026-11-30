@@ -7,7 +7,7 @@ import type { Scope } from "./sessions.ts";
 import { createSignInMail, SignInMailError, type MailTransport, type SignInMail } from "./sign-in-mail.ts";
 import { userError, type UserError } from "./user-errors.ts";
 
-/** Who may sign in. `a@b.com` is that address; `@b.com` is everyone at b.com. */
+/** Who may sign in. `a@b.com` is that address; `@b.com` is everyone at b.com; `*` or `@*` is everyone. */
 export interface SignInAllowList {
   admins: string[];
   members: string[];
@@ -24,7 +24,7 @@ export function parseAllowList(value: string | undefined | null): string[] {
 export function allowedScopes(rawEmail: string, list: SignInAllowList): Scope[] | null {
   const email = rawEmail.trim().toLowerCase();
   if (!email.includes("@")) return null;
-  const matches = (entry: string) => (entry.startsWith("@") ? email.endsWith(entry) && email.length > entry.length : entry === email);
+  const matches = (entry: string) => (entry === "*" || entry === "@*" ? true : entry.startsWith("@") ? email.endsWith(entry) && email.length > entry.length : entry === email);
   if (list.admins.some(matches)) return ["admin", "client"];
   if (list.members.some(matches)) return ["client"];
   return null;
