@@ -1,0 +1,1 @@
+var e=`https://chromewebstore.google.com/detail/openbot/eggdpikcggoicfcfdpdihfkinajchpfj`;export{e as t};

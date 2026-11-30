@@ -353,16 +353,20 @@ function requestIsHttps(request) {
 }
 __name(requestIsHttps, "requestIsHttps");
 const DOTS_PATH_SCRIPT = '<script>history.replaceState(null,"","/app"+location.search+location.hash)</script>';
+const PETS_LINK = '<script>addEventListener("DOMContentLoaded",()=>{const a=document.createElement("a");a.href="/app?mode=pets";a.textContent="← Whilo Pets";a.style.cssText="position:fixed;top:14px;right:14px;z-index:2147483647;padding:8px 14px;border-radius:999px;background:rgba(9,9,11,.82);color:#e4e4e7;font:500 12px/1 system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px)";document.body.appendChild(a)})</script>';
 function dotsDocumentHtml(html) {
   const open = /<head[^>]*>/i.exec(html);
-  if (open) return html.slice(0, open.index + open[0].length) + DOTS_PATH_SCRIPT + html.slice(open.index + open[0].length);
+  const inject = DOTS_PATH_SCRIPT + PETS_LINK;
+  if (open) return html.slice(0, open.index + open[0].length) + inject + html.slice(open.index + open[0].length);
   const close = /<\/head>/i.exec(html);
-  if (close) return html.slice(0, close.index) + DOTS_PATH_SCRIPT + html.slice(close.index);
-  return DOTS_PATH_SCRIPT + html;
+  if (close) return html.slice(0, close.index) + inject + html.slice(close.index);
+  return inject + html;
 }
 __name(dotsDocumentHtml, "dotsDocumentHtml");
 async function dotsPage(request, incoming, env) {
-  const res = await proxy(request, incoming, "/app", env, API_ORIGIN);
+  const path = new URL(request.url).pathname;
+  const upPath = path === "/app/dots" || path === "/app/dots/" ? "/app" : `/app${path.slice("/app/dots".length)}`;
+  const res = await proxy(request, incoming, upPath, env, API_ORIGIN);
   const ct = res.headers.get("content-type") || "";
   const isDoc = (request.method === "GET" || request.method === "HEAD") && ct.includes("text/html");
   if (!isDoc) return withSurfaceCookie(res, request, "dots");
@@ -496,8 +500,7 @@ ${urls.map(([loc, freq, pr]) => `  <url><loc>${loc}</loc><changefreq>${freq}</ch
         canonical.pathname = path === "/dots" ? "/app/dots" : `/app${path}`;
         return Response.redirect(canonical.toString(), 302);
       }
-      if (isDoc) return appPreview(request, "/app-preview");
-      return proxy(request, incoming, "/app-preview", env, OPENBOT_PREVIEW_ORIGIN);
+      return dotsPage(request, incoming, env);
     }
     if (mode === "dots" && isDoc && (path === "/app" || path === "/app/")) {
       const canonical = new URL(incoming);

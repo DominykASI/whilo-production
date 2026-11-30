@@ -1,0 +1,1 @@
+var e=`openbot.web.appearance`,t=`try{var a=localStorage.getItem(${JSON.stringify(e)});if(a==="system")a=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";if(a==="light"||a==="dark")document.documentElement.dataset.openbotColorScheme=a}catch(e){}`;export{e as n,t};

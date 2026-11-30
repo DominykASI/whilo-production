@@ -1,0 +1,8 @@
+name = "whilo-dots-static"
+main = "worker.js"
+compatibility_date = "2026-08-18"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "none"
