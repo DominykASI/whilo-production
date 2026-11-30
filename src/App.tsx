@@ -83,7 +83,6 @@ import { useSessionEnded } from "@/lib/session-ended";
 import { useWhiloMode, viewAllowedInMode } from "@/lib/whilo-mode";
 import { PairPage } from "./pair/PairPage";
 import { WebPanelPage } from "@/components/WebPanelPage";
-import { DotsShell } from "@/components/dots/DotsShell";
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
@@ -389,12 +388,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <CloudQuotaPopup />
       {!framed && strips}
       <div className="relative flex min-h-0 flex-1">
-      {whiloMode === "dots" ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          {framed && strips}
-          <DotsShell />
-        </div>
-      ) : <>
+      <>
+
       {!calendarFocus && <button
         type="button"
         ref={menuButtonRef}

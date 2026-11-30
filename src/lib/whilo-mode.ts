@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 
 import { track } from "./analytics";
-import { applyDotsTheme } from "./dots-theme";
 import { setAdvancedMode, useAdvancedMode } from "./interface-mode";
 
 export type WhiloExperienceMode = "pets" | "dots";
@@ -46,8 +45,6 @@ export function writeWhiloMode(mode: WhiloExperienceMode) {
  */
 export function applyModeToInterface(mode: WhiloExperienceMode): void {
   setAdvancedMode(mode === "dots");
-  // Dots wears the openbot.run palette (data-dots-theme on <html>); pre-paint via settleModeInterface.
-  applyDotsTheme(mode === "dots");
 }
 
 /**
@@ -82,13 +79,7 @@ export function useWhiloMode(): WhiloExperienceMode {
   }, []);
   // Without an explicit choice the experience mirrors the Advanced interface, so an existing install (Advanced on, no
   // stored mode) still sees the full tool set instead of falling back to the focused Pets surface.
-  const mode = chosen ?? (advanced ? "dots" : "pets");
-  // The theme follows the resolved mode, covering installs that never wrote
-  // whilo:mode and so never passed through applyModeToInterface.
-  useEffect(() => {
-    applyDotsTheme(mode === "dots");
-  }, [mode]);
-  return mode;
+  return chosen ?? (advanced ? "dots" : "pets");
 }
 
 /**
