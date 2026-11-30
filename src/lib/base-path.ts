@@ -15,6 +15,32 @@ function mountOf(base: string): string {
   return base.endsWith("/") ? base.slice(0, -1) : base;
 }
 
+/** The public mount the edge proxy gives this app: "/app" on whilo.onerall.com. The
+ * running image builds with Vite base "/" because the proxy passes paths through
+ * unstripped, so the mount is only visible in location.pathname, not import.meta.env. */
+const RUNTIME_MOUNT = "/app";
+
+function mountFromPathname(pathname: string): string {
+  return pathname === RUNTIME_MOUNT || pathname.startsWith(`${RUNTIME_MOUNT}/`) ? RUNTIME_MOUNT : "";
+}
+
+/** The mount this page is served under: the build's base when it names one, else "/app"
+ * detected from the current path, else "" for a root-hosted install. */
+export function runtimeMount(): string {
+  const built = mountOf(BASE_PATH);
+  if (built) return built;
+  if (typeof window === "undefined") return "";
+  return mountFromPathname(window.location.pathname);
+}
+
+/** A browser-facing path under the current mount: publicPath("/pair") is "/app/pair" on the
+ * hosted app and "/pair" on a root install. Use for navigations and hrefs, never for fetch()
+ * (API calls stay root paths; installBasePathFetch owns the build-base case). */
+export function publicPath(path: string, mount: string = runtimeMount()): string {
+  if (!mount || path === mount || path.startsWith(`${mount}/`)) return path;
+  return mount + (path.startsWith("/") ? path : `/${path}`);
+}
+
 /** Prefix a same-origin absolute path ("/api/x" -> "/app/api/x"). Full URLs,
  * protocol-relative URLs and paths already carrying the prefix pass through. */
 export function withBase(path: string, base: string = BASE_PATH): string {
@@ -25,9 +51,10 @@ export function withBase(path: string, base: string = BASE_PATH): string {
   return mount + path;
 }
 
-/** The path the client router should see: "/app/pair" -> "/pair" under the mount. */
+/** The path the client router should see: "/app/pair" -> "/pair" under the mount. The mount
+ * comes from the build base, or from the path itself when the proxy passes "/app" through. */
 export function routePath(pathname: string, base: string = BASE_PATH): string {
-  const mount = mountOf(base);
+  const mount = mountOf(base) || mountFromPathname(pathname);
   if (!mount) return pathname;
   if (pathname === mount) return "/";
   if (pathname.startsWith(`${mount}/`)) return pathname.slice(mount.length) || "/";

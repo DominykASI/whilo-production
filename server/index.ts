@@ -12887,7 +12887,9 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
   } catch {
     return json(res, 400, { error: "invalid request URL" });
   }
-  const path = url.pathname;
+  // The edge proxy passes the public mount through unstripped: "/app/x" is this app's "/x".
+  // dots-proxy still sees the original url.pathname, which already maps "/app/dots" upstream.
+  const path = url.pathname === "/app" ? "/" : url.pathname.startsWith("/app/") ? url.pathname.slice(4) : url.pathname;
   const method = req.method ?? "GET"; cloudPower?.arrived(path, req.headers); // a Cloud home's first request after a wake: what woke it
   // Dots mode proxies the SolidJS web app upstream (server/dots-proxy.ts); Pets is this app.
   // The check runs before every local route because a Dots session owns the whole origin:

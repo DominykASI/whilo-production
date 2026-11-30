@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
 import { DOTS_WEB_URL, dotsOpensWebApp, PETS_WEB_URL, syncWhiloModeUrl, useWhiloMode, writeWhiloMode, type WhiloExperienceMode } from "@/lib/whilo-mode";
+import { publicPath, routePath } from "@/lib/base-path";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
 import { MENU_HEADING, MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
@@ -47,13 +48,14 @@ export function WhiloModeToggle({
       // Pets app on the way back, so the web switch only navigates (and pets still records itself
       // for the rare reload that lands back on this bundle).
       if (next === "dots") {
-        window.location.assign(DOTS_WEB_URL);
+        window.location.assign(publicPath(DOTS_WEB_URL));
         return;
       }
       writeMode(next);
       // "/" already serves this app on the Pets surface; only a deeper path canonicalizes to /pets.
-      const path = window.location.pathname;
-      if (path !== "/" && path !== PETS_WEB_URL) window.location.assign(PETS_WEB_URL);
+      // routePath strips the public mount, so "/app" counts as the pets home like "/" does.
+      const path = routePath(window.location.pathname);
+      if (path !== "/" && path !== "/pets") window.location.assign(publicPath(PETS_WEB_URL));
       else {
         syncWhiloModeUrl(next);
         setOpen(false);

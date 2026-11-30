@@ -15,7 +15,7 @@ import {
   type SessionState,
 } from "../lib/session";
 import { pairedDestination } from "../lib/phone-pairing";
-import { withBase } from "../lib/base-path";
+import { publicPath } from "../lib/base-path";
 import { t } from "../lib/i18n";
 
 const input = "mt-1 w-full rounded-md border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-accent-border";
@@ -137,7 +137,7 @@ export function PairPage({ initialCode, initialEmail = null, reason }: { initial
         {opening ? null : connected ? (
           <p className="mt-4 text-[14px]">
             {t("pair.alreadyConnected")}{" "}
-            <a href={withBase("/")} className="text-accent underline">
+            <a href={publicPath("/")} className="text-accent underline">
               {t("pair.openApp")}
             </a>
           </p>

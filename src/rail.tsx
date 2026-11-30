@@ -8,7 +8,7 @@ import { settleAdvancedModeDefault } from "./lib/interface-mode";
 import { loadPageLanguage } from "./lib/language-preference";
 import { applySkinChoice, readSkinChoice } from "./lib/skins";
 import { applyUiMode, readUiMode } from "./lib/ui-mode";
-import { withBase } from "./lib/base-path";
+import { publicPath } from "./lib/base-path";
 import "./styles.css";
 
 // The window's own rail of places (electron/chrome-rail.mjs): see-through but for the rail and its open sheets. Only
@@ -23,5 +23,5 @@ if (window.ogb?.rail?.expand) {
     createRoot(document.getElementById("root")!).render(<StrictMode><PageBoundary><ChromeRail /></PageBoundary></StrictMode>);
   });
 } else {
-  location.replace(`${withBase("/")}${location.search}${location.hash}`);
+  location.replace(`${publicPath("/")}${location.search}${location.hash}`);
 }

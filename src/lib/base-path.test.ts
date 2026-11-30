@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BASE_PATH, routePath, withBase } from "./base-path";
+import { BASE_PATH, publicPath, routePath, withBase } from "./base-path";
 
 describe("withBase", () => {
   it("prefixes absolute paths under a mount", () => {
@@ -35,6 +35,26 @@ describe("routePath", () => {
     expect(routePath("/pair", "/app/")).toBe("/pair");
     expect(routePath("/application/x", "/app/")).toBe("/application/x");
     expect(routePath("/pair", "/")).toBe("/pair");
+  });
+
+  it("strips the pass-through /app mount even when the build base is root", () => {
+    // The edge proxy forwards /app/* unstripped and the image builds with base "/",
+    // so the mount is only visible in the path itself.
+    expect(routePath("/app/pair", "/")).toBe("/pair");
+    expect(routePath("/app", "/")).toBe("/");
+    expect(routePath("/app/pets", "/")).toBe("/pets");
+    expect(routePath("/app-preview", "/")).toBe("/app-preview");
+    expect(routePath("/application/x", "/")).toBe("/application/x");
+  });
+});
+
+describe("publicPath", () => {
+  it("prefixes browser-facing paths under the mount", () => {
+    expect(publicPath("/", "/app")).toBe("/app/");
+    expect(publicPath("/pair", "/app")).toBe("/app/pair");
+    expect(publicPath("/app/pair", "/app")).toBe("/app/pair");
+    expect(publicPath("/", "")).toBe("/");
+    expect(publicPath("/pair", "")).toBe("/pair");
   });
 });
 

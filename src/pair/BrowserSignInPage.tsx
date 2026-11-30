@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { newAttemptId, signInWithBrowserGrant } from "../lib/session";
+import { publicPath } from "../lib/base-path";
 import { t } from "../lib/i18n";
 
 /** Nothing is redeemed until the person continues, so a sent link never signs this browser in unseen; the credential is never shown. */
@@ -14,7 +15,7 @@ export function BrowserSignInPage({ credential, owner }: { credential: string; o
     setError(null);
     const result = await signInWithBrowserGrant(credential, attemptId);
     if (result.ok) {
-      location.replace("/");
+      location.replace(publicPath("/"));
       return;
     }
     setBusy(false);

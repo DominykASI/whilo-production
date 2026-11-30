@@ -52,12 +52,16 @@ const PLAN_LABELS: Record<string, string> = {
   "teams:team-ultra": "Whilo Teams — Ultra",
 };
 
-/** Credit top-up packs, priced near the plans' included-credit rate (~$0.0039 per credit on Pro+). */
+/** Credit top-up packs, priced near the plans' included-credit rate (~$0.0039 per credit on Pro+),
+ * scaling to ~$0.003 per credit on the largest pack. */
 const CREDIT_PACKS: ReadonlyArray<{ key: string; label: string; usd: number; credits: number }> = [
   { key: "credits-s", label: "Whilo credits — 2,500", usd: 10, credits: 2_500 },
   { key: "credits-m", label: "Whilo credits — 7,000", usd: 25, credits: 7_000 },
   { key: "credits-l", label: "Whilo credits — 15,000", usd: 50, credits: 15_000 },
   { key: "credits-xl", label: "Whilo credits — 32,000", usd: 100, credits: 32_000 },
+  { key: "credits-xxl", label: "Whilo credits — 80,000", usd: 250, credits: 80_000 },
+  { key: "credits-xxxl", label: "Whilo credits — 170,000", usd: 500, credits: 170_000 },
+  { key: "credits-max", label: "Whilo credits — 340,000", usd: 1_000, credits: 340_000 },
 ];
 
 /** Cloud-computer monthly subscriptions, one per quota tier server/cloud-quota.ts still sells
