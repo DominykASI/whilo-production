@@ -91,6 +91,26 @@ describe("cloud computer quota", () => {
     expect(quota.usedMinutes()).toBe(0);
   });
 
+  it("Stripe-bought capacity extends the hours and can raise the metered tier", () => {
+    const dataDir = dir();
+    const hours = CLOUD_COMPUTER_ALLOWANCES.starter.hoursPerMonth;
+    // Ten bought hours let a starter home run past its included ceiling.
+    const quota = createCloudQuota({
+      dataDir, cloudHome: true, tier: () => "starter", now: () => NOV,
+      purchased: { tier: () => undefined, minutes: () => 600 },
+    });
+    quota.addMinutes(hours * 60);
+    expect(quota.refusal(0)).toBeNull();
+    expect(quota.status().purchasedMinutes).toBe(600);
+    // An active cloud subscription on a bigger tier meters the bigger allowance even when the
+    // Admin-named plan is smaller.
+    const bigger = createCloudQuota({
+      dataDir, cloudHome: true, tier: () => "starter", now: () => NOV,
+      purchased: { tier: () => "pro", minutes: () => 0 },
+    });
+    expect(bigger.status().allowance).toEqual({ ...CLOUD_COMPUTER_ALLOWANCES.pro });
+  });
+
   it("status reads the count against the ceiling for the admin/settings read", () => {
     const quota = createCloudQuota({ dataDir: dir(), cloudHome: true, tier: () => "pro", now: () => NOV });
     quota.addMinutes(30);

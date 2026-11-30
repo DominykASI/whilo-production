@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { CheckCircle2, Cloud, Copy, Cpu, Gauge, Boxes, Server, Sparkles, Terminal } from "lucide-react";
+import { CheckCircle2, Cloud, Coins, Copy, Cpu, Gauge, Boxes, Server, Sparkles, Terminal } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { pricingViewed } from "@/lib/funnel-events";
@@ -17,14 +17,17 @@ import {
   type Plan,
 } from "@/lib/plans";
 import { whiloText } from "@/lib/whilo-workflow-text";
+import { billingNotConfigured, billingProducts, checkoutReturn, clearCheckoutReturn, planProductKey, rentalHoursProductKey, startCheckout, type BillingProduct } from "@/lib/billing";
 import { PlanCard, type Billing } from "./PlanCard";
+import { CreditsPanel } from "./CreditsPanel";
 
-type Tab = "plans" | "servers" | "api";
+type Tab = "plans" | "servers" | "api" | "credits";
 
 const TABS: { id: Tab; labelKey: string; icon: typeof Cloud }[] = [
   { id: "plans", labelKey: "plans.tab.plans", icon: Sparkles },
   { id: "servers", labelKey: "plans.tab.servers", icon: Server },
   { id: "api", labelKey: "plans.tab.api", icon: Terminal },
+  { id: "credits", labelKey: "plans.tab.credits", icon: Coins },
 ];
 
 function PlanGrid({ title, subtitle, plans, billing, onChoose }: {
@@ -32,7 +35,7 @@ function PlanGrid({ title, subtitle, plans, billing, onChoose }: {
   subtitle: string;
   plans: readonly Plan[];
   billing: Billing;
-  onChoose: (id: string) => void;
+  onChoose: (id: string, tierId: string | null) => void;
 }) {
   return (
     <section className="flex flex-col gap-5">
@@ -53,7 +56,7 @@ function PlanGrid({ title, subtitle, plans, billing, onChoose }: {
 /** The Cloud tier a rental card buys: the closest plan on sale, so one click lands on a real checkout. */
 const RENTAL_TO_CLOUD: Record<string, string> = { nano: "starter", standard: "personal", pro: "pro", max: "max", dedicated: "max" };
 
-function ServersPanel({ onBuyCloud }: { onBuyCloud?: (tier: string) => void }) {
+function ServersPanel({ onBuyCloud, onBuyHours }: { onBuyCloud?: (tier: string) => void; onBuyHours?: (rentalId: string, hours: number) => void }) {
   const [hours, setHours] = useState(160);
 
   return (
@@ -124,7 +127,7 @@ function ServersPanel({ onBuyCloud }: { onBuyCloud?: (tier: string) => void }) {
               </div>
               <button
                 type="button"
-                onClick={() => onBuyCloud?.(RENTAL_TO_CLOUD[tier.id] ?? "pro")}
+                onClick={() => (onBuyHours ? onBuyHours(tier.id, hours) : onBuyCloud?.(RENTAL_TO_CLOUD[tier.id] ?? "pro"))}
                 className="flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-raised text-[13px] font-semibold text-ink transition-colors hover:bg-accent/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <Cloud size={15} aria-hidden="true" />
@@ -252,7 +255,40 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
   const [billing, setBilling] = useState<Billing>("monthly");
   const [deepLink, setDeepLink] = useState("https://api.domynik.ai/v1");
   const [urlCopied, setUrlCopied] = useState(false);
-  const choose = (id: string) => (onChoose ? onChoose(id) : undefined);
+  const [catalog, setCatalog] = useState<{ enabled: boolean; products: BillingProduct[] } | null>(null);
+  const [checkoutNote, setCheckoutNote] = useState<"success" | "cancel" | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [creditsRefresh, setCreditsRefresh] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void billingProducts().then((answer) => { if (live) setCatalog(answer); }).catch(() => { if (live) setCatalog({ enabled: false, products: [] }); });
+    const returned = checkoutReturn();
+    if (returned) {
+      setCheckoutNote(returned.status);
+      clearCheckoutReturn();
+      if (returned.status === "success") setCreditsRefresh((count) => count + 1);
+    }
+    return () => { live = false; };
+  }, []);
+  /** One purchase attempt: Stripe Checkout when this server sells the product, the legacy flow otherwise. */
+  const sell = async (key: string, quantity: number, fallback: () => void) => {
+    if (!catalog?.enabled || !catalog.products.some((product) => product.key === key)) { fallback(); return; }
+    setCheckoutError(null);
+    try {
+      window.location.assign(await startCheckout(key, quantity));
+    } catch (error) {
+      if (billingNotConfigured(error)) { fallback(); return; }
+      setCheckoutError(error instanceof Error ? error.message : whiloText("billing.checkout.error"));
+    }
+  };
+  const choose = (id: string, tierId: string | null) => {
+    const key = planProductKey(id, tierId, billing === "annual");
+    if (key) void sell(key, 1, () => onChoose?.(id));
+    else onChoose?.(id);
+  };
+  const buyHours = (rentalId: string, hours: number) => {
+    void sell(rentalHoursProductKey(rentalId), hours, () => onBuyCloud?.(RENTAL_TO_CLOUD[rentalId] ?? "pro"));
+  };
   useEffect(() => { pricingViewed("plans_page"); }, []);
   const style: CSSProperties = { WebkitAppRegion: "no-drag" } as CSSProperties;
   const totalPlans = PERSONAL_PLANS.length + TEAM_PLANS.length;
@@ -324,6 +360,15 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-7">
         <div className="mx-auto flex max-w-6xl flex-col gap-10">
+          {checkoutNote && (
+            <p className={cn(
+              "rounded-2xl border px-4 py-3 text-[13px]",
+              checkoutNote === "success" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600" : "border-hairline bg-card text-ink-secondary",
+            )}>
+              {whiloText(checkoutNote === "success" ? "billing.checkout.success" : "billing.checkout.cancel")}
+            </p>
+          )}
+          {checkoutError && <p className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-500">{checkoutError}</p>}
           {tab === "plans" && (
             <>
               <button
@@ -391,11 +436,14 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
                 </div>
               </section>
               <p className="text-center text-[11px] text-ink-tertiary">
-                {whiloText("plans.currencyNote", { currency: PLAN_CURRENCY })} Every plan is bought through Whilo Cloud checkout, where your card and the plan are set up.
+                {catalog?.enabled
+                  ? whiloText("billing.checkout.viaStripe")
+                  : `${whiloText("plans.currencyNote", { currency: PLAN_CURRENCY })} Every plan is bought through Whilo Cloud checkout, where your card and the plan are set up.`}
               </p>
             </>
           )}
-          {tab === "servers" && <ServersPanel onBuyCloud={onBuyCloud ?? (() => onOpenServerCloud?.())} />}
+          {tab === "servers" && <ServersPanel onBuyCloud={onBuyCloud ?? (() => onOpenServerCloud?.())} onBuyHours={catalog?.enabled ? buyHours : undefined} />}
+          {tab === "credits" && <CreditsPanel refreshKey={creditsRefresh} />}
           {tab === "api" && (
             <div className="flex flex-col gap-6">
               <ApiPanel baseUrl={deepLink} />

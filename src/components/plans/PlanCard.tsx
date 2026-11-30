@@ -50,8 +50,9 @@ interface PlanCardProps {
   plan: Plan;
   billing: Billing;
   skin?: PlanCardSkin;
-  /** The app's plan page reacts in place; the public page navigates, so it renders a link with this href. */
-  onChoose?: (id: string) => void;
+  /** The app's plan page reacts in place; the public page navigates, so it renders a link with this href.
+   * `tierId` is the credit tier picked inside the card, for buyers that price per tier. */
+  onChoose?: (id: string, tierId: string | null) => void;
 }
 
 /**
@@ -70,7 +71,7 @@ export function PlanCard({ plan, billing, skin = "app", onChoose }: PlanCardProp
   const promoDate = new Intl.DateTimeFormat(activeLocale(), { day: "numeric", month: "short", timeZone: "America/Sao_Paulo" }).format(new Date(BLACK_FRIDAY_PROMO.endsAt));
   const label = `${whiloText(plan.ctaKey)} — ${whiloText(plan.nameKey)}`;
   // One click, one intent, measured the same whether it navigates or reacts in place.
-  const choose = (id: string) => { planCtaClicked(id, billing); onChoose?.(id); };
+  const choose = (id: string) => { planCtaClicked(id, billing); onChoose?.(id, creditTier); };
   const ctaClass = cn(
     "flex items-center justify-center gap-2 rounded-xl text-[14px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
     skin === "app" ? "h-11" : "h-12",

@@ -21,6 +21,10 @@ services:
       WHILO_WEBHOOK_PORT: "8800"
       WHILO_PUBLIC_URL: ${WHILO_PUBLIC_URL:-http://localhost:${WHILO_HTTP_PORT:-8080}}
       WHILO_WEBHOOK_PUBLIC_URL: ${WHILO_WEBHOOK_PUBLIC_URL:-${WHILO_PUBLIC_URL:-http://localhost:${WHILO_HTTP_PORT:-8080}}}
+      # Billing stays off unless these are set (.env.example). STRIPE_PRICE_<KEY> overrides are
+      # env vars too: add the ones you use to this list the same way.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
     healthcheck:
       test:
         - CMD

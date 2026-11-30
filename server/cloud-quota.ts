@@ -58,6 +58,8 @@ export interface CloudQuotaStatus {
   tier: string | null;
   /** This plan's ceilings, or null when the plan (or this install) has none. */
   allowance: { hoursPerMonth: number; concurrent: number } | null;
+  /** Cloud-computer minutes bought through Stripe, added to the plan's monthly hours. */
+  purchasedMinutes: number;
   /** Computers with an idle window open now, when the caller knows it. */
   awake: number | null;
 }
@@ -74,12 +76,22 @@ export interface CloudQuota {
   status(awake?: number): CloudQuotaStatus;
 }
 
+/** Cloud-computer capacity bought through Stripe (server/billing-store.ts): an active subscription's tier and
+ * the hours packs' counted minutes, per quota tier. Both are additive to the Admin plan's own allowance. */
+export interface CloudQuotaPurchased {
+  tier(): string | undefined;
+  /** Every hour pack's counted minutes, whatever size was bought: an hour is an hour at the quota gate. */
+  minutes(): number;
+}
+
 export function createCloudQuota(deps: {
   dataDir: string;
   /** Only a Cloud home is metered; anything else reads and writes nothing and refuses nothing. */
   cloudHome: boolean;
   /** The plan tier the Admin last named (host/cloud-plan-tier.ts); read at each call so a plan change counts at once. */
   tier(): string | undefined;
+  /** Stripe-bought capacity; absent when billing is not configured. */
+  purchased?: CloudQuotaPurchased;
   now?: () => number;
 }): CloudQuota {
   const now = deps.now ?? Date.now;
@@ -100,7 +112,18 @@ export function createCloudQuota(deps: {
 
   const current = () => monthOf(now());
   const effective = () => (month === current() ? minutes : 0);
-  const allowance = () => (deps.cloudHome ? CLOUD_COMPUTER_ALLOWANCES[deps.tier() ?? ""] : undefined);
+  /** The tier the gate meters: the Admin's, or the bigger of it and an active Stripe cloud subscription. */
+  const meteredTier = () => {
+    const admin = deps.tier();
+    const bought = deps.cloudHome ? deps.purchased?.tier() : undefined;
+    if (!admin) return bought;
+    if (!bought) return admin;
+    const adminHours = CLOUD_COMPUTER_ALLOWANCES[admin]?.hoursPerMonth ?? -1;
+    const boughtHours = CLOUD_COMPUTER_ALLOWANCES[bought]?.hoursPerMonth ?? -1;
+    return boughtHours > adminHours ? bought : admin;
+  };
+  const allowance = () => (deps.cloudHome ? CLOUD_COMPUTER_ALLOWANCES[meteredTier() ?? ""] : undefined);
+  const purchasedMinutes = () => (deps.cloudHome ? deps.purchased?.minutes() ?? 0 : 0);
 
   function persist(): void {
     if (!deps.cloudHome) return;
@@ -126,7 +149,8 @@ export function createCloudQuota(deps: {
     refusal(awake, alreadyAwake = false) {
       const plan = allowance();
       if (!plan) return null;
-      if (effective() >= plan.hoursPerMonth * 60) {
+      const included = plan.hoursPerMonth * 60 + purchasedMinutes();
+      if (effective() >= included) {
         return {
           code: CLOUD_QUOTA_CODE,
           error: `This Cloud's plan includes ${plan.hoursPerMonth} cloud desktop hours a month and this month's are used up. Upgrade your plan to keep using cloud computers.`,
@@ -150,6 +174,7 @@ export function createCloudQuota(deps: {
         usedMinutes: Math.round(effective() * 10) / 10,
         tier: deps.cloudHome ? deps.tier() ?? null : null,
         allowance: plan ? { ...plan } : null,
+        purchasedMinutes: Math.round(purchasedMinutes() * 10) / 10,
         awake: awake ?? null,
       };
     },
