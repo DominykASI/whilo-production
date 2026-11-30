@@ -1,1 +1,0 @@
-var e=e=>`${e}`,t=/([^]*)/;function n(e,n){let r=[],i=e;for(let e=t.exec(i);e;e=t.exec(i)){e.index>0&&r.push(i.slice(0,e.index));let t=e[1]??``,a=Object.hasOwn(n,t)?n[t]:void 0;r.push(a===void 0?t:a),i=i.slice(e.index+e[0].length)}return i&&r.push(i),r}export{n,e as t};

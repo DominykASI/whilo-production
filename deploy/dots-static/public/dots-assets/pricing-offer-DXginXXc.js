@@ -1,1 +1,0 @@
-import{n as e,t}from"./client-rpc-MFNdKDk8.js";var n=e({method:`GET`}).handler(t(`96a7ca08598fac608f3114e1444d2624a14c865115a44ee644fff94e38a32eac`));export{n as t};

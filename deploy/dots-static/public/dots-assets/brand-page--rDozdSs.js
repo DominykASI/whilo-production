@@ -1,1 +1,0 @@
-var e=`/brand`,t={title:`OpenBot brand`,description:`Download the OpenBot logo as SVG or PNG, in each shape and color.`};export{e as n,t};

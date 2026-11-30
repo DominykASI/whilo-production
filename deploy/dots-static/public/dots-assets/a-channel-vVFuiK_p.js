@@ -1,1 +1,0 @@
-var e=`/dots-assets/a-channel-Cfnf--ZC.webp`;export{e as t};

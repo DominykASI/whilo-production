@@ -51,3 +51,4 @@ entrega/
 
 # per-tenant deploy settings
 deploy/onerall/.env
+deploy/dots-static/public/

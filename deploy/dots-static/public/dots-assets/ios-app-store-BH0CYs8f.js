@@ -1,1 +1,0 @@
-var e=`https://play.google.com/store/apps/details?id=run.openbot.mobile`,t=`https://apps.apple.com/us/app/openbot-run/id6807024266`;export{e as n,t};

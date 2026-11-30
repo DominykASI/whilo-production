@@ -5,7 +5,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var API_ORIGIN = "https://api.whilo.onerall.com";
 // The Whilo app container (Pets React app + Dots proxy) reached through a quick
 // tunnel. Updated by deploy/route-app/update-upstream.sh when the tunnel restarts.
-var APP_UPSTREAM_DEFAULT = "https://257d53a1ebb3a8.app.lhr.life";
+var APP_UPSTREAM_DEFAULT = "https://5b65875bfd9db9.app.lhr.life";
 var OPENBOT_PREVIEW_ORIGIN = "https://openbot.run";
 var BANNER_STYLE = `
 :root{--whilo-accent:#007cf7;--whilo-accent-2:#00a3ff;--whilo-accent-3:#36c2ff}
@@ -353,16 +353,25 @@ function requestIsHttps(request) {
 }
 __name(requestIsHttps, "requestIsHttps");
 const DOTS_PATH_SCRIPT = '<script>history.replaceState(null,"","/app"+location.search+location.hash)</script>';
-const PETS_LINK = '<script>addEventListener("DOMContentLoaded",()=>{const a=document.createElement("a");a.href="/app?mode=pets";a.textContent="← Whilo Pets";a.style.cssText="position:fixed;top:14px;right:14px;z-index:2147483647;padding:8px 14px;border-radius:999px;background:rgba(9,9,11,.82);color:#e4e4e7;font:500 12px/1 system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px)";document.body.appendChild(a)})</script>';
-function dotsDocumentHtml(html) {
+const PETS_LINK = '<a href="/app?mode=pets" style="position:fixed;top:14px;right:14px;z-index:2147483647;padding:8px 14px;border-radius:999px;background:rgba(9,9,11,.82);color:#e4e4e7;font:500 12px/1 system-ui,sans-serif;text-decoration:none;border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(8px)">← Whilo Pets</a>';
+function dotsDocumentHtml(html, rewritePath) {
   const open = /<head[^>]*>/i.exec(html);
-  const inject = DOTS_PATH_SCRIPT + PETS_LINK;
-  if (open) return html.slice(0, open.index + open[0].length) + inject + html.slice(open.index + open[0].length);
-  const close = /<\/head>/i.exec(html);
-  if (close) return html.slice(0, close.index) + inject + html.slice(close.index);
-  return inject + html;
+  const inject = rewritePath ? DOTS_PATH_SCRIPT : "";
+  let out = inject && open ? html.slice(0, open.index + open[0].length) + inject + html.slice(open.index + open[0].length) : inject ? inject + html : html;
+  const bodyClose = /<\/body>/i.exec(out);
+  if (bodyClose) out = out.slice(0, bodyClose.index) + PETS_LINK + out.slice(bodyClose.index);
+  return out;
 }
 __name(dotsDocumentHtml, "dotsDocumentHtml");
+function surfaceRedirect(request, surface) {
+  const url = new URL(request.url);
+  url.pathname = "/app";
+  url.searchParams.delete("mode");
+  const headers = new Headers({ location: url.toString() });
+  headers.append("set-cookie", `${SURFACE_COOKIE}=${surface}; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 365}; Secure`);
+  return new Response(null, { status: 302, headers });
+}
+__name(surfaceRedirect, "surfaceRedirect");
 async function dotsPage(request, incoming, env) {
   const path = new URL(request.url).pathname;
   const upPath = path === "/app/dots" || path === "/app/dots/" ? "/app" : `/app${path.slice("/app/dots".length)}`;
@@ -370,7 +379,7 @@ async function dotsPage(request, incoming, env) {
   const ct = res.headers.get("content-type") || "";
   const isDoc = (request.method === "GET" || request.method === "HEAD") && ct.includes("text/html");
   if (!isDoc) return withSurfaceCookie(res, request, "dots");
-  const html = dotsDocumentHtml(await res.text());
+  const html = dotsDocumentHtml(await res.text(), true);
   const headers = new Headers();
   for (const [name, value] of res.headers.entries()) {
     if (name.toLowerCase() !== "set-cookie") headers.set(name, value);
@@ -495,20 +504,29 @@ ${urls.map(([loc, freq, pr]) => `  <url><loc>${loc}</loc><changefreq>${freq}</ch
     const petsEntry = mode === "pets" || path === "/app/pets" || path.startsWith("/app/pets/");
     const dotsSession = surfaceCookieValue(request) === "dots";
     if (dotsEntry) {
-      if (path === "/dots" || path.startsWith("/dots/")) {
-        const canonical = new URL(incoming);
-        canonical.pathname = path === "/dots" ? "/app/dots" : `/app${path}`;
-        return Response.redirect(canonical.toString(), 302);
-      }
+      if (isDoc) return surfaceRedirect(request, "dots");
       return dotsPage(request, incoming, env);
     }
     if (mode === "dots" && isDoc && (path === "/app" || path === "/app/")) {
-      const canonical = new URL(incoming);
-      canonical.pathname = "/app/dots";
-      return Response.redirect(canonical.toString(), 302);
+      return surfaceRedirect(request, "dots");
     }
     if (dotsSession && !petsEntry) {
-      return withSurfaceCookie(await proxy(request, incoming, path, env, API_ORIGIN), request, "dots");
+      const res = await proxy(request, incoming, path, env, API_ORIGIN);
+      const ct = res.headers.get("content-type") || "";
+      if (isDoc && ct.includes("text/html")) {
+        const html = dotsDocumentHtml(await res.text(), false);
+        const headers = new Headers();
+        for (const [name, value] of res.headers.entries()) {
+          if (name.toLowerCase() !== "set-cookie") headers.set(name, value);
+        }
+        const cookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+        const single = res.headers.get("set-cookie");
+        for (const cookie of cookies.length ? cookies : single ? [single] : []) headers.append("set-cookie", cookie);
+        headers.delete("content-length");
+        headers.set("cache-control", "no-store, no-cache, must-revalidate");
+        return new Response(html, { status: res.status, statusText: res.statusText, headers });
+      }
+      return withSurfaceCookie(res, request, "dots");
     }
     if (petsEntry) {
       const res = path === "/app" || path === "/app/" ? await appPage(request, incoming, path, env) : await proxy(request, incoming, path, env);
