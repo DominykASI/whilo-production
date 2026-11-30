@@ -167,7 +167,7 @@ export async function proxyDotsRequest(
     upstreamRes = await fetch(target.toString(), {
       method,
       headers,
-      body: hasBody ? (req as unknown as BodyInit) : undefined,
+      body: hasBody ? (req as unknown as RequestInit["body"]) : undefined,
       // Node's fetch requires duplex for a streamed request body.
       ...(hasBody ? { duplex: "half" as const } : {}),
       redirect: "manual",
