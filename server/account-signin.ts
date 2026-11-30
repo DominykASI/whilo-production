@@ -1,10 +1,12 @@
-// Email sign-in through the Whilo control plane, or through the server's own mail server when WHILO_SIGNIN_SMTP_URL is
-// set: the code exchange is server-side, so a browser only talks to this server, and a server with an empty allow-list
-// does not expose the routes. The result is an ordinary local session.
+// Email sign-in through the Whilo control plane, through the server's own mail server when
+// WHILO_SIGNIN_SMTP_URL is set, or through the Whilo mail relay when WHILO_SIGNIN_MAIL_URL and
+// WHILO_SIGNIN_MAIL_TOKEN are set: the code exchange is server-side, so a browser only talks to this
+// server, and a server with an empty allow-list does not expose the routes. The result is an ordinary
+// local session.
 import { resolveCompanionControlPlaneURL } from "../electron/companion-account-service.mjs";
 import { ControlPlaneError, createControlPlaneClient, normalizeAccountEmail, type ControlPlaneClient } from "../electron/control-plane-client.mjs";
 import type { Scope } from "./sessions.ts";
-import { createSignInMail, SignInMailError, type MailTransport, type SignInMail } from "./sign-in-mail.ts";
+import { createHttpMailTransport, createSignInMail, SignInMailError, type MailTransport, type SignInMail } from "./sign-in-mail.ts";
 import { userError, type UserError } from "./user-errors.ts";
 
 /** Who may sign in. `a@b.com` is that address; `@b.com` is everyone at b.com; `*` or `@*` is everyone. */
@@ -57,6 +59,16 @@ export function createEmailSignIn(options: {
   if (smtpUrl) {
     return mailedSignIn(allow, createSignInMail({ url: smtpUrl, from: env.WHILO_SIGNIN_SMTP_FROM,
       ...(options.mailTransport ? { transport: options.mailTransport } : {}) }));
+  }
+  // The relay needs both halves of its credential; one alone falls through to the control plane.
+  const mailUrl = env.WHILO_SIGNIN_MAIL_URL?.trim();
+  const mailToken = env.WHILO_SIGNIN_MAIL_TOKEN?.trim();
+  if (mailUrl && mailToken) {
+    return mailedSignIn(allow, createSignInMail({
+      transport: options.mailTransport ?? createHttpMailTransport({
+        url: mailUrl, token: mailToken, ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      }),
+    }));
   }
   let client: ControlPlaneClient | null = options.client ?? null;
   const controlPlane = (): ControlPlaneClient => {

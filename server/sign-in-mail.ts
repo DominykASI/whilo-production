@@ -1,4 +1,5 @@
-// Email sign-in codes sent through the server's own mail server (WHILO_SIGNIN_SMTP_URL) instead of the Whilo account
+// Email sign-in codes sent through the server's own mail server (WHILO_SIGNIN_SMTP_URL) or through an HTTP mail
+// relay such as the Whilo auth-api (WHILO_SIGNIN_MAIL_URL + WHILO_SIGNIN_MAIL_TOKEN) instead of the Whilo account
 // service. A code is 8 digits, works once for ten minutes and for five tries, and only its hash is kept, in memory.
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
@@ -52,14 +53,16 @@ export function smtpOptions(url: string) {
 
 const digest = (code: string) => createHash("sha256").update(code).digest();
 
-export function createSignInMail(options: { url: string; from?: string; now?: () => number; transport?: MailTransport }): SignInMail {
+export function createSignInMail(options: { url?: string; from?: string; now?: () => number; transport?: MailTransport }): SignInMail {
   const now = options.now ?? Date.now;
   const pending = new Map<string, { hash: Buffer; sentAt: number; tries: number }>();
   let transport: Promise<MailTransport> | undefined = options.transport ? Promise.resolve(options.transport) : undefined;
   const from = (): string => {
-    const named = options.from?.trim() || smtpOptions(options.url).auth?.user || "";
-    if (!named.includes("@")) throw new SignInMailError("set WHILO_SIGNIN_SMTP_FROM to the address sign-in codes come from");
-    return named;
+    const named = options.from?.trim() || (options.url ? smtpOptions(options.url).auth?.user || "" : "");
+    if (named.includes("@")) return named;
+    // An injected transport without an SMTP URL decides the sender itself, so `from` can stay empty.
+    if (options.transport && !options.url) return "";
+    throw new SignInMailError("set WHILO_SIGNIN_SMTP_FROM to the address sign-in codes come from");
   };
   const prune = () => {
     for (const [email, entry] of pending) if (now() - entry.sentAt >= SIGNIN_CODE_TTL_MS) pending.delete(email);
@@ -71,7 +74,10 @@ export function createSignInMail(options: { url: string; from?: string; now?: ()
       if (open && now() - open.sentAt < SIGNIN_CODE_RESEND_MS) return "tooSoon";
       if (!open && pending.size >= MAX_PENDING) return "tooSoon";
       const sender = from();
-      transport ??= import("nodemailer").then(({ createTransport }) => createTransport(smtpOptions(options.url)));
+      transport ??= import("nodemailer").then(({ createTransport }) => {
+        if (!options.url) throw new SignInMailError("WHILO_SIGNIN_SMTP_URL is not set");
+        return createTransport(smtpOptions(options.url));
+      });
       const code = String(randomInt(0, 100_000_000)).padStart(8, "0");
       pending.set(email, { hash: digest(code), sentAt: now(), tries: 0 });
       try {
@@ -100,6 +106,34 @@ export function createSignInMail(options: { url: string; from?: string; now?: ()
       if (entry.tries < SIGNIN_CODE_TRIES) return "wrong";
       pending.delete(email);
       return "tooMany";
+    },
+  };
+}
+
+/**
+ * Sends through an HTTP mail relay — the Whilo auth-api `POST /v1/mail/transactional` — which sets
+ * the sender itself, so `from` is not part of the request. `http:` is allowed only on this machine,
+ * for a local relay under test.
+ */
+export function createHttpMailTransport(options: { url: string; token: string; fetchImpl?: typeof fetch }): MailTransport {
+  let endpoint: URL;
+  try {
+    endpoint = new URL(options.url);
+  } catch {
+    throw new SignInMailError("WHILO_SIGNIN_MAIL_URL is not a URL");
+  }
+  if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && LOOPBACK.test(endpoint.hostname))) {
+    throw new SignInMailError("WHILO_SIGNIN_MAIL_URL must be an https address");
+  }
+  const fetchImpl = options.fetchImpl ?? fetch;
+  return {
+    async sendMail(message) {
+      const response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${options.token}` },
+        body: JSON.stringify({ to: message.to, subject: message.subject, text: message.text }),
+      });
+      if (!response.ok) throw new SignInMailError(`the mail relay answered ${response.status}`);
     },
   };
 }
