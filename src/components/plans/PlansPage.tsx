@@ -23,6 +23,9 @@ import { CreditsPanel } from "./CreditsPanel";
 
 type Tab = "plans" | "servers" | "api" | "credits";
 
+/** The public base URL of the model API this tab resells; there is no Whilo-branded alias yet. */
+const API_BASE_URL = "https://api.domynik.ai/v1";
+
 const TABS: { id: Tab; labelKey: string; icon: typeof Cloud }[] = [
   { id: "plans", labelKey: "plans.tab.plans", icon: Sparkles },
   { id: "servers", labelKey: "plans.tab.servers", icon: Server },
@@ -144,7 +147,7 @@ function ServersPanel({ onBuyCloud, onBuyHours }: { onBuyCloud?: (tier: string) 
   );
 }
 
-function ApiPanel({ baseUrl }: { baseUrl: string }) {
+function ApiPanel() {
   const [modelId, setModelId] = useState(DOMYNIK_MODELS[0].id);
   const [input, setInput] = useState(2_000_000);
   const [output, setOutput] = useState(400_000);
@@ -160,7 +163,7 @@ function ApiPanel({ baseUrl }: { baseUrl: string }) {
 
   const copyBaseUrl = async () => {
     try {
-      await navigator.clipboard.writeText(baseUrl);
+      await navigator.clipboard.writeText(API_BASE_URL);
       setCopied(true);
     } catch {
       // Fallback: select text is available below; keep honest feedback minimal.
@@ -235,7 +238,7 @@ function ApiPanel({ baseUrl }: { baseUrl: string }) {
             className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-[14px] font-semibold text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             {copied ? <CheckCircle2 size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-            {copied ? whiloText("co.plans.api.copied") : `${whiloText("domynik.api.getKey")} (${whiloText("co.plans.api.copyEndpoint")})`}
+            {copied ? whiloText("co.plans.api.copied") : whiloText("domynik.api.copyEndpoint")}
           </button>
           <p className="text-[11px] leading-4 text-ink-tertiary">
             {whiloText("domynik.api.note")} {whiloText("co.plans.api.noteExtra")}
@@ -253,7 +256,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
 }) {
   const [tab, setTab] = useState<Tab>("plans");
   const [billing, setBilling] = useState<Billing>("monthly");
-  const [deepLink, setDeepLink] = useState("https://api.domynik.ai/v1");
   const [urlCopied, setUrlCopied] = useState(false);
   const [catalog, setCatalog] = useState<{ enabled: boolean; products: BillingProduct[] } | null>(null);
   const [checkoutNote, setCheckoutNote] = useState<"success" | "cancel" | null>(null);
@@ -290,6 +292,11 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
     void sell(rentalHoursProductKey(rentalId), hours, () => onBuyCloud?.(RENTAL_TO_CLOUD[rentalId] ?? "pro"));
   };
   useEffect(() => { pricingViewed("plans_page"); }, []);
+  // The Credits tab sells Stripe packs; with billing off it would render an empty panel.
+  const tabs = TABS.filter((entry) => entry.id !== "credits" || catalog?.enabled !== false);
+  useEffect(() => {
+    if (tab === "credits" && catalog?.enabled === false) setTab("plans");
+  }, [tab, catalog]);
   const style: CSSProperties = { WebkitAppRegion: "no-drag" } as CSSProperties;
   const totalPlans = PERSONAL_PLANS.length + TEAM_PLANS.length;
 
@@ -301,7 +308,7 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
 
   const copyDeepLink = async () => {
     try {
-      await navigator.clipboard.writeText(deepLink);
+      await navigator.clipboard.writeText(API_BASE_URL);
       setUrlCopied(true);
     } catch {
       setUrlCopied(false);
@@ -341,7 +348,7 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
           </div>
         </div>
         <nav className="relative mt-6 flex flex-wrap items-center gap-1" aria-label={whiloText("plans.title")}>
-          {TABS.map(({ id, labelKey, icon: Icon }) => (
+          {tabs.map(({ id, labelKey, icon: Icon }) => (
             <button
               key={id}
               type="button"
@@ -446,15 +453,14 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
           {tab === "credits" && <CreditsPanel refreshKey={creditsRefresh} />}
           {tab === "api" && (
             <div className="flex flex-col gap-6">
-              <ApiPanel baseUrl={deepLink} />
+              <ApiPanel />
               <div className="rounded-3xl border border-hairline bg-card p-5">
                 <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-ink-secondary">{whiloText("domynik.api.baseUrl")}</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   <input
                     readOnly
-                    value={deepLink}
+                    value={API_BASE_URL}
                     onFocus={(event) => event.currentTarget.select()}
-                    onChange={(event) => setDeepLink(event.target.value)}
                     className="h-10 min-w-[220px] flex-1 rounded-xl border border-hairline bg-inset px-3 font-mono text-[12px] text-ink focus:border-focus focus:outline-none"
                   />
                   <button
@@ -464,13 +470,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
                   >
                     {urlCopied ? <CheckCircle2 size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                     {urlCopied ? whiloText("co.plans.api.copiedShort") : whiloText("co.plans.api.copy")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeepLink("https://api.domynik.ai/v1")}
-                    className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-raised px-4 text-[12px] font-semibold text-ink hover:border-accent/50"
-                  >
-                    {whiloText("domynik.api.reset")}
                   </button>
                 </div>
               </div>

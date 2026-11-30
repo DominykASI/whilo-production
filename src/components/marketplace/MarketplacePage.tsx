@@ -10,6 +10,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertCircle,
   ArrowRight,
@@ -34,9 +35,11 @@ import {
   MARKETPLACE_PLUGINS,
   MARKETPLACE_TABS,
   bankShelf,
+  expertReadyBotId,
   matchBank,
   type MarketplaceTabId,
 } from "@/lib/marketplace";
+import { stoppedAtBotLimit } from "@/lib/bot-limit";
 import {
   createPluggyConnectToken,
   fetchPluggyStatus,
@@ -48,6 +51,7 @@ import { useStore } from "@/state/store";
 
 import { AppsSection } from "../AppsSection";
 import { useCaptionChrome } from "../DesktopCapabilities";
+import { NewBotDialog } from "../lazy-screens";
 import { SkillsSection } from "../SkillsSection";
 
 /** The Apps pill and its two tones, shared verbatim with PluginsPanel so a shelf never drifts from the panel. */
@@ -108,7 +112,7 @@ function AppsTab({ onOpenApps }: { onOpenApps: () => void }) {
   );
 }
 
-function PluginsTab() {
+function PluginsTab({ onOpenApps }: { onOpenApps: () => void }) {
   return (
     <AppsSection id="marketplace-plugins" title={t("marketplace.tab.plugins")} note={t("marketplace.tab.pluginsNote")}>
       {MARKETPLACE_PLUGINS.map((plugin) => (
@@ -124,11 +128,23 @@ function PluginsTab() {
               </div>
               <div className="truncate text-[13px] leading-[18px] text-ink-secondary" title={plugin.description}>{plugin.description}</div>
             </div>
-            <span className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink">
-              {plugin.included
-                ? <><Check size={13} strokeWidth={2.5} className="text-success" aria-hidden="true" />{t("marketplace.included")}</>
-                : <><Plus size={13} aria-hidden="true" />{t("marketplace.add")}</>}
-            </span>
+            {plugin.included
+              ? (
+                <span className="inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink">
+                  <Check size={13} strokeWidth={2.5} className="text-success" aria-hidden="true" />
+                  {t("marketplace.included")}
+                </span>
+              )
+              : (
+                <button
+                  type="button"
+                  onClick={onOpenApps}
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink transition-colors hover:bg-raised-hover"
+                >
+                  <ArrowRight size={13} aria-hidden="true" />
+                  {t("marketplace.apps.open")}
+                </button>
+              )}
           </div>
         </article>
       ))}
@@ -475,7 +491,15 @@ export function MarketplacePage() {
   const { state, dispatch } = useStore();
   const { dragProps } = useCaptionChrome();
   const [active, setActive] = useState<MarketplaceTabId>("apps");
+  const [hiring, setHiring] = useState<{ readyBotId?: string } | null>(null);
   const skillsOn = state.config?.features?.skillsLibrary === true;
+
+  const hireExpert = (id: string) => {
+    if (stoppedAtBotLimit(state)) return;
+    // A paired device may not read the host's New bot defaults that the review is filled from.
+    if (window.ogb?.remoteClient?.active) { dispatch({ type: "newBot" }); return; }
+    setHiring({ readyBotId: expertReadyBotId(id) });
+  };
 
   return (
     <main data-marketplace className="flex min-w-0 flex-1 flex-col overflow-hidden bg-app text-ink animate-workspace-in">
@@ -489,8 +513,8 @@ export function MarketplacePage() {
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <div className="@container flex flex-col gap-7 pt-1">
           {active === "apps" && <AppsTab onOpenApps={() => dispatch({ type: "togglePlugins", open: true })} />}
-          {active === "plugins" && <PluginsTab />}
-          {active === "experts" && <ExpertsTab onHire={() => dispatch({ type: "newBot" })} />}
+          {active === "plugins" && <PluginsTab onOpenApps={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} />}
+          {active === "experts" && <ExpertsTab onHire={hireExpert} />}
           {active === "skills" && (
             skillsOn
               ? <SkillsSection />
@@ -503,6 +527,17 @@ export function MarketplacePage() {
           {active === "banks" && <BanksTab />}
         </div>
       </div>
+      {hiring && createPortal(
+        <NewBotDialog
+          readyBotId={hiring.readyBotId}
+          onClose={() => setHiring(null)}
+          onCreated={(bot) => {
+            setHiring(null);
+            dispatch({ type: "select", id: bot.id });
+          }}
+        />,
+        document.body,
+      )}
     </main>
   );
 }

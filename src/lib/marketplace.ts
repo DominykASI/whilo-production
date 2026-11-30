@@ -84,6 +84,21 @@ export const MARKETPLACE_EXPERTS: readonly MarketplaceExpert[] = [
   { id: "ops", name: "Ops", role: "Operations", description: "Keeps routine work moving and flags what is stuck.", does: ["Run routines", "Flag blockers", "Keep notes"] },
 ];
 
+/** The ready-made bot each expert hires as: the closest template the app already ships, reviewed in
+ * the New bot editor before it is created. */
+const EXPERT_READY_BOT: Record<string, string> = {
+  sdr: "call-coach",
+  support: "inbox",
+  copy: "writer",
+  research: "research",
+  analyst: "analyst",
+  ops: "ops",
+};
+
+export function expertReadyBotId(id: string): string | undefined {
+  return EXPERT_READY_BOT[id];
+}
+
 export interface BankShelfGroup {
   kind: BrazilianBank["kind"];
   labelKey: LocaleKey;
