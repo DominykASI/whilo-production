@@ -7,7 +7,7 @@ export function NoticeCard({ titleId, icon: Icon, title, onDismiss, dismissLabel
   titleId: string; icon: LucideIcon; title: string; onDismiss: () => void;
   dismissLabel?: string;
   notice?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return <aside aria-labelledby={titleId} data-notice={notice} onKeyDown={event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onDismiss(); }

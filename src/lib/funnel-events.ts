@@ -1,5 +1,5 @@
 import { track } from "@/lib/analytics";
-import { allow, CLOUD_PLAN, CLOUD_TIER, type EventProps } from "@/lib/analytics-allowlist";
+import { allow, BILLING_PRODUCT, CLOUD_PLAN, CLOUD_TIER, type EventProps } from "@/lib/analytics-allowlist";
 
 /**
  * The money path, instrumented. Everything here answers one question: where does a
@@ -28,6 +28,7 @@ const MARKETING_PLAN = ["individual", "teams", "enterprise"] as const;
 const PLAN_OR_NONE = [...CLOUD_PLAN, ...MARKETING_PLAN] as const;
 const TIER_OR_NONE = [...CLOUD_TIER, "none", "unknown"] as const;
 const BAND = ["ok", "near", "over", "trial", "top", "unknown"] as const;
+const BILLING_KIND = ["plan", "credits", "cloud", "cloud-hours"] as const;
 
 /** The plan a person is on, as the server names it, never as they typed it. */
 const planValue = (plan: string | null | undefined): string => allow(plan ?? "none", PLAN_OR_NONE);
@@ -105,6 +106,25 @@ export function pricingViewed(surface: "pricing_site" | "plans_page"): void {
 /** A plan card's buy button was pressed — intent, before any checkout opens. */
 export function planCtaClicked(plan: string, billing: "monthly" | "annual"): void {
   track("plan_cta_clicked", { plan: planValue(plan), billing });
+}
+
+/** Stripe Checkout for a catalog product was opened: the live billing path's first step.
+ * `amount` is the checkout total in cents (unit price times quantity for hour packs). */
+export function billingCheckoutStarted(product: string, amount: number): void {
+  track("checkout_started", { product: allow(product, BILLING_PRODUCT), amount });
+}
+
+/** The buyer came back to the app with ?checkout=cancel: intent without payment. */
+export function billingCheckoutCancelled(): void {
+  track("checkout_cancelled", {});
+}
+
+/** The post-checkout poll saw the webhook grant land for the returning session — the revenue event. */
+export function billingPurchaseCompleted(product: string, kind: string, value: number, credits: number | null, plan: string | null): void {
+  const props: EventProps = { product: allow(product, BILLING_PRODUCT), kind: allow(kind, BILLING_KIND), value };
+  if (credits !== null) props.credits = credits;
+  if (plan) props.plan = planValue(plan);
+  track("purchase_completed", props);
 }
 
 /**

@@ -10519,6 +10519,7 @@
   "plans.tab.api": "API Whilo",
   "plans.tab.credits": "Créditos",
   "billing.checkout.success": "Pagamento recebido. Sua compra está sendo aplicada — pode levar alguns segundos para aparecer.",
+  "billing.checkout.creditedCredits": "Pagamento recebido — {count} créditos adicionados ao seu saldo.",
   "billing.checkout.cancel": "Checkout cancelado. Nada foi cobrado.",
   "billing.checkout.error": "O checkout está indisponível agora. Tente novamente em instantes.",
   "billing.checkout.viaStripe": "Os planos são cobrados pela Whilo pelo checkout seguro do Stripe.",

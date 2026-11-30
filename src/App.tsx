@@ -35,6 +35,7 @@ import { NotificationRail, NotificationsPanel } from "@/components/Notifications
 import { useNotificationFeed } from "@/lib/notification-preferences";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { AppNotices } from "@/components/AppNotices";
+import { CheckoutReturn } from "@/components/CheckoutReturn";
 import { BotLimitPopup } from "@/components/BotLimitPopup";
 import { CloudQuotaPopup } from "@/components/CloudQuotaPopup";
 import { CloudAsleepStrip } from "@/components/CloudAsleepStrip";
@@ -581,6 +582,7 @@ function Application() {
         <LiveCallHost />
         <FirstConversationTour quiet={spotlightsQuiet(viewer)} />
         <FirstValueCard />
+        <CheckoutReturn />
       </StoreProvider>
     </DesktopCapabilitiesProvider>
   );

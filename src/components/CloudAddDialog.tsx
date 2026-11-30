@@ -1,6 +1,6 @@
 // Security: checkout never runs in the app; main opens the provider's checkout page in the default browser and the app
 // follows its own session, never the return. The emailed code's attempt, the token and the checkout page stay in main.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { CloudColor } from "../../electron/cloud-buy.mjs";
 import type { CloudAccountState, CloudCheckoutOutcome } from "../../electron/cloud-account.mjs";
@@ -9,6 +9,8 @@ import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { cloudColor, cloudNameShown, DEFAULT_CLOUD_COLOR } from "@/lib/cloud-look";
 import { cloudAddView, offerPlan, sameTerms, startedSleeps, type CloudAddView, type CloudSignInPhase } from "@/lib/cloud-plan";
+import { billingCheckoutStarted } from "@/lib/funnel-events";
+import { cloudTierProduct, startCheckout } from "@/lib/billing";
 import { t } from "@/lib/i18n";
 import { welcomeOnScreen } from "@/lib/onboarding";
 import { useStore } from "@/state/store";
@@ -133,6 +135,36 @@ export function CloudAddDialog({ now = Date.now }: { now?: () => number }) {
   const [terms, setTerms] = useState(false);
   const [extraWide, setExtraWide] = useState(false);
   const open = Boolean(request && bridge);
+  // Web has no preload bridge at all: the same request sells the tier's Stripe catalog product when one
+  // exists, else lands on the Plans page.
+  const webCheckout = Boolean(request && !window.ogb);
+  const webTried = useRef(false);
+  useEffect(() => {
+    if (!request) { webTried.current = false; return; }
+    if (!webCheckout || webTried.current) return;
+    webTried.current = true;
+    let live = true;
+    const toPlans = () => {
+      if (!live) return;
+      dispatch({ type: "closeCloudAdd" });
+      dispatch({ type: "showSurface", surface: "plans" });
+    };
+    void (async () => {
+      const product = request.tier ? await cloudTierProduct(request.tier) : null;
+      if (product) {
+        try {
+          const url = await startCheckout(product.key);
+          billingCheckoutStarted(product.key, product.unitAmount);
+          window.location.assign(url);
+          return;
+        } catch {
+          // Any checkout failure lands on Plans, where the same attempt shows its error inline.
+        }
+      }
+      toPlans();
+    })();
+    return () => { live = false; };
+  }, [webCheckout, request, dispatch]);
   const profileEmail = state.config?.profile?.email?.trim() || null;
   // Over the welcome flow the sheet is as good as closed for "ready": main notifies, and nothing switches the window away.
   const overWelcome = welcomeOnScreen();

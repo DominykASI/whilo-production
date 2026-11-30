@@ -40,7 +40,7 @@ const buyerSchema = z.object({
     /** Counted cloud-computer minutes bought by the hour, per quota tier. */
     minutes: z.record(z.string(), z.number().nonnegative()),
   }),
-  sessions: z.record(z.string(), z.object({ productKey: z.string(), at: z.number(), status: z.string() })),
+  sessions: z.record(z.string(), z.object({ productKey: z.string(), at: z.number(), status: z.string(), amount: z.number().optional() })),
 });
 
 const pendingSchema = z.object({
@@ -49,6 +49,11 @@ const pendingSchema = z.object({
   kind: z.enum(["plan", "credits", "cloud", "cloud-hours"]),
   quantity: z.number().int().positive(),
   at: z.number(),
+  /** Stripe ids seen on the unpaid checkout.session.completed, so a later invoice.payment_succeeded
+   * for an async payment method can find this pending grant. */
+  subscription: z.string().max(200).optional(),
+  paymentIntent: z.string().max(200).optional(),
+  invoice: z.string().max(200).optional(),
 });
 
 const fileSchema = z.object({
@@ -67,7 +72,7 @@ export interface BillingBuyerState {
   plan: { productKey: string; status: string; interval: "month" | "year" | null; currentPeriodEnd: number | null } | null;
   credits: number;
   cloud: { tier: string | null; status: string; currentPeriodEnd: number | null; purchasedMinutes: number };
-  purchases: { sessionId: string; productKey: string; at: number; status: string }[];
+  purchases: { sessionId: string; productKey: string; at: number; status: string; amount: number | null }[];
 }
 
 export interface BillingStore {
@@ -83,6 +88,9 @@ export interface BillingStore {
   checkoutCompleted(session: Record<string, unknown>): { granted: string } | null;
   /** invoice.payment_failed: marks the buyer's subscription past_due. */
   invoicePaymentFailed(event: StripeEvent): void;
+  /** invoice.payment_succeeded: grants a pending checkout whose async payment just cleared. Idempotent
+   * by session id, same as checkoutCompleted; renewal invoices match no pending row and grant nothing. */
+  invoicePaymentSucceeded(event: StripeEvent): { granted: string } | null;
   /** customer.subscription.deleted: marks the matching plan/cloud canceled. */
   subscriptionDeleted(event: StripeEvent): void;
   /** Aggregate cloud-computer capacity across buyers, for the cloud-quota gate on a shared home. */
@@ -159,9 +167,11 @@ export function createBillingStore(deps: { dataDir: string; now?: () => number; 
     const subscription = str(session, "subscription");
     if (customer && !record.stripeCustomerId) record.stripeCustomerId = customer;
     if (subscription) data.subscriptions[subscription] = buyerKey;
-    if (sessionId) record.sessions[sessionId] = { productKey, at, status: "granted" };
-
     const product = productOf(productKey);
+    const quantity = pending?.quantity ?? (kind === "cloud-hours" ? (Number(metadataOf(session).whilo_hours) || 1) : 1);
+    const amount = product ? product.unitAmount * (kind === "cloud-hours" ? quantity : 1) : undefined;
+    if (sessionId) record.sessions[sessionId] = { productKey, at, status: "granted", ...(amount !== undefined ? { amount } : {}) };
+
     if (kind === "plan") {
       record.plan = { productKey, status: "active", interval: product?.interval ?? null, currentPeriodEnd: null, at };
       return "plan";
@@ -183,8 +193,7 @@ export function createBillingStore(deps: { dataDir: string; now?: () => number; 
     if (kind === "cloud-hours") {
       const tier = product?.cloudTier ?? metadataOf(session).whilo_cloud_tier;
       if (!tier) return "unknown";
-      const hours = pending?.quantity ?? (Number(metadataOf(session).whilo_hours) || 1);
-      record.cloud.minutes[tier] = (record.cloud.minutes[tier] ?? 0) + hours * 60;
+      record.cloud.minutes[tier] = (record.cloud.minutes[tier] ?? 0) + quantity * 60;
       return "cloud-hours";
     }
     return "unknown";
@@ -202,7 +211,7 @@ export function createBillingStore(deps: { dataDir: string; now?: () => number; 
         credits: record.credits,
         cloud: { tier: record.cloud.tier, status: record.cloud.status, currentPeriodEnd: record.cloud.currentPeriodEnd, purchasedMinutes },
         purchases: Object.entries(record.sessions)
-          .map(([sessionId, entry]) => ({ sessionId, productKey: entry.productKey, at: entry.at, status: entry.status }))
+          .map(([sessionId, entry]) => ({ sessionId, productKey: entry.productKey, at: entry.at, status: entry.status, amount: entry.amount ?? null }))
           .sort((a, b) => b.at - a.at),
       };
     },
@@ -231,11 +240,47 @@ export function createBillingStore(deps: { dataDir: string; now?: () => number; 
       const kind = (pending?.kind ?? productOf(productKey)?.kind ?? null) as BillingKind | null;
       if (!productKey || !kind) { persist(); return null; }
       // A session Stripe reports unpaid (async payment methods) grants nothing yet; the pending record
-      // stays so the later paid completion still resolves quantity and kind.
+      // stays so the later paid completion still resolves quantity and kind, and keeps the Stripe ids
+      // an invoice.payment_succeeded can be matched back to this session by.
       const paymentStatus = str(session, "payment_status");
-      if (paymentStatus && paymentStatus !== "paid" && paymentStatus !== "no_payment_required") { persist(); return null; }
+      if (paymentStatus && paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
+        if (pending && sessionId) {
+          const subscription = str(session, "subscription");
+          const paymentIntent = str(session, "payment_intent");
+          const invoice = str(session, "invoice");
+          if (subscription && !pending.subscription) pending.subscription = subscription;
+          if (paymentIntent && !pending.paymentIntent) pending.paymentIntent = paymentIntent;
+          if (invoice && !pending.invoice) pending.invoice = invoice;
+        }
+        persist();
+        return null;
+      }
       if (pending && sessionId) delete data.pending[sessionId];
       const granted = grant(pending, session, kind, productKey);
+      persist();
+      return granted === "replay" || granted === "unmatched" || granted === "unknown" ? null : { granted };
+    },
+    invoicePaymentSucceeded(event) {
+      const invoice = event.data.object;
+      const subscription = str(invoice, "subscription");
+      const paymentIntent = str(invoice, "payment_intent");
+      const invoiceId = str(invoice, "id");
+      const match = Object.entries(data.pending).find(([, pending]) =>
+        (subscription !== null && pending.subscription === subscription) ||
+        (paymentIntent !== null && pending.paymentIntent === paymentIntent) ||
+        (invoiceId !== null && pending.invoice === invoiceId));
+      if (!match) return null;
+      const [sessionId, pending] = match;
+      delete data.pending[sessionId];
+      const session: Record<string, unknown> = {
+        id: sessionId,
+        client_reference_id: pending.buyerKey,
+        customer: str(invoice, "customer"),
+        subscription,
+        payment_status: "paid",
+        metadata: { whilo_product: pending.productKey },
+      };
+      const granted = grant(pending, session, pending.kind, pending.productKey);
       persist();
       return granted === "replay" || granted === "unmatched" || granted === "unknown" ? null : { granted };
     },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { CheckCircle2, Cloud, Coins, Copy, Cpu, Gauge, Boxes, Server, Sparkles, Terminal } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { pricingViewed } from "@/lib/funnel-events";
+import { billingCheckoutStarted, pricingViewed } from "@/lib/funnel-events";
 import {
   DOMYNIK_MODELS,
   RENTAL_TIERS,
@@ -17,7 +17,7 @@ import {
   type Plan,
 } from "@/lib/plans";
 import { whiloText } from "@/lib/whilo-workflow-text";
-import { billingNotConfigured, billingProducts, checkoutReturn, clearCheckoutReturn, planProductKey, rentalHoursProductKey, startCheckout, type BillingProduct } from "@/lib/billing";
+import { billingNotConfigured, billingProducts, planProductKey, rentalHoursProductKey, startCheckout, type BillingProduct } from "@/lib/billing";
 import { PlanCard, type Billing } from "./PlanCard";
 import { CreditsPanel } from "./CreditsPanel";
 
@@ -258,18 +258,10 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
   const [billing, setBilling] = useState<Billing>("monthly");
   const [urlCopied, setUrlCopied] = useState(false);
   const [catalog, setCatalog] = useState<{ enabled: boolean; products: BillingProduct[] } | null>(null);
-  const [checkoutNote, setCheckoutNote] = useState<"success" | "cancel" | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [creditsRefresh, setCreditsRefresh] = useState(0);
   useEffect(() => {
     let live = true;
     void billingProducts().then((answer) => { if (live) setCatalog(answer); }).catch(() => { if (live) setCatalog({ enabled: false, products: [] }); });
-    const returned = checkoutReturn();
-    if (returned) {
-      setCheckoutNote(returned.status);
-      clearCheckoutReturn();
-      if (returned.status === "success") setCreditsRefresh((count) => count + 1);
-    }
     return () => { live = false; };
   }, []);
   /** One purchase attempt: Stripe Checkout when this server sells the product, the legacy flow otherwise. */
@@ -277,7 +269,10 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
     if (!catalog?.enabled || !catalog.products.some((product) => product.key === key)) { fallback(); return; }
     setCheckoutError(null);
     try {
-      window.location.assign(await startCheckout(key, quantity));
+      const url = await startCheckout(key, quantity);
+      const product = catalog.products.find((entry) => entry.key === key);
+      if (product) billingCheckoutStarted(product.key, product.unitAmount * quantity);
+      window.location.assign(url);
     } catch (error) {
       if (billingNotConfigured(error)) { fallback(); return; }
       setCheckoutError(error instanceof Error ? error.message : whiloText("billing.checkout.error"));
@@ -367,14 +362,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-7">
         <div className="mx-auto flex max-w-6xl flex-col gap-10">
-          {checkoutNote && (
-            <p className={cn(
-              "rounded-2xl border px-4 py-3 text-[13px]",
-              checkoutNote === "success" ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600" : "border-hairline bg-card text-ink-secondary",
-            )}>
-              {whiloText(checkoutNote === "success" ? "billing.checkout.success" : "billing.checkout.cancel")}
-            </p>
-          )}
           {checkoutError && <p className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] text-red-500">{checkoutError}</p>}
           {tab === "plans" && (
             <>
@@ -450,7 +437,7 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
             </>
           )}
           {tab === "servers" && <ServersPanel onBuyCloud={onBuyCloud ?? (() => onOpenServerCloud?.())} onBuyHours={catalog?.enabled ? buyHours : undefined} />}
-          {tab === "credits" && <CreditsPanel refreshKey={creditsRefresh} />}
+          {tab === "credits" && <CreditsPanel />}
           {tab === "api" && (
             <div className="flex flex-col gap-6">
               <ApiPanel />

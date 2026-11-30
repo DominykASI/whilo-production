@@ -24,7 +24,7 @@ export interface BillingState {
   plan: { productKey: string; status: string; interval: string | null; currentPeriodEnd: number | null } | null;
   credits: number;
   cloud: { tier: string | null; status: string; currentPeriodEnd: number | null; purchasedMinutes: number };
-  purchases: Array<{ sessionId: string; productKey: string; at: number; status: string }>;
+  purchases: Array<{ sessionId: string; productKey: string; at: number; status: string; amount: number | null }>;
 }
 
 export async function billingProducts(): Promise<{ enabled: boolean; products: BillingProduct[] }> {
@@ -60,6 +60,14 @@ export function rentalHoursProductKey(rentalId: string): string {
 /** True when checkout failed because this server has no Stripe keys — the signal to use the old flow. */
 export function billingNotConfigured(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503;
+}
+
+/** The Stripe catalog product a cloud tier sells (`cloud-<tier>`), when this server has billing on and
+ * the tier is one the catalog carries; null means the caller should send the person to the Plans page. */
+export async function cloudTierProduct(tier: string): Promise<BillingProduct | null> {
+  const catalog = await billingProducts().catch(() => null);
+  if (!catalog?.enabled) return null;
+  return catalog.products.find((product) => product.kind === "cloud" && product.cloudTier === tier) ?? null;
 }
 
 /** The `?checkout=` Stripe returns with: success (session id for a later state refresh) or cancel. */

@@ -84,5 +84,17 @@ export const CONNECTORS_MODE = ["managed", "self_hosted", "unavailable"] as cons
 export const LOCAL_VM_MODE = ["shared", "per_bot", "pool"] as const;
 export const TRIAL_CREDIT = ["active", "used_up", "ended", "none"] as const;
 export const CLOUD_PLAN = ["starter", "personal", "pro", "max", "other", "none", "unknown"] as const;
+/** The Stripe catalog keys server/billing.ts sells; a key outside the list collapses to "other". */
+export const BILLING_PRODUCT = [
+  "plan-individual-premium-month", "plan-individual-premium-year",
+  "plan-individual-pro-plus-month", "plan-individual-pro-plus-year",
+  "plan-individual-max-month", "plan-individual-max-year",
+  "plan-individual-ultra-month", "plan-individual-ultra-year",
+  "plan-teams-team-pro-month", "plan-teams-team-pro-year",
+  "plan-teams-team-ultra-month", "plan-teams-team-ultra-year",
+  "credits-s", "credits-m", "credits-l", "credits-xl", "credits-xxl", "credits-xxxl", "credits-max",
+  "cloud-starter", "cloud-pro", "cloud-max",
+  "cloud-hours-nano", "cloud-hours-standard", "cloud-hours-pro", "cloud-hours-max", "cloud-hours-dedicated",
+] as const;
 export const EDITION = ["oss", "enterprise"] as const;
 export const PLATFORM = ["desktop", "browser"] as const;

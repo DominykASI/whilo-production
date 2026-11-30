@@ -10525,6 +10525,7 @@
   "plans.tab.api": "Whilo API",
   "plans.tab.credits": "Credits",
   "billing.checkout.success": "Payment received. Your purchase is being applied — it can take a few seconds to show up.",
+  "billing.checkout.creditedCredits": "Payment received — {count} credits added to your balance.",
   "billing.checkout.cancel": "Checkout canceled. Nothing was charged.",
   "billing.checkout.error": "Checkout is unavailable right now. Try again in a moment.",
   "billing.checkout.viaStripe": "Plans are billed by Whilo through Stripe secure checkout.",

@@ -71,7 +71,10 @@ export function createBillingRoutes(deps: BillingRouteDeps): RouteHandler {
     const email = auth.kind === "session" ? auth.session.email ?? null : null;
     deps.store.checkoutStarted(buyerKey, email);
 
-    const base = deps.publicBase() ?? `${req.headers.origin ?? `http://${req.headers.host ?? "localhost"}`}`;
+    const base = (deps.publicBase() ?? `${req.headers.origin ?? `http://${req.headers.host ?? "localhost"}`}`).replace(/\/+$/, "");
+    // Stripe must return to the app surface: the public origin can be the marketing root, while this
+    // server answers the app at /app as well (index.ts strips the mount), so /app is safe everywhere.
+    const appBase = base.endsWith("/app") ? base : `${base}/app`;
     const metadata: Record<string, string> = {};
     if (product.kind === "cloud-hours") {
       metadata.whilo_hours = String(quantity);
@@ -80,8 +83,8 @@ export function createBillingRoutes(deps: BillingRouteDeps): RouteHandler {
     try {
       const session = await createCheckoutSession(env, {
         mode: product.mode,
-        successUrl: `${base}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-        cancelUrl: `${base}/?checkout=cancel`,
+        successUrl: `${appBase}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+        cancelUrl: `${appBase}?checkout=cancel`,
         clientReferenceId: buyerKey,
         customerEmail: email,
         productKey: product.key,
@@ -141,11 +144,12 @@ export function createBillingWebhook(deps: BillingRouteDeps): (req: IncomingMess
     const event = parseStripeEvent(payload.toString("utf8"));
     if (!event) { json(res, 400, { error: "Not a Stripe event." }); return; }
     if (!deps.store.recordEvent(event.id)) { json(res, 200, { received: true, duplicate: true }); return; }
-    if (event.type === "checkout.session.completed") {
-      const session = event.data.object;
-      // Async payment methods complete the session before the money lands; invoice.payment_succeeded
-      // is the grant for those, but card checkouts pay inside the session.
-      deps.store.checkoutCompleted(session);
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+      // Async payment methods complete the session unpaid first; async_payment_succeeded and
+      // invoice.payment_succeeded below are the grants for those, card checkouts pay inside the session.
+      deps.store.checkoutCompleted(event.data.object);
+    } else if (event.type === "invoice.payment_succeeded") {
+      deps.store.invoicePaymentSucceeded(event);
     } else if (event.type === "invoice.payment_failed") {
       deps.store.invoicePaymentFailed(event);
     } else if (event.type === "customer.subscription.deleted") {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Coins, Sparkles } from "lucide-react";
 
 import { formatUsd } from "@/lib/monetization";
+import { billingCheckoutStarted } from "@/lib/funnel-events";
 import { billingProducts, billingState, startCheckout, type BillingProduct, type BillingState } from "@/lib/billing";
 import { whiloText } from "@/lib/whilo-workflow-text";
 
@@ -18,7 +19,7 @@ function perThousandCredits(product: BillingProduct): number | null {
 /** The Credits tab of the plans page: the buyer's granted balance and the credit packs Stripe sells.
  * Renders nothing purchasable while the server reports billing disabled, so an unconfigured install
  * shows the same page it always did. */
-export function CreditsPanel({ refreshKey }: { refreshKey: number }) {
+export function CreditsPanel({ refreshKey = 0 }: { refreshKey?: number }) {
   const [catalog, setCatalog] = useState<BillingProduct[] | null>(null);
   const [state, setState] = useState<BillingState | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -48,6 +49,7 @@ export function CreditsPanel({ refreshKey }: { refreshKey: number }) {
     setError(null);
     try {
       const url = await startCheckout(product.key);
+      billingCheckoutStarted(product.key, product.unitAmount);
       window.location.assign(url);
     } catch (cause) {
       setBusy(null);
