@@ -26,6 +26,14 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+describe("surface URLs", () => {
+  it("uses clean path-based entries: /dots for the SolidJS app, /pets for this bundle", async () => {
+    const m = await fresh();
+    expect(m.DOTS_WEB_URL).toBe("/dots");
+    expect(m.PETS_WEB_URL).toBe("/pets");
+  });
+});
+
 describe("whilo experience mode drives the Advanced interface", () => {
   it("switching to Dots turns the Advanced interface on so the full tool set shows", async () => {
     const m = await fresh();

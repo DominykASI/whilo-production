@@ -33,6 +33,9 @@ describe("serveStatic", () => {
     expect(get("/").body).toBe("app");
     expect(get("/settings").body).toBe("app");
     expect(get("/rail/more").body).toBe("app");
+    // /pets and anything under it are the same SPA: the Pets surface's clean entry paths.
+    expect(get("/pets").body).toBe("app");
+    expect(get("/pets/settings").body).toBe("app");
     expect(get("/assets/rail-1a2b.js").headers["cache-control"]).toBe("public, max-age=31536000, immutable");
   });
 });

@@ -189,7 +189,7 @@ import {
   openCodeProviderKeys,
 } from "./config.ts";
 import { serveStatic } from "./static-files.ts";
-import { DOTS_UPSTREAM_ENV, clearDotsCookie, dotsRedirect, dotsSurface, dotsUpstream, isDotsPath, proxyDotsRequest } from "./dots-proxy.ts";
+import { DOTS_UPSTREAM_ENV, clearDotsCookie, dotsRedirect, dotsSurface, dotsUpstream, isDotsPath, petsEntryRedirect, proxyDotsRequest } from "./dots-proxy.ts";
 import { startUpkeep } from "./host/start-upkeep.ts";
 import { ComputerControl } from "./computer-control.ts";
 import { resetPathCache } from "./env-path.ts";
@@ -12894,8 +12894,15 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
   // its /assets, /v1, /v2 and /api/browser calls must reach the upstream, not this server.
   if (DOTS_PROXY) {
     const surface = dotsSurface(url, req.headers.cookie);
-    if (surface === "pets") res.setHeader("set-cookie", clearDotsCookie(req));
-    else {
+    if (surface === "pets") {
+      res.setHeader("set-cookie", clearDotsCookie(req));
+      const petsEntry = petsEntryRedirect(url, method, req.headers.accept);
+      if (petsEntry) {
+        res.writeHead(302, { location: petsEntry, "cache-control": "no-store" });
+        res.end();
+        return;
+      }
+    } else {
       const entry = dotsRedirect(url, method, req.headers.accept);
       if (entry) {
         res.writeHead(302, { location: entry, "cache-control": "no-store" });

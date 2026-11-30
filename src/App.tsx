@@ -531,7 +531,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       {notificationTray && !framed && <NotificationRail />}
       </div>
       </div>
-      </>}
+      </>
       {state.appSettingsOpen && <SettingsModal />}
       {cloudAddOpened.current && <CloudAddDialog />}
       <CloudHowTo />

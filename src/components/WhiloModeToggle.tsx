@@ -4,7 +4,7 @@ import { Check, ChevronDown, Hash, LayoutGrid, PawPrint } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStore } from "@/state/store";
-import { DOTS_WEB_URL, dotsOpensWebApp, syncWhiloModeUrl, useWhiloMode, writeWhiloMode, type WhiloExperienceMode } from "@/lib/whilo-mode";
+import { DOTS_WEB_URL, dotsOpensWebApp, PETS_WEB_URL, syncWhiloModeUrl, useWhiloMode, writeWhiloMode, type WhiloExperienceMode } from "@/lib/whilo-mode";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { useMenuMotion } from "./MenuMotion";
 import { MENU_HEADING, MENU_ITEM, MENU_ITEM_SEPARATOR, MENU_SHEET } from "./menu-recipe";
@@ -38,11 +38,26 @@ export function WhiloModeToggle({
   usePopoverDismiss(open, rootRef, () => setOpen(false));
 
   // writeWhiloMode owns the mode→interface coupling: Dots reveals the complete tool set instead of an empty footer.
-  // On the hosted web app Dots is a different application (the SolidJS web app behind /dots), so the
-  // switch is a navigation, not a local flag; the desktop keeps the in-bundle advanced toolset.
+  // On the hosted web app each mode is a different surface on this origin — Dots is the SolidJS app behind
+  // /dots, Pets is this bundle under /pets — so the switch is a navigation, not a local flag; the desktop
+  // keeps the in-bundle advanced toolset.
   const selectMode = (next: WhiloMode) => {
-    if (next === "dots" && dotsOpensWebApp()) {
-      window.location.assign(DOTS_WEB_URL);
+    if (dotsOpensWebApp()) {
+      // The surface is the path, not the stored flag: persisting "dots" here would leak into the
+      // Pets app on the way back, so the web switch only navigates (and pets still records itself
+      // for the rare reload that lands back on this bundle).
+      if (next === "dots") {
+        window.location.assign(DOTS_WEB_URL);
+        return;
+      }
+      writeMode(next);
+      // "/" already serves this app on the Pets surface; only a deeper path canonicalizes to /pets.
+      const path = window.location.pathname;
+      if (path !== "/" && path !== PETS_WEB_URL) window.location.assign(PETS_WEB_URL);
+      else {
+        syncWhiloModeUrl(next);
+        setOpen(false);
+      }
       return;
     }
     if (next === "dots") onBeforeDots?.();

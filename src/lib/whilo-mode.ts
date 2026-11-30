@@ -57,8 +57,11 @@ export function dotsOpensWebApp(): boolean {
   return typeof window !== "undefined" && window.ogb == null;
 }
 
-/** Canonical Dots URL on this origin; the server proxies it to the SolidJS app. */
-export const DOTS_WEB_URL = "/dots?mode=dots";
+/** Canonical Dots URL on this origin; the server proxies it to the SolidJS app. The path alone selects the surface — `?mode=dots` still works too. */
+export const DOTS_WEB_URL = "/dots";
+
+/** Canonical Pets URL on this origin; the same SPA bundle as "/" serves it. */
+export const PETS_WEB_URL = "/pets";
 
 /**
  * Settles the interface to the persisted mode before first paint, so a launch into `?mode=dots` (or a profile saved in

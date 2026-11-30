@@ -112,8 +112,9 @@ function localSetCookie(value: string): string {
 }
 
 /**
- * Reverse-proxies one request to the Dots upstream, streaming both ways. The response
- * body is never buffered, so SSR streams and SSE pass through untouched.
+ * Reverse-proxies one request to the Dots upstream. Assets, API calls and non-HTML responses
+ * stream both ways untouched; the dots document (a text/html GET) is buffered so the router's
+ * boot path can be rewritten to `/app` before the app reads `location.pathname`.
  */
 export async function proxyDotsRequest(
   req: IncomingMessage,
@@ -201,6 +202,32 @@ export async function proxyDotsRequest(
     outHeaders["location"] = `${requestIsSecure(req) ? "https" : "http"}://${publicHost}${location.slice(upstream.length)}`;
   }
 
+  // The upstream app is not subpath-aware: its router reads location.pathname, so a document
+  // served for /dots (or a dots session's "/") would boot on a path it does not know and show
+  // "Page not found". Rewriting the path before the bundle runs keeps the address bar honest —
+  // /app is the app's real route on this origin too, since every dots-session request proxies.
+  const contentType = outHeaders["content-type"];
+  if (method === "GET" && typeof contentType === "string" && contentType.includes("text/html") && upstreamRes.body) {
+    let html: string;
+    try {
+      html = dotsDocumentHtml(await upstreamRes.text());
+    } catch (error) {
+      res.off("close", onClose);
+      if (!res.headersSent) {
+        res.writeHead(502, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: "Dots upstream is unreachable.", detail: String(error).slice(0, 200) }));
+      } else {
+        res.destroy();
+      }
+      return;
+    }
+    outHeaders["content-length"] = String(Buffer.byteLength(html));
+    res.writeHead(upstreamRes.status, outHeaders);
+    res.off("close", onClose);
+    res.end(html);
+    return;
+  }
+
   res.writeHead(upstreamRes.status, outHeaders);
   if (!upstreamRes.body) {
     res.off("close", onClose);
@@ -226,4 +253,35 @@ export function dotsRedirect(url: URL, method: string, accept: string | undefine
   const last = url.pathname.split("/").pop() ?? "";
   if (last.includes(".")) return null;
   return `/dots${url.search}`;
+}
+
+/**
+ * The boot script injected into the proxied dots document: it moves the browser's location to the
+ * app's real route before the bundle reads `location.pathname`, keeping the query and hash.
+ */
+const DOTS_APP_PATH_SCRIPT = `<script>history.replaceState(null,"","/app"+location.search+location.hash)</script>`;
+
+/**
+ * Inserts the boot-path rewrite into an HTML document: right after the `<head>` opening tag when
+ * there is one, before `</head>` otherwise, and at the top of the document as a last resort so the
+ * rewrite still runs before the app bundle.
+ */
+export function dotsDocumentHtml(html: string): string {
+  const open = /<head[^>]*>/i.exec(html);
+  if (open) return html.slice(0, open.index + open[0].length) + DOTS_APP_PATH_SCRIPT + html.slice(open.index + open[0].length);
+  const close = /<\/head>/i.exec(html);
+  if (close) return html.slice(0, close.index) + DOTS_APP_PATH_SCRIPT + html.slice(close.index);
+  return DOTS_APP_PATH_SCRIPT + html;
+}
+
+/**
+ * Document GETs on "/" carrying `?mode=pets` get the canonical `/pets` entry so the Pets surface
+ * has one clean URL; the SPA fallback serves the same bundle under it.
+ */
+export function petsEntryRedirect(url: URL, method: string, accept: string | undefined): string | null {
+  if (method !== "GET" && method !== "HEAD") return null;
+  if (url.searchParams.get("mode") !== "pets") return null;
+  if (url.pathname !== "/") return null;
+  if (!accept?.includes("text/html")) return null;
+  return `/pets${url.search}`;
 }

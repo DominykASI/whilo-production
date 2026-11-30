@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   DOTS_COOKIE,
   DOTS_UPSTREAM_DEFAULT,
+  dotsDocumentHtml,
   dotsRedirect,
   dotsSurface,
   dotsUpstream,
   dotsUpstreamPath,
   isDotsPath,
+  petsEntryRedirect,
 } from "./dots-proxy.ts";
 
 const url = (path: string) => new URL(`https://whilo.example.com${path}`);
@@ -75,5 +77,40 @@ describe("dotsRedirect", () => {
     expect(dotsRedirect(url("/?mode=dots"), "POST", html)).toBeNull();
     expect(dotsRedirect(url("/dots?mode=dots"), "GET", html)).toBeNull();
     expect(dotsRedirect(url("/?mode=pets"), "GET", html)).toBeNull();
+  });
+});
+
+describe("dotsDocumentHtml", () => {
+  const script = /history\.replaceState\(null,"","\/app"\+location\.search\+location\.hash\)/;
+
+  it("injects the boot-path rewrite right after the head opening tag", () => {
+    const out = dotsDocumentHtml(`<!doctype html><html><head><title>t</title></head><body></body></html>`);
+    expect(out).toContain(`<head><script>history.replaceState(null,"","/app"+location.search+location.hash)</script><title>`);
+    expect(script.test(out)).toBe(true);
+  });
+
+  it("handles head attributes and case, falls back to before </head>, then to the top", () => {
+    expect(dotsDocumentHtml(`<HEAD data-x="1"></HEAD>`)).toContain(`<HEAD data-x="1"><script>`);
+    const noOpen = dotsDocumentHtml(`<html><body></body></head></html>`);
+    expect(noOpen.indexOf("</script>")).toBeLessThan(noOpen.indexOf("</head>"));
+    const bare = dotsDocumentHtml(`<html><body>app</body></html>`);
+    expect(bare.startsWith("<script>")).toBe(true);
+  });
+});
+
+describe("petsEntryRedirect", () => {
+  const html = "text/html,application/xhtml+xml";
+
+  it("redirects a document GET on / with ?mode=pets to the canonical /pets entry", () => {
+    expect(petsEntryRedirect(url("/?mode=pets&x=1"), "GET", html)).toBe("/pets?mode=pets&x=1");
+  });
+
+  it("leaves other paths, modes, methods and non-documents alone", () => {
+    expect(petsEntryRedirect(url("/pets?mode=pets"), "GET", html)).toBeNull();
+    expect(petsEntryRedirect(url("/settings?mode=pets"), "GET", html)).toBeNull();
+    expect(petsEntryRedirect(url("/?mode=dots"), "GET", html)).toBeNull();
+    expect(petsEntryRedirect(url("/?mode=pets"), "POST", html)).toBeNull();
+    expect(petsEntryRedirect(url("/?mode=pets"), "GET", "application/json")).toBeNull();
+    expect(petsEntryRedirect(url("/"), "GET", html)).toBeNull();
   });
 });
