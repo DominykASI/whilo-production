@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { emailGateDone } from "@/lib/analytics";
+import { emailGateDone, identifyUser } from "@/lib/analytics";
 import { clearWelcomeDraft } from "@/lib/welcome-draft";
 import { hostedMember, LOCAL_VIEWER, welcomeDue, welcomeViewer, type WelcomeViewer } from "@/lib/onboarding";
 import { api, useStore } from "@/state/store";
@@ -23,6 +23,8 @@ export function useWelcomeViewer(): WelcomeViewer | null {
     void api("/api/auth/session", { timeoutMs: 10_000 })
       .then((session) => {
         if (active) setViewer(welcomeViewer(session));
+        const record = session as { kind?: unknown; email?: unknown } | null;
+        if (record?.kind === "session" && typeof record.email === "string") identifyUser(record.email);
       })
       .catch(() => {
         if (active) setViewer(LOCAL_VIEWER);

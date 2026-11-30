@@ -7,7 +7,7 @@ import { readAdvancedMode } from "@/lib/interface-mode";
 // The baked-in phc_ token is a write-only public key, safe to ship in the client; it keeps
 // existing builds reporting. VITE_POSTHOG_KEY overrides it at build time, and the values
 // "off"/"false"/"0" make initAnalytics a no-op (TOKEN stays empty).
-const BAKED_TOKEN = "phc_m2hP39w8y2gLPvHgDvSXAu6xcZ3agjf4ruL56rGcMZEe";
+const BAKED_TOKEN = "phc_oUtubqQsoFeFVVoUEkBx6SUYDX56eJCWKudXQDVE7siR";
 
 function configuredToken(): string {
   const env = ((import.meta.env?.VITE_POSTHOG_KEY ?? "") as string).trim();
@@ -224,6 +224,16 @@ function whenReady(call: (ph: PostHog) => void) {
 
 export function track(event: string, props?: Record<string, unknown>) {
   whenReady((ph) => ph.capture(event, props));
+}
+
+let identified: string | undefined;
+
+// The session id is a randomUUID per login, so it cannot be the distinct id; the account email is.
+export function identifyUser(email: string) {
+  const id = email.trim();
+  if (!id || identified === id) return;
+  identified = id;
+  whenReady((ph) => ph.identify(id));
 }
 
 const GATE_KEY = "whilo-email-gate";
