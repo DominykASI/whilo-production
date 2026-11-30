@@ -5,7 +5,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var API_ORIGIN = "https://api.whilo.onerall.com";
 // The Whilo app container (Pets React app + Dots proxy) reached through a quick
 // tunnel. Updated by deploy/route-app/update-upstream.sh when the tunnel restarts.
-var APP_UPSTREAM_DEFAULT = "https://5df09de8eaf835.app.lhr.life";
+var APP_UPSTREAM_DEFAULT = "https://257d53a1ebb3a8.app.lhr.life";
 var OPENBOT_PREVIEW_ORIGIN = "https://openbot.run";
 var BANNER_STYLE = `
 :root{--whilo-accent:#007cf7;--whilo-accent-2:#00a3ff;--whilo-accent-3:#36c2ff}
@@ -215,7 +215,7 @@ async function landing(request) {
   return new Response(html, { status: response.status, headers });
 }
 __name(landing, "landing");
-async function appPreview(request) {
+async function appPreview(request, bootPath) {
   const target = new URL(`${OPENBOT_PREVIEW_ORIGIN}/app-preview`);
   target.search = new URL(request.url).search;
   const upstream = await fetch(target.toString(), {
@@ -229,6 +229,7 @@ async function appPreview(request) {
     return new Response(upstream.body, { status: upstream.status, headers: headers2 });
   }
   let html = await upstream.text();
+  if (bootPath) html = html.replace("<head>", `<head><script>try{history.replaceState(null,"",${JSON.stringify(bootPath)}+location.search+location.hash)}catch{}</script>`);
   html = html.replace(/(["'`(=])\/assets\//g, `$1${OPENBOT_PREVIEW_ORIGIN}/assets/`);
   const previewCsp = [
     "default-src 'self' https://openbot.run",
@@ -278,6 +279,30 @@ async function proxy(request, incoming, path, env, upstreamOverride) {
   headers.set("x-forwarded-host", incoming.host);
   headers.set("x-forwarded-proto", "https");
   headers.set("sec-fetch-site", "same-origin");
+  if (upstreamOverride === API_ORIGIN) {
+    // The account service rebuilds its public origin from Origin/Referer for auth and RPC.
+    headers.set("origin", API_ORIGIN);
+    const referer = headers.get("referer");
+    if (referer) {
+      try {
+        const ref = new URL(referer);
+        ref.protocol = target.protocol;
+        ref.host = target.host;
+        headers.set("referer", ref.toString());
+      } catch {
+        headers.delete("referer");
+      }
+    }
+  } else {
+    // The container owns its own Dots proxy; this worker now routes surfaces itself,
+    // so a stale whilo-surface cookie must not reach it.
+    const cookie = headers.get("cookie");
+    if (cookie) {
+      const kept = cookie.split(";").map((part) => part.trim()).filter((part) => part && !part.startsWith("whilo-surface="));
+      if (kept.length) headers.set("cookie", kept.join("; "));
+      else headers.delete("cookie");
+    }
+  }
   const response = await fetch(new Request(target.toString(), {
     method: request.method,
     headers,
@@ -295,6 +320,66 @@ async function proxy(request, incoming, path, env, upstreamOverride) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers: outHeaders });
 }
 __name(proxy, "proxy");
+var SURFACE_COOKIE = "whilo-surface";
+function cookieHas(cookieHeader, name, value) {
+  if (!cookieHeader) return false;
+  return cookieHeader.split(";").some((part) => part.trim() === `${name}=${value}`);
+}
+__name(cookieHas, "cookieHas");
+function surfaceCookieValue(request) {
+  const raw = request.headers.get("cookie") ?? "";
+  for (const part of raw.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() === SURFACE_COOKIE) return part.slice(eq + 1).trim();
+  }
+  return "";
+}
+__name(surfaceCookieValue, "surfaceCookieValue");
+function withSurfaceCookie(response, request, surface) {
+  const headers = new Headers(response.headers);
+  const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+  const single = headers.get("set-cookie");
+  const all = [...cookies, ...(single && !cookies.length ? [single] : [])];
+  const maxAge = surface === "dots" ? 60 * 60 * 24 * 365 : 0;
+  all.push(`${SURFACE_COOKIE}=${surface === "dots" ? "dots" : ""}; Path=/; SameSite=Lax; Max-Age=${maxAge}${requestIsHttps(request) ? "; Secure" : ""}`);
+  headers.delete("set-cookie");
+  for (const cookie of all) headers.append("set-cookie", cookie);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+__name(withSurfaceCookie, "withSurfaceCookie");
+function requestIsHttps(request) {
+  return new URL(request.url).protocol === "https:";
+}
+__name(requestIsHttps, "requestIsHttps");
+const DOTS_PATH_SCRIPT = '<script>history.replaceState(null,"","/app"+location.search+location.hash)</script>';
+function dotsDocumentHtml(html) {
+  const open = /<head[^>]*>/i.exec(html);
+  if (open) return html.slice(0, open.index + open[0].length) + DOTS_PATH_SCRIPT + html.slice(open.index + open[0].length);
+  const close = /<\/head>/i.exec(html);
+  if (close) return html.slice(0, close.index) + DOTS_PATH_SCRIPT + html.slice(close.index);
+  return DOTS_PATH_SCRIPT + html;
+}
+__name(dotsDocumentHtml, "dotsDocumentHtml");
+async function dotsPage(request, incoming, env) {
+  const res = await proxy(request, incoming, "/app", env, API_ORIGIN);
+  const ct = res.headers.get("content-type") || "";
+  const isDoc = (request.method === "GET" || request.method === "HEAD") && ct.includes("text/html");
+  if (!isDoc) return withSurfaceCookie(res, request, "dots");
+  const html = dotsDocumentHtml(await res.text());
+  const headers = new Headers();
+  for (const [name, value] of res.headers.entries()) {
+    if (name.toLowerCase() !== "set-cookie") headers.set(name, value);
+  }
+  const cookies = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
+  const single = res.headers.get("set-cookie");
+  for (const cookie of cookies.length ? cookies : single ? [single] : []) headers.append("set-cookie", cookie);
+  headers.delete("content-length");
+  headers.set("cache-control", "no-store, no-cache, must-revalidate");
+  headers.append("set-cookie", `${SURFACE_COOKIE}=dots; Path=/; SameSite=Lax; Max-Age=${60 * 60 * 24 * 365}; Secure`);
+  return new Response(html, { status: res.status, statusText: res.statusText, headers });
+}
+__name(dotsPage, "dotsPage");
 function normalizeAppMode(value) {
   return value === "pets" || value === "dots" ? value : "";
 }
@@ -392,7 +477,39 @@ ${urls.map(([loc, freq, pr]) => `  <url><loc>${loc}</loc><changefreq>${freq}</ch
     if (path === "/download" || path === "/download/") return htmlPage(DOWNLOAD_PAGE);
     if (path === "/cloud" || path === "/cloud/" || path === "/cloud-computer" || path === "/computers") return htmlPage(CLOUD_PAGE);
     if (path === "/pets" || path === "/pets/" || path === "/whilo-pets" || path.startsWith("/pets/")) {
-      return new Response(null, { status: 301, headers: { location: "/app" } });
+      const headers = new Headers({ location: "/app" });
+      headers.append("set-cookie", `${SURFACE_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0; Secure`);
+      return new Response(null, { status: 301, headers });
+    }
+    // Surface routing: Dots is the Whilo workspace preview (the polished build with
+    // the full sidebar experience) served at /app/dots; Pets is the container app.
+    // /dots redirects to the canonical /app/dots. The whilo-surface cookie keeps a
+    // real-Dots session on the account origin for its assets, API and navigations.
+    const mode = incoming.searchParams.get("mode");
+    const isDoc = request.method === "GET" || request.method === "HEAD";
+    const dotsEntry = path === "/app/dots" || path.startsWith("/app/dots/") || path === "/dots" || path.startsWith("/dots/");
+    const petsEntry = mode === "pets" || path === "/app/pets" || path.startsWith("/app/pets/");
+    const dotsSession = surfaceCookieValue(request) === "dots";
+    if (dotsEntry) {
+      if (path === "/dots" || path.startsWith("/dots/")) {
+        const canonical = new URL(incoming);
+        canonical.pathname = path === "/dots" ? "/app/dots" : `/app${path}`;
+        return Response.redirect(canonical.toString(), 302);
+      }
+      if (isDoc) return appPreview(request, "/app-preview");
+      return proxy(request, incoming, "/app-preview", env, OPENBOT_PREVIEW_ORIGIN);
+    }
+    if (mode === "dots" && isDoc && (path === "/app" || path === "/app/")) {
+      const canonical = new URL(incoming);
+      canonical.pathname = "/app/dots";
+      return Response.redirect(canonical.toString(), 302);
+    }
+    if (dotsSession && !petsEntry) {
+      return withSurfaceCookie(await proxy(request, incoming, path, env, API_ORIGIN), request, "dots");
+    }
+    if (petsEntry) {
+      const res = path === "/app" || path === "/app/" ? await appPage(request, incoming, path, env) : await proxy(request, incoming, path, env);
+      return withSurfaceCookie(res, request, "pets");
     }
     if (path === "/login" || path.startsWith("/login/")) path = "/app";
     if ((path === "/app" || path === "/app/") && request.method === "GET") {
