@@ -5,7 +5,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var API_ORIGIN = "https://api.whilo.onerall.com";
 // The Whilo app container (Pets React app + Dots proxy) reached through a quick
 // tunnel. Updated by deploy/route-app/update-upstream.sh when the tunnel restarts.
-var APP_UPSTREAM_DEFAULT = "https://66afcaa177ed9b.app.lhr.life";
+var APP_UPSTREAM_DEFAULT = "https://56aa761b95917f.app.lhr.life";
 var OPENBOT_PREVIEW_ORIGIN = "https://openbot.run";
 var PAGE_CSP = [
   "default-src 'self'",

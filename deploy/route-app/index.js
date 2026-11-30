@@ -2,7 +2,7 @@
 var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 var API_ORIGIN = "https://api.whilo.onerall.com";
-var APP_UPSTREAM_DEFAULT = "https://66afcaa177ed9b.app.lhr.life";
+var APP_UPSTREAM_DEFAULT = "https://56aa761b95917f.app.lhr.life";
 var OPENBOT_PREVIEW_ORIGIN = "https://openbot.run";
 var PAGE_CSP = [
   "default-src 'self'",
