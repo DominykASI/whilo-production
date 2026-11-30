@@ -5,52 +5,8 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var API_ORIGIN = "https://api.whilo.onerall.com";
 // The Whilo app container (Pets React app + Dots proxy) reached through a quick
 // tunnel. Updated by deploy/route-app/update-upstream.sh when the tunnel restarts.
-var APP_UPSTREAM_DEFAULT = "https://5b65875bfd9db9.app.lhr.life";
+var APP_UPSTREAM_DEFAULT = "https://66afcaa177ed9b.app.lhr.life";
 var OPENBOT_PREVIEW_ORIGIN = "https://openbot.run";
-var BANNER_STYLE = `
-:root{--whilo-accent:#007cf7;--whilo-accent-2:#00a3ff;--whilo-accent-3:#36c2ff}
-.whilo-promo{position:sticky;top:0;z-index:80;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:9px 16px;background:linear-gradient(90deg,#007cf7,#00a3ff 55%,#36c2ff);color:#fff;font:600 13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;box-shadow:0 6px 24px rgba(0,124,247,.28)}
-.whilo-promo strong{font-weight:800;letter-spacing:-.01em}
-.whilo-promo .bf{display:inline-flex;align-items:center;border-radius:999px;background:rgba(255,255,255,.18);padding:3px 10px;font-size:11.5px;font-weight:800;letter-spacing:.02em;white-space:nowrap}
-.whilo-promo a{display:inline-flex;align-items:center;gap:6px;border-radius:999px;background:#fff;color:#006ad4;padding:6px 14px;font-size:12px;font-weight:800;text-decoration:none;white-space:nowrap;box-shadow:0 2px 10px rgba(0,0,0,.14)}
-.whilo-promo a:hover{background:#eaf6ff}
-@media(max-width:640px){.whilo-promo{font-size:12px;padding:8px 12px}.whilo-promo .bf{display:none}}
-.whilo-video-models{max-width:1180px;margin:0 auto;padding:64px 20px;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#eef2fb}
-.whilo-video-models h2{font-size:clamp(24px,4vw,40px);line-height:1.05;letter-spacing:-.04em;margin:0 0 10px}
-.whilo-video-models>p{color:#9fabbf;max-width:760px;line-height:1.6;margin:0 0 26px}
-.whilo-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
-.whilo-video-card{border:1px solid rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));border-radius:18px;padding:16px}
-.whilo-video-card b{display:block;font-size:15px;letter-spacing:-.01em}
-.whilo-video-card .maker{color:#7d8aa0;font-size:12px;margin-top:2px}
-.whilo-video-card .price{color:#36c2ff;font-size:22px;font-weight:800;letter-spacing:-.03em;margin:12px 0 2px}
-.whilo-video-card .price span{color:#7d8aa0;font-size:11px;font-weight:600}
-.whilo-video-card .spec{color:#9fabbf;font-size:12px;line-height:1.5}
-.whilo-video-card .tag{display:inline-block;margin-top:10px;border-radius:999px;background:rgba(0,124,247,.18);border:1px solid rgba(54,194,255,.35);color:#7dd3fc;padding:3px 8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
-@media(max-width:560px){.whilo-video-models{padding:44px 16px}}
-`;
-var BANNER = `<div class="whilo-promo" role="region" aria-label="Oferta Black Friday"><strong>Black Friday no Whilo</strong><span class="bf">Agent Pro+ por R$ 5/m\xEAs \xB7 50% OFF at\xE9 30/11</span><a href="/app">Abrir o Whilo \u2192</a></div>`;
-var IMAGE_SECTION = `<section class="whilo-video-models" data-whilo-images><h2>Imagem com os melhores modelos.</h2><p>Gera\xE7\xE3o de imagem inclu\xEDda por plano. Cada modelo entrega um pacote de imagens no primeiro plano \u2014 do volume do Muse ao custo do Grok Imagine.</p><div class="whilo-video-grid">
-<div class="whilo-video-card"><b>GPT Image 2.6 Max</b><div class="maker">OpenAI</div><div class="price">20<span> imagens</span></div><div class="spec">qualidade m\xE1xima \xB7 2.6 Max</div><span class="tag">Premium</span></div>
-<div class="whilo-video-card"><b>MAI-Image-2.6</b><div class="maker">Microsoft</div><div class="price">100<span> imagens</span></div><div class="spec">at\xE9 100 no primeiro plano</div><span class="tag">Primeiro plano</span></div>
-<div class="whilo-video-card"><b>Muse Image</b><div class="maker">Whilo</div><div class="price">400<span> imagens</span></div><div class="spec">maior volume</div><span class="tag">Volume</span></div>
-<div class="whilo-video-card"><b>Seedream 5.5</b><div class="maker">ByteDance</div><div class="price">200<span> imagens</span></div><div class="spec">produto e editorial</div><span class="tag">200</span></div>
-<div class="whilo-video-card"><b>Nano Banana 2.1</b><div class="maker">Google</div><div class="price">119<span> imagens</span></div><div class="spec">edi\xE7\xE3o e consist\xEAncia</div><span class="tag">119</span></div>
-<div class="whilo-video-card"><b>Grok Imagine 2.0</b><div class="maker">xAI</div><div class="price">66<span> imagens</span></div><div class="spec">rascunho e social</div><span class="tag">66</span></div>
-</div></section>`;
-var VIDEO_SECTION = `<section class="whilo-video-models" data-whilo-videos><h2>V\xEDdeo com os melhores modelos de novembro/2026.</h2><p>Gera v\xEDdeo com Omni Flash 1.2, Kling 4.0, Seedance 2.0, Minimax H3 e Wan 3.0. Selecionados por benchmark e custo por segundo: qualidade de ponta, \xE1udio nativo e op\xE7\xF5es baratas para volume.</p><div class="whilo-video-grid">
-<div class="whilo-video-card"><b>Gemini Omni 1.2 Flash</b><div class="maker">Google</div><div class="price">$0.07<span>/s</span></div><div class="spec">15s \xB7 \xE1udio \xB7 720p</div><span class="tag">Melhor custo</span></div>
-<div class="whilo-video-card"><b>Wan 3.0</b><div class="maker">Alibaba</div><div class="price">$0.083<span>/s</span></div><div class="spec">30s \xB7 \xE1udio \xB7 720p</div><span class="tag">Top AA</span></div>
-<div class="whilo-video-card"><b>MiniMax H3</b><div class="maker">MiniMax</div><div class="price">$0.08<span>/s</span></div><div class="spec">15s \xB7 768p \xB7 2K $0.13/s</div><span class="tag">Melhor 2K</span></div>
-<div class="whilo-video-card"><b>MiniMax H3 Highspeed</b><div class="maker">MiniMax</div><div class="price">$0.06<span>/s</span></div><div class="spec">768p \xB7 r\xE1pido</div><span class="tag">R\xE1pido</span></div>
-<div class="whilo-video-card"><b>MiniMax H3 Lite</b><div class="maker">MiniMax</div><div class="price">$0.04<span>/s</span></div><div class="spec">768p \xB7 volume</div><span class="tag">Mais barato</span></div>
-<div class="whilo-video-card"><b>Seedance 2.0</b><div class="maker">ByteDance</div><div class="price">$0.15<span>/s</span></div><div class="spec">15s \xB7 refer\xEAncias \xB7 \xE1udio</div><span class="tag">Refer\xEAncia</span></div>
-<div class="whilo-video-card"><b>Seedance 2.5</b><div class="maker">ByteDance</div><div class="price">$0.23<span>/s</span></div><div class="spec">30s \xB7 30 refer\xEAncias</div><span class="tag">Longo</span></div>
-<div class="whilo-video-card"><b>Kling 4.0</b><div class="maker">Kuaishou</div><div class="price">$0.157<span>/s</span></div><div class="spec">30s \xB7 \xE1udio est\xE9reo</div><span class="tag">30s de still</span></div>
-<div class="whilo-video-card"><b>Kling 4.0 Flash</b><div class="maker">Kuaishou</div><div class="price">$0.094<span>/s</span></div><div class="spec">20s \xB7 720p</div><span class="tag">Flash</span></div>
-<div class="whilo-video-card"><b>Grok Imagine 1.5 Lite</b><div class="maker">xAI</div><div class="price">$0.03<span>/s</span></div><div class="spec">720p \xB7 volume</div><span class="tag">Mais barato</span></div>
-<div class="whilo-video-card"><b>Pika 2.5</b><div class="maker">Pika</div><div class="price">$0.04<span>/s</span></div><div class="spec">720p \xB7 rascunho</div><span class="tag">Draft</span></div>
-<div class="whilo-video-card"><b>Veo 3.1 Lite</b><div class="maker">Google \xB7 Vertex</div><div class="price">$0.05<span>/s</span></div><div class="spec">720p \xB7 \xE1udio</div><span class="tag">\xC1udio barato</span></div>
-</div></section>`;
 var PAGE_CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -199,13 +155,7 @@ async function landing(request) {
   });
   const type = response.headers.get("content-type") ?? "";
   if (!type.includes("text/html")) return response;
-  let html = await response.text();
-  html = html.replace("</head>", `<style>${BANNER_STYLE}</style></head>`);
-  html = html.replace(/Free for personal use/g, "10 a 20x vezes mais barato que Bots, Dots, Muse & Duets!!");
-  html = html.replace(/(<p class="landing-pricing-amount"[^>]*data-amount=")\$0("[^>]*>)\$0(<\/p>)/g, (m, a, b, c) => a + "$5" + b + "$5" + c);
-  html = html.replace("Whilo costs $0", () => "Whilo costs $5");
-  html = html.replace(/<body[^>]*>/i, (m) => m + BANNER);
-  html = html.replace("</body>", `${IMAGE_SECTION}${VIDEO_SECTION}</body>`);
+  const html = await response.text();
   const headers = new Headers(response.headers);
   headers.set("cache-control", "no-store");
   headers.set("content-security-policy", PAGE_CSP);
