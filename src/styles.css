@@ -677,7 +677,7 @@
 }
 
 /* ── Dusk ─────────────────────────────────────────────────────────────────
-   A restrained dark alternative. Muted cool neutrals carry a grass-green
+   A restrained dark alternative. Muted cool neutrals carry a Persian-green
    accent, so the skin feels cohesive rather than neon or themed.
    ───────────────────────────────────────────────────────────────────────── */
 [data-skin="dusk"] {
@@ -700,10 +700,10 @@
   --color-ink-secondary: #b9afbd;
   --color-ink-tertiary: #a199a5;
 
-  --color-accent: #15803d;
-  --color-accent-border: #4ade80;
-  --color-accent-text: #8fd6a8;
-  --color-focus: #8fd6a8;
+  --color-accent: #007a66;
+  --color-accent-border: #00a693;
+  --color-accent-text: #7de8d8;
+  --color-focus: #7de8d8;
   --color-accent-ink: #ffffff;
   --color-bubble-user: #332b38;
   --color-bubble-user-ink: #f4eff6;   /* = ink: unchanged */
@@ -886,8 +886,8 @@
 /* ── Pop ──────────────────────────────────────────────────────────────────
    Cream paper, white cards, ink outlines and hard offset shadows. Light-only,
    with an ink bubble for your own messages, so it takes the same @scope
-   treatment as Daylight. The grass accent #177245 carries white at
-   5.9:1, with the brighter #22c55e as the accent border. Mint, butter and
+   treatment as Daylight. The Persian accent #007a66 carries white at
+   5.3:1, with the brighter #00a693 as the accent border. Mint, butter and
    coral are fills for ink text only.
    ───────────────────────────────────────────────────────────────────────── */
 [data-skin="pop"] {
@@ -906,10 +906,10 @@
   --color-ink-secondary: #3a322d;
   --color-ink-tertiary: #5f5650;
 
-  --color-accent: #177245;
-  --color-accent-border: #22c55e;
-  --color-accent-text: #166534;
-  --color-focus: #177245;
+  --color-accent: #007a66;
+  --color-accent-border: #00a693;
+  --color-accent-text: #005f56;
+  --color-focus: #007a66;
   --color-accent-ink: #ffffff;
   --color-composer: #ffffff;
   --color-composer-ring: #1b1613;
