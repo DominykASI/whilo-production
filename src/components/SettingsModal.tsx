@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Archive, ChartNoAxesColumn, Cloud, CloudDownload, Coins, Download, FlaskConical, KeyRound, LayoutList, LockKeyhole, Monitor, Palette, ScrollText, Search, Settings, Sparkles, TabletSmartphone, Terminal, User, Users, X, Building2, Zap, BookOpen, ImagePlus } from "lucide-react";
+import { Archive, ChartNoAxesColumn, Cloud, CloudDownload, Coins, Download, FlaskConical, KeyRound, LockKeyhole, Monitor, Palette, ScrollText, Search, Settings, Sparkles, TabletSmartphone, Terminal, User, Users, X, Building2, Zap, BookOpen, ImagePlus } from "lucide-react";
 import { useStore, type AppSettingsSection } from "@/state/store";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { type LocaleKey } from "@/locales";
@@ -70,7 +70,6 @@ import { Select } from "./Select";
 import { SavedStepsRow } from "./SavedStepsRow";
 import { BrowserProfilesRow, ColorUserBubblesRow, AdvancedModeRow, ExperimentalFeaturesRow, LanguageRow, NewBotEffortRow, PinnedCirclesRow, ReplayTourRow, RunCardRow, FollowUpRow, SendKeyRow, ShowThreadsRow, ToolCallsRow, UniversalPinsRow, UpdatesRow } from "./AppSettingsRows";
 import { SIMPLE_ADVANCED_ONLY, SimpleAiPage, SimpleBillingPage, SimpleComputerPage, SimpleGeneralPage, SimpleLooksPage, SimpleUpdatesPage, type Disclose, type SimpleDisclosureId } from "./SettingsSimplePages";
-import { SettingsTabsShell } from "./settings-tabs/SettingsTabsShell";
 
 // labelKey, not a label: t() reads the active pack when called, so a label resolved at module scope would freeze the
 // boot language.
@@ -217,11 +216,10 @@ export function SettingsModal() {
   const currentPage = simplePages.find((page) => page.sections.includes(section));
 
   const sectionLabelKey = advanced
-    ? section === "settingsTabs" ? ("settings.tabs.title" as const) : SECTIONS.find((entry) => entry.id === section)?.labelKey
+    ? SECTIONS.find((entry) => entry.id === section)?.labelKey
     : currentPage?.labelKey;
   const nextVisibleSection = advanced
-    ? section === "settingsTabs" ? undefined : visibleSections.some((entry) => entry.id === section) ? undefined : visibleSections[0]?.id
-    : section === "settingsTabs" ? undefined
+    ? visibleSections.some((entry) => entry.id === section) ? undefined : visibleSections[0]?.id
     : currentPage && visiblePages.includes(currentPage)
       ? undefined
       : visiblePages[0] && (visiblePages[0].sections.find((id) => visibleSections.some((entry) => entry.id === id)) ?? visiblePages[0].sections[0]);
@@ -329,8 +327,6 @@ export function SettingsModal() {
 
   const renderSection = (id: AppSettingsSection) => {
     switch (id) {
-      case "settingsTabs":
-        return <SettingsTabsShell />
       case "desktopWorkspaces":
         return <ConnectedWorkspacesSettings />;
       case "organization":
@@ -542,21 +538,6 @@ export function SettingsModal() {
               </button>
             ))}
             {keyResultButtons("flex min-h-8 shrink-0 cursor-pointer items-center rounded-lg px-[9px] py-1.5 text-left text-[13px] leading-[18px] text-ink transition-colors hover:bg-ink/[0.06] motion-reduce:transition-none")}
-            {!remoteActive && (
-              <button
-                type="button"
-                data-settings-extra-tab="settingsTabs"
-                onClick={() => { setQuery(""); setLooks(false); openSection("settingsTabs"); }}
-                aria-current={section === "settingsTabs" ? "page" : undefined}
-                className={cn(
-                  "mt-1 flex h-8 shrink-0 cursor-pointer items-center gap-[9px] rounded-lg px-[9px] text-left text-[13px] text-ink transition-colors motion-reduce:transition-none",
-                  section === "settingsTabs" ? "bg-ink/[0.08]" : "hover:bg-ink/[0.06]",
-                )}
-              >
-                <LayoutList size={15} aria-hidden="true" className="shrink-0" />
-                <span className="truncate">{t("settings.tabs.title")}</span>
-              </button>
-            )}
           </nav>
 
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -575,7 +556,7 @@ export function SettingsModal() {
                 ))}
               </Select>
               <h2 className="hidden truncate text-[17px] font-medium leading-6 tracking-[-0.008em] text-ink sm:block">
-                {section === "settingsTabs" ? t("settings.tabs.title") : looksOpen ? t("settings.simple.page.looks") : currentPage ? t(currentPage.labelKey) : null}
+                {looksOpen ? t("settings.simple.page.looks") : currentPage ? t(currentPage.labelKey) : null}
               </h2>
             </header>
             <button
@@ -598,7 +579,7 @@ export function SettingsModal() {
               )}
             >
               <LicenseExpiryBanner config={state.config} />
-              {section === "settingsTabs" ? <SettingsTabsShell /> : currentPage ? renderSimplePage(currentPage) : null}
+              {currentPage ? renderSimplePage(currentPage) : null}
             </div>
           </div>
         </div>
@@ -664,23 +645,6 @@ export function SettingsModal() {
               </div>
             );
           })}
-          {!remoteActive && (
-            <div className="flex flex-col gap-0.5 border-t border-hairline/30 pt-2">
-              <button
-                type="button"
-                data-settings-extra-tab="settingsTabs"
-                onClick={() => openSection("settingsTabs")}
-                aria-current={section === "settingsTabs" ? "page" : undefined}
-                className={cn(
-                  "flex h-8 shrink-0 cursor-pointer items-center gap-[9px] rounded-lg px-[9px] text-left text-[13px] text-ink transition-colors motion-reduce:transition-none",
-                  section === "settingsTabs" ? "bg-ink/[0.08]" : "hover:bg-ink/[0.06]",
-                )}
-              >
-                <LayoutList size={15} className="shrink-0" />
-                {t("settings.tabs.title")}
-              </button>
-            </div>
-          )}
           {keyResultButtons("cursor-pointer flex min-h-9 items-center rounded-lg px-2.5 py-2 text-left text-[13px] text-ink transition-colors hover:bg-control/50 motion-reduce:transition-none")}
         </nav>
 
@@ -704,11 +668,6 @@ export function SettingsModal() {
                   </optgroup>
                 );
               })}
-              {!remoteActive && (
-                <optgroup label={t("settings.tabs.title")}>
-                  <option value="settingsTabs">{t("settings.tabs.title")}</option>
-                </optgroup>
-              )}
             </Select>
             <span className="hidden text-[15px] font-semibold text-ink sm:block">
               {sectionLabelKey ? t(sectionLabelKey) : null}

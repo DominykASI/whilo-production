@@ -14,6 +14,7 @@ import { setNoticeChoice, useNoticeChoice } from "@/lib/notice-prefs";
 import type { LocaleKey } from "@/locales";
 import { SettingRow, Switch } from "./SettingsPrimitives";
 import { ActionSoundsRow, TaskSoundRow } from "./SoundSettingsRows";
+import { AgentNotificationMatrix } from "./notifications/AgentNotificationMatrix";
 
 export function NotificationRows({ simple = false }: { simple?: boolean }) {
   return (
@@ -23,7 +24,12 @@ export function NotificationRows({ simple = false }: { simple?: boolean }) {
       <TaskSoundRow />
       <ActionSoundsRow />
       <NotificationFeedRow simple={simple} />
-      {!simple && <NoticeCategoryRows />}
+      {!simple && (
+        <>
+          <NoticeCategoryRows />
+          <AgentNotificationMatrix />
+        </>
+      )}
     </>
   );
 }

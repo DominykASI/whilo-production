@@ -5,10 +5,12 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useRuntimeCapabilities } from "@/lib/runtime-capability";
 import { useWhiloBoard, whiloEnvironmentId } from "@/lib/whilo-board-store";
-import { buildWorkflow } from "@/lib/whilo-workflow-diagram";
+import { buildWorkflow, type AssistantOp } from "@/lib/whilo-workflow-diagram";
 import {
   agentNodeId,
+  isRoutineStartEdge,
   workflowBounds,
+  workflowConnectionProblem,
   type Workflow,
   type WorkflowEdge,
   type WorkflowNode,
@@ -67,6 +69,54 @@ interface SavedSteps {
   edges: WorkflowEdge[];
 }
 
+function isAssistantNodeKind(kind: string): kind is WorkflowStepNode["kind"] {
+  return kind !== "routine" && kind !== "agent" && (CANVAS_KINDS as readonly string[]).includes(kind);
+}
+
+function applyAssistantOpsToSteps(steps: SavedSteps, ops: readonly AssistantOp[], workflow: Workflow): SavedSteps {
+  let nodes = [...steps.nodes];
+  let edges = [...steps.edges];
+  const fixedNodes = workflow.nodes.filter((node) => node.kind === "routine" || node.kind === "agent");
+  const fixedEdges = workflow.edges.filter((edge) => isRoutineStartEdge(edge.id));
+  for (const op of ops) {
+    if (op.op === "add") {
+      const kind = op.kind;
+      if (!kind || !isAssistantNodeKind(kind)) continue;
+      const id = `${kind}-${Math.random().toString(36).slice(2, 9)}`;
+      nodes.push({
+        kind,
+        id,
+        position: { x: op.x ?? 120, y: op.y ?? 120 },
+        title: op.title ?? whiloText(isContentKind(kind) ? "whiloWorkflow.nodeNote" : "whiloWorkflow.nodeOutput"),
+        text: op.text ?? "",
+      });
+      continue;
+    }
+    if (op.op === "update" && op.id) {
+      nodes = nodes.map((node) =>
+        node.id === op.id
+          ? { ...node, ...(op.title !== undefined ? { title: op.title } : {}), ...(op.text !== undefined ? { text: op.text } : {}) }
+          : node,
+      );
+      continue;
+    }
+    if (op.op === "remove" && op.id) {
+      if (!nodes.some((node) => node.id === op.id)) continue;
+      nodes = nodes.filter((node) => node.id !== op.id);
+      edges = edges.filter((edge) => edge.from !== op.id && edge.to !== op.id);
+      continue;
+    }
+    if (op.op === "connect" && op.from && op.to) {
+      const present = new Set([...fixedNodes.map((node) => node.id), ...nodes.map((node) => node.id)]);
+      if (!present.has(op.from) || !present.has(op.to)) continue;
+      const allEdges = [...fixedEdges, ...edges];
+      if (workflowConnectionProblem([...fixedNodes, ...nodes], allEdges, op.from, op.to)) continue;
+      edges = [...edges, { id: `edge-${Math.random().toString(36).slice(2, 9)}`, from: op.from, to: op.to }];
+    }
+  }
+  return { nodes, edges };
+}
+
 function readSteps(envId: string): SavedSteps {
   const parsed = readJson(`${STEPS_KEY}:${envId}`);
   if (typeof parsed !== "object" || parsed === null) return { nodes: [], edges: [] };
@@ -110,7 +160,7 @@ export function WorkflowsPage({ isDesktop, onOpenRoutines }: WorkflowsPageProps)
   const [showPicker, setShowPicker] = useState(false);
   const [focusRoutineId, setFocusRoutineId] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ text: string; tone: "neutral" | "danger" } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "neutral" | "danger"; undo?: () => void } | null>(null);
   const [envId, setEnvId] = useState("local");
   const [layout, setLayout] = useState<SavedLayout[]>([]);
   const [steps, setSteps] = useState<SavedSteps>({ nodes: [], edges: [] });
@@ -217,6 +267,21 @@ export function WorkflowsPage({ isDesktop, onOpenRoutines }: WorkflowsPageProps)
       setSelectedNodeId(null);
     },
     [layout, persistLayout, persistSteps, steps.edges, steps.nodes],
+  );
+
+  const handleAssistantApply = useCallback(
+    (ops: readonly AssistantOp[], _reply: string, changes: string[]) => {
+      if (ops.length === 0 || changes.length === 0) return;
+      const snapshot = steps;
+      const next = applyAssistantOpsToSteps(steps, ops, workflow);
+      persistSteps(next);
+      setNotice({
+        text: whiloText("whiloWorkflow.assistantApplied", { count: changes.length }),
+        tone: "neutral",
+        undo: () => persistSteps(snapshot),
+      });
+    },
+    [persistSteps, steps, workflow],
   );
 
   const handleRunRoutine = useCallback(
@@ -388,6 +453,19 @@ export function WorkflowsPage({ isDesktop, onOpenRoutines }: WorkflowsPageProps)
         >
           {notice.tone === "danger" ? <AlertTriangle size={13} className="shrink-0" /> : <Monitor size={13} className="shrink-0" />}
           <span className="min-w-0 flex-1">{notice.text}</span>
+          {notice.undo && (
+            <button
+              type="button"
+              onClick={() => {
+                const undo = notice.undo;
+                setNotice(null);
+                undo?.();
+              }}
+              className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] text-accent hover:bg-raised"
+            >
+              {whiloText("whiloWorkflow.undo")}
+            </button>
+          )}
           <button type="button" onClick={() => setNotice(null)} className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] hover:bg-raised">
             {t("common.close")}
           </button>
@@ -436,7 +514,7 @@ export function WorkflowsPage({ isDesktop, onOpenRoutines }: WorkflowsPageProps)
                 workflow={workflow}
                 agentId={state.bots[0]?.id}
                 agentName={state.bots[0]?.name}
-                onApply={() => undefined}
+                onApply={handleAssistantApply}
                 className={cn(crowded && "max-xl:hidden")}
               />
             )}

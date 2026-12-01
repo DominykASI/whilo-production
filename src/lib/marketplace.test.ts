@@ -10,8 +10,8 @@ import {
 } from "@/lib/marketplace";
 
 describe("marketplace", () => {
-  it("lists the five shelves in the order the tab bar shows them", () => {
-    expect(MARKETPLACE_TABS.map((tab) => tab.id)).toEqual(["apps", "plugins", "experts", "skills", "banks"]);
+  it("lists the six shelves in the order the tab bar shows them", () => {
+    expect(MARKETPLACE_TABS.map((tab) => tab.id)).toEqual(["apps", "plugins", "experts", "crews", "skills", "banks"]);
   });
 
   it("gives every shelf a unique id, a label and a description", () => {

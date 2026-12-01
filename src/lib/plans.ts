@@ -76,7 +76,7 @@ export const PLAN_IDS: readonly PlanId[] = ["individual", "teams", "enterprise"]
 const HOSTED_MACHINE_SPEC = "2–16 vCPU · 4–32 GB RAM · 51–251 GB storage by plan";
 
 const PLATFORM_BENEFITS: PlanBenefit[] = [
-  { key: "plans.benefit.n8n" },
+  { key: "plans.benefit.automationEngine" },
   { key: "plans.benefit.automations" },
   { key: "plans.benefit.orchestration" },
 ];

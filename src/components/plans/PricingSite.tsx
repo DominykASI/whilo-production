@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
-import { ArrowRight, Bot, Boxes, Cpu, Gauge, LibraryBig, Server, ShieldCheck, Terminal, Workflow, Zap } from "lucide-react";
+import { ArrowRight, Bot, Boxes, Cpu, Gauge, LibraryBig, Server, ShieldCheck, Workflow } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { withBase } from "@/lib/base-path";
 import { pricingViewed } from "@/lib/funnel-events";
-import { DOMYNIK_MODELS, RENTAL_TIERS, estimateApiCost, formatContext, formatUsd } from "@/lib/monetization";
+import { RENTAL_TIERS, formatUsd } from "@/lib/monetization";
 import { PLANS, PLAN_CURRENCY } from "@/lib/plans";
 import { whiloText } from "@/lib/whilo-workflow-text";
 import { PlanCard, type Billing } from "./PlanCard";
@@ -16,7 +16,7 @@ const FAQ = [
   },
   {
     q: "What is Individual?",
-    a: "One card, four tiers: Premium for everyday agent work, then Pro+, Max and Ultra as your credit and compute needs grow. Every tier includes n8n hosting, 15,000+ ready automations and the autonomous orchestration agent.",
+    a: "One card, four tiers: Premium for everyday agent work, then Pro+, Max and Ultra as your credit and compute needs grow. Every tier includes the automation engine, 180+ ready automations and the autonomous orchestration agent.",
   },
   {
     q: "What is a credit?",
@@ -24,15 +24,15 @@ const FAQ = [
   },
   {
     q: "What do Teams Pro+ and Ultra add?",
-    a: "Shared seats, a shared workspace and pooled credits for the whole team — 10 seats on Pro+, 25 on Ultra — with the same n8n hosting, automation library and orchestration agent included.",
+    a: "Shared seats, a shared workspace and pooled credits for the whole team — 10 seats on Pro+, 25 on Ultra — with the same automation engine, template library and orchestration agent included.",
   },
   {
-    q: "What is n8n hosting?",
-    a: "n8n runs inside your Whilo plan: deploy workflows, connect your tools and let agents operate them — no separate n8n bill, no server to maintain. Paired with 15,000+ ready automations, your business gets a running start.",
+    q: "Do my automations work with n8n or Zapier?",
+    a: "Yes. Every automation exposes a webhook URL, so n8n, Zapier, Make or any HTTP client can trigger your Whilo agents — and agents reach external tools through MCP. No separate automation bill.",
   },
   {
-    q: "What is the Domynik API?",
-    a: "Domynik is Whilo's model layer exposed as an API for your own products. One base URL, metered tokens, clear per-million pricing, and volume-friendly economics for Ultra and Enterprise customers.",
+    q: "Which AI models can agents use?",
+    a: "Every supported model, including Whilo's own models — and you can connect your own provider keys for the models you already pay for.",
   },
   {
     q: "Can I cancel or talk to sales?",
@@ -41,14 +41,14 @@ const FAQ = [
 ];
 
 const DIFFERENTIATORS = [
-  { icon: Workflow, title: "n8n hosting included", body: "n8n runs inside your plan — deploy automations on our infrastructure with no separate bill or server to maintain." },
-  { icon: LibraryBig, title: "15,000+ ready automations", body: "A library of proven automations delivered for your business — install, adapt and run them with the orchestration agent." },
+  { icon: Workflow, title: "Automation engine included", body: "Routines, webhooks, app-event triggers and a visual workflow canvas — with n8n- and Zapier-compatible webhook endpoints on every plan." },
+  { icon: LibraryBig, title: "180+ ready automations", body: "A library of proven automation templates for your business — install, adapt and run them with the orchestration agent." },
   { icon: Bot, title: "Autonomous orchestration", body: "The agent that designs, builds and runs your workflows end to end — the best automation-building agent in the world, on every plan." },
 ];
 
 const TRUST_POINTS = [
   "3 plans: Individual · Teams · Enterprise",
-  "n8n hosting + 15,000 automations on every plan",
+  "Automation engine + 180 templates on every plan",
   "Midnight public pricing experience",
   "Whilo branding end-to-end",
 ];
@@ -171,61 +171,6 @@ function ServersBand() {
   );
 }
 
-function ApiBand() {
-  const model = DOMYNIK_MODELS[0];
-  const cost = estimateApiCost(model, 2_000_000, 400_000);
-  return (
-    <section id="domynik-api" data-channel="domynik-api" className="scroll-mt-24 flex flex-col gap-7">
-      <div className="flex flex-col items-center gap-2 text-center">
-        <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-accent">
-          <Terminal size={13} aria-hidden="true" /> Extra channel 2
-        </span>
-        <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Sell the Domynik API</h2>
-        <p className="max-w-2xl text-[14px] text-ink-secondary">
-          The same intelligence that runs Whilo, exposed behind one base URL. Metered tokens, clear per-model pricing, and room to resell or embed in your own product.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        {DOMYNIK_MODELS.map((entry) => (
-          <article key={entry.id} data-domynik-model={entry.id} className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.02] p-6">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[15px] font-bold text-ink">{whiloText(entry.nameKey)}</h3>
-              <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] text-ink-secondary">{formatContext(entry.contextTokens)} ctx</span>
-            </div>
-            <p className="text-[12px] text-ink-secondary">{whiloText("domynik.api.context", { tokens: formatContext(entry.contextTokens) })}</p>
-            <div className="mt-auto flex items-end justify-between border-t border-white/10 pt-4 text-[12px]">
-              <span className="text-ink-secondary">Input / 1M tokens</span>
-              <span className="font-semibold tabular-nums text-ink">{formatUsd(entry.inputPerMillion)}</span>
-            </div>
-            <div className="flex items-end justify-between text-[12px]">
-              <span className="text-ink-secondary">Output / 1M tokens</span>
-              <span className="font-semibold tabular-nums text-ink">{formatUsd(entry.outputPerMillion)}</span>
-            </div>
-          </article>
-        ))}
-      </div>
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 rounded-3xl border border-white/10 bg-gradient-to-b from-accent/[0.1] to-transparent p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-ink-secondary">Example: 2M input + 400K output tokens on Domynik Flash</span>
-          <span className="text-2xl font-extrabold tracking-tight text-accent">{formatUsd(cost)}</span>
-        </div>
-        <div className="flex items-center gap-3 overflow-x-auto rounded-xl border border-white/10 bg-black/40 p-4 font-mono text-[12px] text-ink-secondary">
-          <span className="shrink-0 rounded-md bg-accent/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-accent">POST</span>
-          <span>https://api.domynik.ai/v1/chat/completions</span>
-        </div>
-        <a
-          href="/app?signup=1&api=1"
-          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-accent text-[14px] font-semibold text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
-        >
-          <Zap size={16} aria-hidden="true" />
-          Get API access
-        </a>
-        <p className="text-center text-[11px] text-ink-tertiary">API access is issued from your Whilo Cloud account once a plan is active.</p>
-      </div>
-    </section>
-  );
-}
-
 export function PricingSite() {
   const [billing, setBilling] = useState<Billing>("monthly");
   useEffect(() => { pricingViewed("pricing_site"); }, []);
@@ -242,7 +187,6 @@ export function PricingSite() {
         <nav className="flex items-center gap-1 text-[13px] sm:gap-2">
           <a href="/pricing" aria-current="page" className="rounded-lg px-3 py-2 font-medium text-ink">Pricing</a>
           <a href="#servers" className="hidden rounded-lg px-3 py-2 text-ink-secondary transition-colors hover:text-ink sm:inline-flex">Servers</a>
-          <a href="#domynik-api" className="hidden rounded-lg px-3 py-2 text-ink-secondary transition-colors hover:text-ink sm:inline-flex">Domynik API</a>
           <a href="/apps" className="rounded-lg px-3 py-2 text-ink-secondary transition-colors hover:text-ink">Apps</a>
           <a href="/app" className="ml-1 rounded-lg bg-white/[0.06] px-4 py-2 font-semibold text-ink transition-colors hover:bg-white/[0.1]">Open app</a>
         </nav>
@@ -253,10 +197,10 @@ export function PricingSite() {
             <span className="size-1.5 rounded-full bg-emerald-400" /> {totalPlans} plans · 2 extra monetization channels · midnight skin
           </span>
           <h1 className="max-w-4xl bg-gradient-to-b from-ink via-ink to-ink-secondary bg-clip-text text-4xl font-extrabold leading-[1.05] tracking-tight text-transparent sm:text-6xl">
-            Agents that build your automations — n8n included.
+            Agents that build your automations — n8n-compatible.
           </h1>
           <p className="max-w-2xl text-[15px] leading-6 text-ink-secondary">
-            <strong className="font-semibold text-ink">Individual</strong> from $10/mo with four tiers in one card, <strong className="font-semibold text-ink">Teams</strong> for shared seats, and <strong className="font-semibold text-ink">Enterprise</strong> for custom scale — every plan ships with n8n hosting, 15,000+ ready automations and autonomous orchestration.
+            <strong className="font-semibold text-ink">Individual</strong> from $10/mo with four tiers in one card, <strong className="font-semibold text-ink">Teams</strong> for shared seats, and <strong className="font-semibold text-ink">Enterprise</strong> for custom scale — every plan ships with the automation engine, 180+ ready automations and autonomous orchestration.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2">
             {TRUST_POINTS.map((point) => (
@@ -287,7 +231,6 @@ export function PricingSite() {
         <DifferentiatorsStrip />
         <PlansSection billing={billing} />
         <ServersBand />
-        <ApiBand />
 
         <section id="faq" className="flex flex-col gap-6">
           <h2 className="text-center text-2xl font-bold tracking-tight text-ink sm:text-3xl">Questions, answered</h2>

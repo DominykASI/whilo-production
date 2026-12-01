@@ -544,8 +544,7 @@ export type AppSettingsSection =
   | "activity"
   | "backups"
   | "workspaces"
-  | "skills" | "import" | "updates"
-  | "settingsTabs";
+  | "skills" | "import" | "updates";
 
 export type BotSettingsSection =
   | "overview"

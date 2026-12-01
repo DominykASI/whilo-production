@@ -1,5 +1,5 @@
 /**
- * Whilo Marketplace: one shelf for everything an agent can use — Apps, Plugins, Experts, Skills and
+ * Whilo Marketplace: one shelf for everything an agent can use — Apps, Plugins, Experts, Crews, Skills and
  * Bancos (the Brazilian banks a person connects through Pluggy). It is a page in the app, on the same
  * session and the same auth as chat: every tab reads the store the rest of the app uses.
  *
@@ -25,7 +25,9 @@ import {
   Puzzle,
   RefreshCw,
   Search,
+  Users,
   X,
+  Zap,
 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -39,7 +41,9 @@ import {
   matchBank,
   type MarketplaceTabId,
 } from "@/lib/marketplace";
-import { stoppedAtBotLimit } from "@/lib/bot-limit";
+import { stoppedAtBotLimit, botRoom } from "@/lib/bot-limit";
+import { CREW_TEMPLATES, crewMembers, installCrew, type CrewInstallSummary, type CrewTemplate } from "@/lib/crew-templates";
+import { useShowThreads } from "@/lib/thread-preferences";
 import {
   createPluggyConnectToken,
   fetchPluggyStatus,
@@ -50,6 +54,7 @@ import { pluggyConnectorForCompe } from "@/lib/pluggy-connectors";
 import { useStore } from "@/state/store";
 
 import { AppsSection } from "../AppsSection";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { NewBotDialog } from "../lazy-screens";
 import { SkillsSection } from "../SkillsSection";
@@ -188,6 +193,130 @@ function ExpertsTab({ onHire }: { onHire: (id: string) => void }) {
         </article>
       ))}
     </AppsSection>
+  );
+}
+
+function crewSummaryText(summary: CrewInstallSummary): string {
+  const parts = [t("crew.installed.bots", { count: summary.bots.length })];
+  if (summary.room) parts.push(t("crew.installed.room"));
+  if (summary.routines.length) parts.push(t("crew.installed.routines", { count: summary.routines.length }));
+  const base = parts.join(" ");
+  return summary.warnings.length ? `${base} ${t("crew.installed.warnings", { count: summary.warnings.length })}` : base;
+}
+
+function CrewsTab() {
+  const { state, dispatch } = useStore();
+  const showThreads = useShowThreads();
+  const [confirming, setConfirming] = useState<CrewTemplate | null>(null);
+  const [installing, setInstalling] = useState(false);
+  const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice((current) => (current === notice ? null : current)), notice.tone === "error" ? 7000 : 4500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const install = async () => {
+    const template = confirming;
+    if (!template || installing) return;
+    const room = botRoom(state);
+    if (room !== null && room < template.members.length) {
+      setConfirming(null);
+      setNotice({ tone: "error", text: t("crew.install.noRoom", { room, needed: template.members.length }) });
+      return;
+    }
+    setInstalling(true);
+    try {
+      const summary = await installCrew(template, { dispatch, bots: state.bots, showThreads });
+      setConfirming(null);
+      setNotice({ tone: "success", text: crewSummaryText(summary) });
+    } catch (error) {
+      setConfirming(null);
+      setNotice({ tone: "error", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setInstalling(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-7" data-marketplace-crews>
+      {notice && (
+        <div
+          role="status"
+          className={cn(
+            "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[13px] leading-5",
+            notice.tone === "success" && "border-success/30 bg-success/10 text-success",
+            notice.tone === "error" && "border-danger/30 bg-danger/10 text-danger",
+          )}
+        >
+          {notice.tone === "success" ? <CheckCircle2 size={15} className="mt-0.5 shrink-0" aria-hidden="true" /> : <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />}
+          <p className="min-w-0 flex-1">{notice.text}</p>
+          <button type="button" onClick={() => setNotice(null)} className="shrink-0 cursor-pointer rounded p-0.5 opacity-70 transition-opacity hover:opacity-100" aria-label={t("common.close")}>
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      <AppsSection id="marketplace-crews" title={t("marketplace.tab.crews")} note={t("marketplace.tab.crewsNote")}>
+        {CREW_TEMPLATES.map((template) => {
+          const members = crewMembers(template);
+          const routines = template.routines?.length ?? 0;
+          return (
+            <article key={template.id} data-marketplace-crew={template.id} className={TILE}>
+              <div className="flex items-center gap-3">
+                <span className={GLYPH}>
+                  <Users size={18} strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[14px] font-semibold leading-5 text-ink">{t(template.nameKey)}</span>
+                    <span className="shrink-0 rounded-full bg-control px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-secondary">
+                      {t("crew.card.members", { count: members.length })}
+                    </span>
+                    {routines > 0 && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-control px-2 py-0.5 text-[11px] font-medium leading-4 text-ink-secondary">
+                        <Zap size={11} aria-hidden="true" />
+                        {t("crew.card.routines", { count: routines })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="truncate text-[13px] leading-[18px] text-ink-secondary" title={t(template.descKey)}>{t(template.descKey)}</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirming(template)}
+                  className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-control/80 px-3 text-[13px] font-medium leading-5 text-ink transition-colors hover:bg-raised-hover"
+                >
+                  <Plus size={13} aria-hidden="true" />
+                  {t("crew.install")}
+                </button>
+              </div>
+              <ul className="flex flex-wrap gap-x-3 gap-y-0.5 ps-[52px] pt-1">
+                {members.map((bot) => (
+                  <li key={bot.id} className="flex items-center gap-1.5 text-[12px] leading-4 text-ink-secondary">
+                    <Check size={11} strokeWidth={2.5} aria-hidden="true" className="shrink-0 text-accent" />
+                    {bot.name}
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
+      </AppsSection>
+      {confirming && createPortal(
+        <ConfirmDialog
+          open
+          tone="neutral"
+          title={t("crew.confirm.title", { name: t(confirming.nameKey) })}
+          body={t("crew.confirm.body", { bots: confirming.members.length, routines: confirming.routines?.length ?? 0 })}
+          confirmLabel={installing ? t("crew.installing") : t("crew.install")}
+          pending={installing}
+          onCancel={() => { if (!installing) setConfirming(null); }}
+          onConfirm={() => void install()}
+        />,
+        document.body,
+      )}
+    </div>
   );
 }
 
@@ -515,6 +644,7 @@ export function MarketplacePage() {
           {active === "apps" && <AppsTab onOpenApps={() => dispatch({ type: "togglePlugins", open: true })} />}
           {active === "plugins" && <PluginsTab onOpenApps={() => dispatch({ type: "togglePlugins", open: true, surface: "apps" })} />}
           {active === "experts" && <ExpertsTab onHire={hireExpert} />}
+          {active === "crews" && <CrewsTab />}
           {active === "skills" && (
             skillsOn
               ? <SkillsSection />

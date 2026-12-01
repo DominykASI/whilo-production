@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { CheckCircle2, Cloud, Coins, Copy, Cpu, Gauge, Boxes, Server, Sparkles, Terminal } from "lucide-react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Cloud, Coins, Cpu, Gauge, Boxes, Server, Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { billingCheckoutStarted, pricingViewed } from "@/lib/funnel-events";
 import {
-  DOMYNIK_MODELS,
   RENTAL_TIERS,
-  estimateApiCost,
-  formatContext,
   formatUsd,
 } from "@/lib/monetization";
 import {
@@ -21,15 +18,11 @@ import { billingNotConfigured, billingProducts, planProductKey, rentalHoursProdu
 import { PlanCard, type Billing } from "./PlanCard";
 import { CreditsPanel } from "./CreditsPanel";
 
-type Tab = "plans" | "servers" | "api" | "credits";
-
-/** The public base URL of the model API this tab resells; there is no Whilo-branded alias yet. */
-const API_BASE_URL = "https://api.domynik.ai/v1";
+type Tab = "plans" | "servers" | "credits";
 
 const TABS: { id: Tab; labelKey: string; icon: typeof Cloud }[] = [
   { id: "plans", labelKey: "plans.tab.plans", icon: Sparkles },
   { id: "servers", labelKey: "plans.tab.servers", icon: Server },
-  { id: "api", labelKey: "plans.tab.api", icon: Terminal },
   { id: "credits", labelKey: "plans.tab.credits", icon: Coins },
 ];
 
@@ -147,108 +140,6 @@ function ServersPanel({ onBuyCloud, onBuyHours }: { onBuyCloud?: (tier: string) 
   );
 }
 
-function ApiPanel() {
-  const [modelId, setModelId] = useState(DOMYNIK_MODELS[0].id);
-  const [input, setInput] = useState(2_000_000);
-  const [output, setOutput] = useState(400_000);
-  const [copied, setCopied] = useState(false);
-  const model = DOMYNIK_MODELS.find((entry) => entry.id === modelId) ?? DOMYNIK_MODELS[0];
-  const cost = useMemo(() => estimateApiCost(model, input, output), [model, input, output]);
-
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1800);
-    return () => clearTimeout(t);
-  }, [copied]);
-
-  const copyBaseUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(API_BASE_URL);
-      setCopied(true);
-    } catch {
-      // Fallback: select text is available below; keep honest feedback minimal.
-      setCopied(false);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-6" data-channel="domynik-api">
-      <div className="flex flex-col gap-1">
-        <span className="w-fit rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-accent">{whiloText("co.plans.channel.api")}</span>
-        <h2 className="text-xl font-bold tracking-tight text-ink">{whiloText("domynik.api.title")}</h2>
-        <p className="text-[13px] text-ink-secondary">{whiloText("domynik.api.subtitle")}</p>
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <div className="flex flex-col gap-3 rounded-3xl border border-hairline bg-card p-5">
-          {DOMYNIK_MODELS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              data-domynik-model={entry.id}
-              onClick={() => setModelId(entry.id)}
-              className={cn(
-                "flex cursor-pointer items-center justify-between gap-4 rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                entry.id === modelId ? "border-accent/60 bg-accent/10" : "border-hairline hover:border-accent/30 hover:bg-raised/50",
-              )}
-            >
-              <span className="flex flex-col gap-0.5">
-                <span className="text-[14px] font-semibold text-ink">{whiloText(entry.nameKey)}</span>
-                <span className="text-[11px] text-ink-secondary">
-                  {whiloText("domynik.api.context", { tokens: formatContext(entry.contextTokens) })}
-                </span>
-              </span>
-              <span className="flex flex-col items-end text-[11px] text-ink-secondary">
-                <span className="font-semibold text-ink">{formatUsd(entry.inputPerMillion)} / 1M in</span>
-                <span>{formatUsd(entry.outputPerMillion)} / 1M out</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <aside className="flex flex-col gap-4 rounded-3xl border border-hairline bg-gradient-to-b from-accent/[0.08] to-card p-5">
-          <h3 className="text-[13px] font-semibold uppercase tracking-wide text-ink-secondary">{whiloText("domynik.api.estimate")}</h3>
-          <label className="flex flex-col gap-1.5 text-[12px] text-ink-secondary">
-            {whiloText("domynik.api.inputTokens")}
-            <input
-              type="number"
-              min={0}
-              step={100_000}
-              value={input}
-              onChange={(event) => setInput(Math.max(0, Number(event.target.value)))}
-              className="h-10 rounded-xl border border-hairline bg-inset px-3 text-[13px] tabular-nums text-ink focus:border-focus focus:outline-none"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-[12px] text-ink-secondary">
-            {whiloText("domynik.api.outputTokens")}
-            <input
-              type="number"
-              min={0}
-              step={100_000}
-              value={output}
-              onChange={(event) => setOutput(Math.max(0, Number(event.target.value)))}
-              className="h-10 rounded-xl border border-hairline bg-inset px-3 text-[13px] tabular-nums text-ink focus:border-focus focus:outline-none"
-            />
-          </label>
-          <div className="flex items-end justify-between border-t border-hairline pt-4">
-            <span className="text-[12px] text-ink-secondary">{whiloText("domynik.api.perCall")}</span>
-            <span className="text-3xl font-extrabold tracking-tight text-accent">{formatUsd(cost)}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => void copyBaseUrl()}
-            className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent text-[14px] font-semibold text-white shadow-lg shadow-accent/30 transition-all hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            {copied ? <CheckCircle2 size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-            {copied ? whiloText("co.plans.api.copied") : whiloText("domynik.api.copyEndpoint")}
-          </button>
-          <p className="text-[11px] leading-4 text-ink-tertiary">
-            {whiloText("domynik.api.note")} {whiloText("co.plans.api.noteExtra")}
-          </p>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
 export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
   onChoose?: (planId: string) => void;
   onOpenServerCloud?: () => void;
@@ -256,7 +147,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
 }) {
   const [tab, setTab] = useState<Tab>("plans");
   const [billing, setBilling] = useState<Billing>("monthly");
-  const [urlCopied, setUrlCopied] = useState(false);
   const [catalog, setCatalog] = useState<{ enabled: boolean; products: BillingProduct[] } | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   useEffect(() => {
@@ -294,21 +184,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
   }, [tab, catalog]);
   const style: CSSProperties = { WebkitAppRegion: "no-drag" } as CSSProperties;
   const totalPlans = PERSONAL_PLANS.length + TEAM_PLANS.length;
-
-  useEffect(() => {
-    if (!urlCopied) return;
-    const t = setTimeout(() => setUrlCopied(false), 1600);
-    return () => clearTimeout(t);
-  }, [urlCopied]);
-
-  const copyDeepLink = async () => {
-    try {
-      await navigator.clipboard.writeText(API_BASE_URL);
-      setUrlCopied(true);
-    } catch {
-      setUrlCopied(false);
-    }
-  };
 
   return (
     <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-app" data-plans-page>
@@ -413,14 +288,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setTab("api")}
-                    className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-hairline bg-raised px-4 text-[13px] font-semibold text-ink transition-colors hover:border-accent/50 hover:bg-accent/10"
-                  >
-                    <Terminal size={15} aria-hidden="true" />
-                    {whiloText("plans.tab.api")}
-                  </button>
-                  <button
-                    type="button"
                     onClick={onOpenServerCloud}
                     className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-4 text-[13px] font-semibold text-accent transition-colors hover:bg-accent/15"
                   >
@@ -438,30 +305,6 @@ export function PlansPage({ onChoose, onOpenServerCloud, onBuyCloud }: {
           )}
           {tab === "servers" && <ServersPanel onBuyCloud={onBuyCloud ?? (() => onOpenServerCloud?.())} onBuyHours={catalog?.enabled ? buyHours : undefined} />}
           {tab === "credits" && <CreditsPanel />}
-          {tab === "api" && (
-            <div className="flex flex-col gap-6">
-              <ApiPanel />
-              <div className="rounded-3xl border border-hairline bg-card p-5">
-                <h3 className="mb-2 text-[13px] font-semibold uppercase tracking-wide text-ink-secondary">{whiloText("domynik.api.baseUrl")}</h3>
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    readOnly
-                    value={API_BASE_URL}
-                    onFocus={(event) => event.currentTarget.select()}
-                    className="h-10 min-w-[220px] flex-1 rounded-xl border border-hairline bg-inset px-3 font-mono text-[12px] text-ink focus:border-focus focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void copyDeepLink()}
-                    className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-accent/40 bg-accent/10 px-4 text-[12px] font-semibold text-accent hover:bg-accent/15"
-                  >
-                    {urlCopied ? <CheckCircle2 size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-                    {urlCopied ? whiloText("co.plans.api.copiedShort") : whiloText("co.plans.api.copy")}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>

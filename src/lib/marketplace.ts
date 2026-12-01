@@ -1,4 +1,4 @@
-import { Briefcase, Landmark, Package, Puzzle, Sparkles } from "lucide-react";
+import { Briefcase, Landmark, Package, Puzzle, Sparkles, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import type { LocaleKey } from "@/locales";
@@ -6,13 +6,13 @@ import { BRAZILIAN_BANKS, banksByKind, matchBank, type BrazilianBank } from "./b
 import { HOSTED_MCP_APPS } from "./hosted-mcp-apps";
 
 /**
- * The Marketplace's five shelves, in the order the tab bar shows them.
+ * The Marketplace's shelves, in the order the tab bar shows them.
  *
  * Each shelf is a catalogue the app already trusts, put side by side so a person finds everything
  * an agent can use in one place instead of hunting through settings. Nothing here is a second
  * auth or a second session: every tab reads and writes the same store the rest of the app uses.
  */
-export type MarketplaceTabId = "apps" | "plugins" | "experts" | "skills" | "banks";
+export type MarketplaceTabId = "apps" | "plugins" | "experts" | "crews" | "skills" | "banks";
 
 export interface MarketplaceTabDef {
   id: MarketplaceTabId;
@@ -25,6 +25,7 @@ export const MARKETPLACE_TABS: readonly MarketplaceTabDef[] = [
   { id: "apps", labelKey: "marketplace.tab.apps", descriptionKey: "marketplace.tab.appsNote", icon: Puzzle },
   { id: "plugins", labelKey: "marketplace.tab.plugins", descriptionKey: "marketplace.tab.pluginsNote", icon: Package },
   { id: "experts", labelKey: "marketplace.tab.experts", descriptionKey: "marketplace.tab.expertsNote", icon: Briefcase },
+  { id: "crews", labelKey: "marketplace.tab.crews", descriptionKey: "marketplace.tab.crewsNote", icon: Users },
   { id: "skills", labelKey: "marketplace.tab.skills", descriptionKey: "marketplace.tab.skillsNote", icon: Sparkles },
   { id: "banks", labelKey: "marketplace.tab.banks", descriptionKey: "marketplace.tab.banksNote", icon: Landmark },
 ];
