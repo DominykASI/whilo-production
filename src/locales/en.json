@@ -11215,7 +11215,7 @@
   "us.chip.meter": "{used} / {max} {kind}",
   "us.chip.cloudHours": "{used} / {max} cloud",
   "dots.theme.name": "Dots",
-  "dots.theme.tagline": "The full Whilo interface in the openbot look.",
+  "dots.theme.tagline": "The full Whilo interface in the classic look.",
   "dots.wf.title": "Workflows",
   "dots.wf.subtitle": "Automations that run themselves: a trigger, an agent, a result.",
   "dots.wf.new": "New workflow",
