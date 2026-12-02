@@ -11519,5 +11519,20 @@
   "crew.contentCrew.desc": "Escrita, crítica de design e distribuição social, com um calendário de publicações pausado.",
   "crew.contentCrew.room": "Estúdio de conteúdo",
   "crew.contentCrew.roomDesc": "Sala compartilhada da equipe de conteúdo: rascunhos, críticas e distribuição.",
-  "crew.contentCrew.mission": "Produzir o conteúdo da semana: rascunhos para revisão, nunca publicado automaticamente."
+  "crew.contentCrew.mission": "Produzir o conteúdo da semana: rascunhos para revisão, nunca publicado automaticamente.",
+  "crew.clinicCrew.name": "Equipe de clínica",
+  "crew.clinicCrew.desc": "Recepção, pós-consulta e reativação de pacientes para clínicas e consultórios, com lembretes e pedidos de avaliação pausados.",
+  "crew.clinicCrew.room": "Recepção da clínica",
+  "crew.clinicCrew.roomDesc": "Sala compartilhada da equipe da clínica: agenda, conversas de pacientes e retornos.",
+  "crew.clinicCrew.mission": "Manter a agenda cheia e cada conversa de paciente ativa; nada é enviado sem aprovação.",
+  "crew.realEstateCrew.name": "Equipe imobiliária",
+  "crew.realEstateCrew.desc": "Qualificação de leads, agendamento de visitas e follow-up de propostas para imobiliárias, com rotinas de triagem e follow-up pausadas.",
+  "crew.realEstateCrew.room": "Sala de vendas de imóveis",
+  "crew.realEstateCrew.roomDesc": "Sala compartilhada da equipe imobiliária: leads, visitas e propostas.",
+  "crew.realEstateCrew.mission": "Levar cada lead a uma visita agendada ou a um próximo passo claro; nada é enviado sem aprovação.",
+  "crew.ecommerceCrew.name": "Equipe de e-commerce",
+  "crew.ecommerceCrew.desc": "Recuperação de carrinho, pedidos de avaliação e analista de vendas para lojas online, com rotinas de receita pausadas.",
+  "crew.ecommerceCrew.room": "Operação da loja",
+  "crew.ecommerceCrew.roomDesc": "Sala compartilhada da equipe de e-commerce: pedidos, carrinhos e números da semana.",
+  "crew.ecommerceCrew.mission": "Recuperar carrinhos, coletar avaliações e manter os números da semana corretos; nada é enviado sem aprovação."
 }

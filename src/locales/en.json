@@ -11519,5 +11519,20 @@
   "crew.contentCrew.desc": "Writing, design critique and social distribution, with a paused publishing calendar.",
   "crew.contentCrew.room": "Content studio",
   "crew.contentCrew.roomDesc": "The content crew's shared room: drafts, critiques and distribution.",
-  "crew.contentCrew.mission": "Produce this week's content: drafts for review, never auto-published."
+  "crew.contentCrew.mission": "Produce this week's content: drafts for review, never auto-published.",
+  "crew.clinicCrew.name": "Clinic crew",
+  "crew.clinicCrew.desc": "Front desk, post-visit follow-up and patient reactivation for clinics, with reminders and review asks paused.",
+  "crew.clinicCrew.room": "Clinic front office",
+  "crew.clinicCrew.roomDesc": "The clinic crew's shared room: schedule, patient threads and follow-ups.",
+  "crew.clinicCrew.mission": "Keep the schedule full and every patient thread warm; nothing sends without approval.",
+  "crew.realEstateCrew.name": "Real estate crew",
+  "crew.realEstateCrew.desc": "Lead qualifying, visit scheduling and proposal follow-up for a brokerage, with triage and follow-up routines paused.",
+  "crew.realEstateCrew.room": "Property sales floor",
+  "crew.realEstateCrew.roomDesc": "The real estate crew's shared room: leads, visits and proposals.",
+  "crew.realEstateCrew.mission": "Move every lead to a scheduled visit or a clear next step; nothing sends without approval.",
+  "crew.ecommerceCrew.name": "E-commerce crew",
+  "crew.ecommerceCrew.desc": "Cart recovery, review requests and a sales analyst for an online store, with revenue routines paused.",
+  "crew.ecommerceCrew.room": "Store operations",
+  "crew.ecommerceCrew.roomDesc": "The e-commerce crew's shared room: orders, carts and weekly numbers.",
+  "crew.ecommerceCrew.mission": "Recover carts, collect reviews and keep the weekly numbers honest; nothing sends without approval."
 }
