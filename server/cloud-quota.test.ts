@@ -124,4 +124,24 @@ describe("cloud computer quota", () => {
     });
     expect(status.resetsAt).toBe("2026-12-01T00:00:00.000Z");
   });
+
+  it("meters a planless Cloud home against the trial minutes, one computer at a time", () => {
+    const quota = createCloudQuota({ dataDir: dir(), cloudHome: true, tier: () => undefined, trialMinutes: () => 10, now: () => NOV });
+    quota.addMinutes(9);
+    expect(quota.refusal(0)).toBeNull();
+    expect(quota.refusal(1)?.error).toContain("1 cloud computer");
+    quota.addMinutes(1);
+    const refused = quota.refusal(0);
+    expect(refused?.code).toBe("cloud_quota");
+    expect(refused?.error).toContain("10-minute cloud computer trial");
+    expect(refused?.error).toContain("Upgrade");
+  });
+
+  it("a named plan beats the trial, and no trial means no cap as before", () => {
+    const planned = createCloudQuota({ dataDir: dir(), cloudHome: true, tier: () => "starter", trialMinutes: () => 10, now: () => NOV });
+    expect(planned.status().allowance).toEqual(CLOUD_COMPUTER_ALLOWANCES.starter);
+    const bare = createCloudQuota({ dataDir: dir(), cloudHome: true, tier: () => undefined, now: () => NOV });
+    bare.addMinutes(1_000_000);
+    expect(bare.refusal(99)).toBeNull();
+  });
 });

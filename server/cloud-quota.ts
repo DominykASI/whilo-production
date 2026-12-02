@@ -92,6 +92,8 @@ export function createCloudQuota(deps: {
   tier(): string | undefined;
   /** Stripe-bought capacity; absent when billing is not configured. */
   purchased?: CloudQuotaPurchased;
+  /** Free cloud-computer minutes for a home with no plan yet (WHILO_TRIAL_MINUTES): one computer, no monthly reset promise. */
+  trialMinutes?: () => number | undefined;
   now?: () => number;
 }): CloudQuota {
   const now = deps.now ?? Date.now;
@@ -122,7 +124,12 @@ export function createCloudQuota(deps: {
     const boughtHours = CLOUD_COMPUTER_ALLOWANCES[bought]?.hoursPerMonth ?? -1;
     return boughtHours > adminHours ? bought : admin;
   };
-  const allowance = () => (deps.cloudHome ? CLOUD_COMPUTER_ALLOWANCES[meteredTier() ?? ""] : undefined);
+  const planAllowance = () => (deps.cloudHome ? CLOUD_COMPUTER_ALLOWANCES[meteredTier() ?? ""] : undefined);
+  const trialAllowance = (): { hoursPerMonth: number; concurrent: number; trial: true } | undefined => {
+    const minutes = deps.cloudHome ? deps.trialMinutes?.() : undefined;
+    return minutes && minutes > 0 ? { hoursPerMonth: minutes / 60, concurrent: 1, trial: true } : undefined;
+  };
+  const allowance = () => planAllowance() ?? trialAllowance();
   const purchasedMinutes = () => (deps.cloudHome ? deps.purchased?.minutes() ?? 0 : 0);
 
   function persist(): void {
@@ -151,9 +158,12 @@ export function createCloudQuota(deps: {
       if (!plan) return null;
       const included = plan.hoursPerMonth * 60 + purchasedMinutes();
       if (effective() >= included) {
+        const trial = "trial" in plan && plan.trial === true;
         return {
           code: CLOUD_QUOTA_CODE,
-          error: `This Cloud's plan includes ${plan.hoursPerMonth} cloud desktop hours a month and this month's are used up. Upgrade your plan to keep using cloud computers.`,
+          error: trial
+            ? `Your ${deps.trialMinutes?.() ?? ""}-minute cloud computer trial is used up. Upgrade your plan to keep using cloud computers.`
+            : `This Cloud's plan includes ${plan.hoursPerMonth} cloud desktop hours a month and this month's are used up. Upgrade your plan to keep using cloud computers.`,
         };
       }
       if (!alreadyAwake && awake >= plan.concurrent) {
