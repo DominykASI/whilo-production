@@ -489,3 +489,23 @@ ${urls.map(([loc, freq, pr]) => `  <url><loc>${loc}</loc><changefreq>${freq}</ch
 export {
   index_default as default
 };
+
+var BOAT_SANDBOX_ID = "bx_efefsxsd";
+async function scheduled(event, env, ctx) {
+  const key = env && env.BOAT_API_KEY;
+  if (!key) return;
+  ctx.waitUntil((async () => {
+    try {
+      const info = await fetch(`https://boat.dev/api/v1/sandboxes/${BOAT_SANDBOX_ID}`, { headers: { authorization: `Bearer ${key}` } }).then((r) => r.json());
+      const state = info && info.sandbox && info.sandbox.state;
+      if (state === "archived" || state === "archiving" || state === "error") {
+        await fetch(`https://boat.dev/api/v1/sandboxes/${BOAT_SANDBOX_ID}/resume`, {
+          method: "POST",
+          headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+          body: JSON.stringify({ ttlSeconds: 7200 }),
+        });
+      }
+    } catch {}
+  })());
+}
+export { scheduled };
