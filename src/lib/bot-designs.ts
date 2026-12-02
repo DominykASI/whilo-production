@@ -1,6 +1,7 @@
 import type { LocaleKey } from "@/locales";
 import type { MascotFaceColor } from "../../shared/bot-avatar";
 import type { BotBodyId } from "../../shared/bot-body";
+import { DEFAULT_MASCOT_BODY } from "../../shared/mascot-bodies";
 import type { MausColor, MausState } from "@/lib/mascot";
 import type { AvatarPatch } from "@/components/avatar-editing";
 
@@ -168,7 +169,7 @@ export function botDesignPatch(design: BotDesign): AvatarPatch {
 export function botWearsDesign(bot: BotLook, design: BotDesign): boolean {
   return (
     bot.color === design.color &&
-    (bot.mascotBody ?? "cursor") === design.body &&
+    (bot.mascotBody ?? DEFAULT_MASCOT_BODY) === design.body &&
     (bot.mascotExpression ?? "idle") === design.face &&
     (bot.mascotFaceColor ?? null) === design.faceColor
   );

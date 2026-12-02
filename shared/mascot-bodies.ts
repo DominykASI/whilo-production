@@ -17,7 +17,7 @@
 import { z } from "zod";
 
 /** Every selectable body id, in the order the picker shows them. */
-export const MASCOT_BODY_IDS = ["cursor", "blob", "circle", "squircle", "capsule", "drop", "shield", "hexagon", "diamond", "star", "triangle", "square", "pentagon", "cloud"] as const;
+export const MASCOT_BODY_IDS = ["blob", "cursor", "circle", "squircle", "capsule", "drop", "shield", "hexagon", "diamond", "star", "triangle", "square", "pentagon", "cloud"] as const;
 
 export type MascotBodyId = (typeof MASCOT_BODY_IDS)[number];
 
@@ -38,7 +38,7 @@ export interface MascotBody {
 }
 
 /** The shipped mascot, and the fallback for any unrecognised value. */
-export const DEFAULT_MASCOT_BODY: MascotBodyId = "cursor";
+export const DEFAULT_MASCOT_BODY: MascotBodyId = "blob";
 
 export const MASCOT_BODIES: Record<MascotBodyId, MascotBody> = {
   cursor: {
