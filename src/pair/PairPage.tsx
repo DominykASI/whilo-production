@@ -17,10 +17,7 @@ import {
 import { pairedDestination } from "../lib/phone-pairing";
 import { publicPath } from "../lib/base-path";
 import { t } from "../lib/i18n";
-
-const input = "mt-1 w-full rounded-md border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-accent-border";
-const button = "mt-5 w-full rounded-md bg-accent px-4 py-2 text-[14px] font-medium text-accent-ink disabled:opacity-50";
-const fieldLabel = "mt-4 block text-[12px] font-medium text-ink-secondary";
+import { GlassAuthCard, GlassField, GlassStatus, GlassSubmit, GlassTextButton } from "./GlassAuth";
 
 /** Only the desktop app pairs from a link at once; a browser asks, so a sent link cannot sign it in unseen. */
 export function pairsAutomatically(initialCode: string | null, desktop = typeof window !== "undefined" && Boolean(window.ogb?.workspaces)): boolean {
@@ -119,115 +116,106 @@ export function PairPage({ initialCode, initialEmail = null, reason }: { initial
     setError(null);
   }
 
+  const viewKey = opening ? "opening" : connected ? "connected" : mode === "email" ? (sent ? "otp" : "email") : "code";
+  const titleText = pairTitle(environment, mode);
+  const titleWords = titleText.split(" ");
+  const titleNode = titleWords.length > 1
+    ? <>{titleWords.slice(0, -1).join(" ")} <em>{titleWords[titleWords.length - 1]}</em></>
+    : titleText;
+  const subtitle = (
+    <>
+      {environment && !cloudHome ? `${t("pair.version", { version: environment.version, platform: environment.platform })} ` : ""}
+      {pairIntro({ mode, sent, email, cloudHome })}
+    </>
+  );
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-app px-6 text-ink">
       <div className="absolute left-3 top-12 max-w-[280px]"><DesktopWorkspaceSwitcher /></div>
-      <div className="w-full max-w-[420px]">
+      <GlassAuthCard viewKey={viewKey} title={titleNode} subtitle={subtitle}>
         {opening ? (
-          <p role="status" className="text-[20px] font-semibold">{cloudHome ? t("pair.openingCloud") : t("pair.connectingTo", { name: environment?.label ?? t("pair.thisWhilo") })}</p>
-        ) : <>
-        <h1 className="text-[20px] font-semibold">{pairTitle(environment, mode)}</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
-          {environment && !cloudHome ? `${t("pair.version", { version: environment.version, platform: environment.platform })} ` : ""}
-          {pairIntro({ mode, sent, email, cloudHome })}
-        </p>
-        {reasonWorthShowing(reason) && !connected ? <p className="mt-3 text-[13px] text-ink-secondary">{reasonWorthShowing(reason)}</p> : null}
-        {error && cloudHome && initialCode ? <p className="mt-3 text-[13px] text-ink-secondary">{t("pair.expired", { app: productName(), open: t("cloudHome.connect"), section: t("settings.section.cloudAccount") })}</p> : null}
-        </>}
-        {opening ? null : connected ? (
-          <p className="mt-4 text-[14px]">
+          <p role="status" className="vg-status">{cloudHome ? t("pair.openingCloud") : t("pair.connectingTo", { name: environment?.label ?? t("pair.thisWhilo") })}</p>
+        ) : connected ? (
+          <p className="vg-status">
             {t("pair.alreadyConnected")}{" "}
-            <a href={publicPath("/")} className="text-accent underline">
-              {t("pair.openApp")}
-            </a>
+            <a href={publicPath("/")} className="vg-text-button" style={{ display: "inline" }}>{t("pair.openApp")}</a>
           </p>
         ) : mode === "email" ? (
-          <form onSubmit={submitEmail}>
-            <label className={fieldLabel} htmlFor="signin-email">
-              {t("cloudBuy.signIn.email")}
-            </label>
-            <input
-              id="signin-email"
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setSent(false);
-                setOtp("");
-              }}
-              autoComplete="email"
-              inputMode="email"
-              spellCheck={false}
-              className={input}
-            />
+          <form className="vg-form" onSubmit={submitEmail}>
+            <GlassField label={t("cloudBuy.signIn.email")} htmlFor="signin-email" icon="mail">
+              <input
+                id="signin-email"
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setSent(false);
+                  setOtp("");
+                }}
+                autoComplete="email"
+                inputMode="email"
+                spellCheck={false}
+              />
+            </GlassField>
             {sent ? (
               <>
-                <label className={fieldLabel} htmlFor="signin-code">
-                  {t("pair.emailCode")}
-                </label>
-                <input
-                  id="signin-code"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  placeholder="12345678"
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  spellCheck={false}
-                  className={`${input} font-mono text-[15px] tracking-[0.12em]`}
-                />
-                <label className={fieldLabel} htmlFor="signin-label">
-                  {t("pair.deviceLabel")}
-                </label>
-                <input id="signin-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} className={input} />
+                <GlassField label={t("pair.emailCode")} htmlFor="signin-code" icon="key">
+                  <input
+                    id="signin-code"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value)}
+                    placeholder="12345678"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    spellCheck={false}
+                    style={{ fontFamily: "ui-monospace, monospace", fontSize: 15, letterSpacing: "0.12em" }}
+                  />
+                </GlassField>
+                <GlassField label={t("pair.deviceLabel")} htmlFor="signin-label" icon="person">
+                  <input id="signin-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} />
+                </GlassField>
               </>
             ) : null}
-            {error ? <p className="mt-3 text-[13px] text-danger">{error}</p> : null}
-            <button type="submit" disabled={busy || !email.includes("@") || (sent && otp.replace(/\D/g, "").length < 8)} className={button}>
+            {reasonWorthShowing(reason) && !connected ? <GlassStatus>{reasonWorthShowing(reason)}</GlassStatus> : null}
+            {error ? <GlassStatus error>{error}</GlassStatus> : null}
+            <GlassSubmit disabled={busy || !email.includes("@") || (sent && otp.replace(/\D/g, "").length < 8)} busy={busy}>
               {t(busy ? (sent ? "pair.signingIn" : "pair.sending") : sent ? "pair.signIn" : "cloudBuy.signIn.send")}
-            </button>
+            </GlassSubmit>
             {sent ? (
-              <button type="button" onClick={() => setSent(false)} className="mt-3 w-full text-[13px] text-ink-secondary underline">
-                {t("pair.resend")}
-              </button>
+              <p className="vg-switch"><GlassTextButton onClick={() => setSent(false)}>{t("pair.resend")}</GlassTextButton></p>
             ) : null}
-            <button type="button" onClick={() => switchMode("code")} className="mt-3 w-full text-[13px] text-ink-secondary underline">
-              {t("pair.useCode")}
-            </button>
+            <p className="vg-switch"><GlassTextButton onClick={() => switchMode("code")}>{t("pair.useCode")}</GlassTextButton></p>
           </form>
         ) : (
-          <form onSubmit={submitCode}>
-            <label className={fieldLabel} htmlFor="pair-code">
-              {t("pair.code")}
-            </label>
-            <input
-              id="pair-code"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                setAttemptId(newAttemptId());
-              }}
-              placeholder="XXXX-XXXX-XXXX"
-              autoComplete="one-time-code"
-              autoCapitalize="characters"
-              spellCheck={false}
-              className={`${input} font-mono text-[15px] tracking-[0.12em]`}
-            />
-            <label className={fieldLabel} htmlFor="pair-label">
-              {t("pair.deviceLabel")}
-            </label>
-            <input id="pair-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} className={input} />
-            {error ? <p className="mt-3 text-[13px] text-danger">{error}</p> : null}
-            <button type="submit" disabled={busy || code.replace(/[^a-z0-9]/gi, "").length < 12} className={button}>
+          <form className="vg-form" onSubmit={submitCode}>
+            <GlassField label={t("pair.code")} htmlFor="pair-code" icon="key">
+              <input
+                id="pair-code"
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value);
+                  setAttemptId(newAttemptId());
+                }}
+                placeholder="XXXX-XXXX-XXXX"
+                autoComplete="one-time-code"
+                autoCapitalize="characters"
+                spellCheck={false}
+                style={{ fontFamily: "ui-monospace, monospace", fontSize: 15, letterSpacing: "0.12em" }}
+              />
+            </GlassField>
+            <GlassField label={t("pair.deviceLabel")} htmlFor="pair-label" icon="person">
+              <input id="pair-label" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} />
+            </GlassField>
+            {error ? <GlassStatus error>{error}</GlassStatus> : null}
+            <GlassSubmit disabled={busy || code.replace(/[^a-z0-9]/gi, "").length < 12} busy={busy}>
               {t(busy ? "pair.connecting" : "pair.connect")}
-            </button>
+            </GlassSubmit>
             {emailOffered ? (
-              <button type="button" onClick={() => switchMode("email")} className="mt-3 w-full text-[13px] text-ink-secondary underline">
-                {t("pair.useEmail")}
-              </button>
+              <p className="vg-switch"><GlassTextButton onClick={() => switchMode("email")}>{t("pair.useEmail")}</GlassTextButton></p>
             ) : null}
           </form>
         )}
-      </div>
+      </GlassAuthCard>
     </main>
   );
 }
